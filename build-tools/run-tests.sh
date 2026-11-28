@@ -22,6 +22,9 @@ encoders=$(ffmpeg -hide_banner -encoders 2>/dev/null)
 printf '#include <openssl/ssl.h>\n' | g++ -x c++ - -fsyntax-only 2>/dev/null || {
   echo 'Missing OpenSSL development headers: install libssl-dev' >&2; exit 1;
 }
+printf '#include <curl/curl.h>\n' | g++ -x c++ - -fsyntax-only 2>/dev/null || {
+  echo 'Missing libcurl development headers: install libcurl4-openssl-dev' >&2; exit 1;
+}
 test_directory=$(mktemp -d)
 trap 'rm -rf "$test_directory"' EXIT
 # Same compiler on x86; on ARM kernels whose default ASan runtime cannot start,

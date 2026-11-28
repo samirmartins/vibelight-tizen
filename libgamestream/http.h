@@ -35,6 +35,8 @@ int http_request(const char* url, const char* ppkstr, PHTTP_DATA data);
 // Menu requests have their own deadline/cancel flag, independent of pairing.
 int http_request_bounded(const char* url, const char* ppkstr, PHTTP_DATA data,
                          int timeout_ms, const int* cancelled);
+int http_request_first(const char* const* urls, int count, const char* ppkstr, PHTTP_DATA data,
+                       int timeout_ms, const int* cancelled, int* winner);
 void http_free_data(PHTTP_DATA data);
 
 #ifdef __cplusplus

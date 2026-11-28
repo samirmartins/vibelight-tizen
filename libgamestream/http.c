@@ -79,19 +79,30 @@ static int _progress_callback(void *clientp, double dltotal, double dlnow, doubl
   return 0;
 }
 
-int http_request_bounded(const char* url, const char* ppkstr, PHTTP_DATA data,
-                         int timeout_ms, const int* cancelled) {
-  int ret;
-  CURL *curl;
+// One request: its curl handle plus what the IPv6 literal rewrite allocated.
+struct _request {
+  CURL* curl;
+  char* rewritten_url;
+  char* resolve_string;
+  struct curl_slist* resolve_list;
+};
+
+static void _request_release(struct _request* r) {
+  if (r->rewritten_url) free(r->rewritten_url);
+  if (r->resolve_string) free(r->resolve_string);
+  if (r->resolve_list) curl_slist_free_all(r->resolve_list);
+  if (r->curl) curl_easy_cleanup(r->curl);
+  memset(r, 0, sizeof(*r));
+}
+
+// The options every request uses (pinned key, bounded time, cancellation, IPv6 literals).
+static int _request_setup(struct _request* r, const char* url, const char* ppkstr, PHTTP_DATA data,
+                          int timeout_ms, const int* cancelled) {
   const char* real_url = url;
-  char* rewritten_url = NULL;
-  char* resolve_string = NULL;
-  struct curl_slist *resolve_list = NULL;
-
-  if (cancelled == NULL) http_reset_cancel();
-
-  curl = curl_easy_init();
-  if (curl == NULL) return GS_OUT_OF_MEMORY;
+  memset(r, 0, sizeof(*r));
+  r->curl = curl_easy_init();
+  if (r->curl == NULL) return GS_OUT_OF_MEMORY;
+  CURL* curl = r->curl;
 
   curl_easy_setopt(curl, CURLOPT_CAINFO, "/curl/ca-bundle.crt");
   curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, _write_curl);
@@ -136,16 +147,18 @@ int http_request_bounded(const char* url, const char* ppkstr, PHTTP_DATA data,
     }
 
     const char* dummy_host = "moonlight-ipv6-host";
-    rewritten_url = malloc(strlen(url) + strlen(dummy_host) + 1);
-    sprintf(rewritten_url, "%s%s%s", scheme, dummy_host, port_and_path);
+    r->rewritten_url = malloc(strlen(url) + strlen(dummy_host) + 1);
+    if (r->rewritten_url == NULL) return GS_OUT_OF_MEMORY;
+    sprintf(r->rewritten_url, "%s%s%s", scheme, dummy_host, port_and_path);
 
-    resolve_string = malloc(strlen(dummy_host) + strlen(ipv6_raw) + 32);
-    sprintf(resolve_string, "%s:%d:%s", dummy_host, port, ipv6_raw);
+    r->resolve_string = malloc(strlen(dummy_host) + strlen(ipv6_raw) + 32);
+    if (r->resolve_string == NULL) return GS_OUT_OF_MEMORY;
+    sprintf(r->resolve_string, "%s:%d:%s", dummy_host, port, ipv6_raw);
 
-    resolve_list = curl_slist_append(NULL, resolve_string);
-    curl_easy_setopt(curl, CURLOPT_RESOLVE, resolve_list);
+    r->resolve_list = curl_slist_append(NULL, r->resolve_string);
+    curl_easy_setopt(curl, CURLOPT_RESOLVE, r->resolve_list);
     
-    real_url = rewritten_url;
+    real_url = r->rewritten_url;
   }
 
   curl_easy_setopt(curl, CURLOPT_URL, real_url);
@@ -156,6 +169,19 @@ int http_request_bounded(const char* url, const char* ppkstr, PHTTP_DATA data,
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
     curl_easy_setopt(curl, CURLOPT_PINNEDPUBLICKEY, ppkstr);
   }
+  return GS_OK;
+}
+
+int http_request_bounded(const char* url, const char* ppkstr, PHTTP_DATA data,
+                         int timeout_ms, const int* cancelled) {
+  int ret;
+  struct _request request;
+
+  if (cancelled == NULL) http_reset_cancel();
+
+  ret = _request_setup(&request, url, ppkstr, data, timeout_ms, cancelled);
+  if (ret != GS_OK) goto cleanup;
+  CURL *curl = request.curl;
 
   if (data->size > 0) {
     free(data->memory);
@@ -185,10 +211,83 @@ int http_request_bounded(const char* url, const char* ppkstr, PHTTP_DATA data,
   }
   
 cleanup:
-  if (rewritten_url) free(rewritten_url);
-  if (resolve_string) free(resolve_string);
-  if (resolve_list) curl_slist_free_all(resolve_list);
-  curl_easy_cleanup(curl);
+  _request_release(&request);
+  return ret;
+}
+
+// The same request to several addresses of one PC, all at once on this thread (curl multi): the first
+// successful answer wins and the others are dropped. Fails when every address failed, the shared time
+// ran out or the request was cancelled; GS_CERT_MISMATCH when no address answered and one presented
+// another key. *winner is the index of the answering address, or -1.
+int http_request_first(const char* const* urls, int count, const char* ppkstr, PHTTP_DATA data,
+                       int timeout_ms, const int* cancelled, int* winner) {
+  int ret = GS_FAILED, mismatch = 0, found = -1, running = 0, i;
+  struct _request* requests = NULL;
+  PHTTP_DATA* answers = NULL;
+  CURLM* multi = NULL;
+
+  if (winner != NULL) *winner = -1;
+  if (urls == NULL || count <= 0 || data == NULL) return GS_FAILED;
+  if (cancelled == NULL) http_reset_cancel();
+
+  requests = calloc(count, sizeof(*requests));
+  answers = calloc(count, sizeof(*answers));
+  multi = curl_multi_init();
+  if (requests == NULL || answers == NULL || multi == NULL) { ret = GS_OUT_OF_MEMORY; goto cleanup; }
+
+  for (i = 0; i < count; i++) {
+    answers[i] = http_create_data();
+    if (answers[i] == NULL) { ret = GS_OUT_OF_MEMORY; goto cleanup; }
+    if (_request_setup(&requests[i], urls[i], ppkstr, answers[i], timeout_ms, cancelled) != GS_OK) {
+      ret = GS_OUT_OF_MEMORY; goto cleanup;
+    }
+    curl_multi_add_handle(multi, requests[i].curl);
+  }
+
+  running = count;
+  while (found < 0) {
+    if (curl_multi_perform(multi, &running) != CURLM_OK) break;
+    CURLMsg* message;
+    int left;
+    while (found < 0 && (message = curl_multi_info_read(multi, &left)) != NULL) {
+      if (message->msg != CURLMSG_DONE) continue;
+      for (i = 0; i < count; i++) {
+        if (requests[i].curl != message->easy_handle) continue;
+        if (message->data.result == CURLE_OK && answers[i]->memory != NULL) found = i;
+        else if (message->data.result == CURLE_SSL_PINNEDPUBKEYNOTMATCH) mismatch = 1;
+        break;
+      }
+    }
+    if (found >= 0 || running == 0) break;
+    if (cancelled != NULL ? __atomic_load_n(cancelled, __ATOMIC_RELAXED) != 0 : g_CancelHttpRequest) break;
+    // Wake at least every 100 ms to notice a cancellation.
+    curl_multi_wait(multi, NULL, 0, 100, NULL);
+  }
+
+  // URLs may contain pairing secrets and private host identifiers.
+  printf("CURL first request -> %s of %d\n", found >= 0 ? "answered" : "no answer", count);
+
+  if (found >= 0) {
+    free(data->memory);
+    data->memory = answers[found]->memory;
+    data->size = answers[found]->size;
+    answers[found]->memory = NULL;
+    answers[found]->size = 0;
+    if (winner != NULL) *winner = found;
+    ret = GS_OK;
+  } else {
+    ret = mismatch ? GS_CERT_MISMATCH : GS_FAILED;
+  }
+
+cleanup:
+  for (i = 0; requests != NULL && i < count; i++) {
+    if (multi != NULL && requests[i].curl != NULL) curl_multi_remove_handle(multi, requests[i].curl);
+    _request_release(&requests[i]);
+  }
+  for (i = 0; answers != NULL && i < count; i++) http_free_data(answers[i]);
+  if (multi != NULL) curl_multi_cleanup(multi);
+  free(requests);
+  free(answers);
   return ret;
 }
 

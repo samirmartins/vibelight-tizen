@@ -19,7 +19,7 @@ bounds each process, rejects unhandled rejections and cleans up temporary files.
 - **x86 and ARM.** On ARM kernels with a 39-bit address space (e.g. Raspberry Pi
   OS) it switches to GCC 12 with static ASan; time limits are 4× longer
   (`ML_TEST_TIMEOUT_SCALE=<1-100>` overrides). Packages:
-  `sudo apt install build-essential ffmpeg libssl-dev gcc-12 g++-12`.
+  `sudo apt install build-essential ffmpeg libssl-dev libcurl4-openssl-dev gcc-12 g++-12`.
   If Git reports dubious ownership, run the `safe.directory` command it prints.
 - **Full history.** Some tests compare against earlier releases, so use a full
   checkout with tags. CI uses `fetch-depth: 0`, read-only permissions and no
