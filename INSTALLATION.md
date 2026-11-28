@@ -17,7 +17,7 @@ It covers [v4.0.7](https://github.com/samirmartins/vibelight-tizen/releases/tag/
 
 Choose the build that suits your TV:
 
-- **Normal:** does not request TV panel Game Mode. Recommended, with the TV's picture processing turned off.
+- **Normal:** does not request TV panel Game Mode. Recommended, with the TV's [picture processing](TV-PICTURE-SETTINGS.md) turned off.
 - **ForceGM:** requests TV panel Game Mode; support depends on the TV and firmware.
 
 The in-app **Ultra-low video latency** setting (called **Game Mode** in v4.0.2)
