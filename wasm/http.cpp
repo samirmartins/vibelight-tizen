@@ -202,6 +202,44 @@ MessageResult makeCert() {
   return g_Instance->MakeCert();
 }
 
+// Several addresses of one PC at once (libgamestream http_request_first): resolves with
+// "<index of the answering address>\n<answer>", rejects when every address failed. Same
+// cancellation and deadline as OpenUrlScoped; still one job on the menu dispatcher.
+void MoonlightInstance::OpenUrlsFirstScoped(int callbackId, std::vector<std::string> urls, std::string ppk,
+                                            int timeoutMs) {
+  const auto cancelled = std::make_shared<int>(0);
+  const auto deadline = std::chrono::steady_clock::now() +
+    std::chrono::milliseconds(std::max(1, std::min(timeoutMs, 15000)));
+  {
+    std::lock_guard<std::mutex> lock(menuRequestMutex);
+    menuRequests[callbackId] = cancelled;
+  }
+  m_Dispatcher.post_job([this, callbackId, urls, ppk, cancelled, deadline]() {
+    MenuRequestCleanup cleanup{callbackId};
+    const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
+      deadline - std::chrono::steady_clock::now()).count();
+    if (remaining <= 0 || __atomic_load_n(cancelled.get(), __ATOMIC_RELAXED)) {
+      PostPromiseMessage(callbackId, "reject", "Menu request cancelled or expired.");
+      return;
+    }
+    std::unique_ptr<HTTP_DATA, decltype(&http_free_data)> data(http_create_data(), http_free_data);
+    if (!data) {
+      PostPromiseMessage(callbackId, "reject", "Error when creating data buffer.");
+      return;
+    }
+    std::vector<const char*> list;
+    for (const auto& url : urls) list.push_back(url.c_str());
+    int winner = -1;
+    const int err = http_request_first(list.data(), static_cast<int>(list.size()), ppk.empty() ? nullptr : ppk.c_str(),
+                                       data.get(), static_cast<int>(remaining), cancelled.get(), &winner);
+    if (err || winner < 0 || __atomic_load_n(cancelled.get(), __ATOMIC_RELAXED)) {
+      PostPromiseMessage(callbackId, "reject", std::to_string(err ? err : GS_FAILED));
+    } else {
+      PostPromiseMessage(callbackId, "resolve", std::to_string(winner) + "\n" + std::string(data->memory, data->size));
+    }
+  }, false);
+}
+
 MessageResult httpInit(std::string cert, std::string privateKey, std::string myUniqueId) {
   return g_Instance->HttpInit(cert, privateKey, myUniqueId);
 }
@@ -219,10 +257,16 @@ void openUrlScoped(int callbackId, std::string url, emscripten::val ppk, bool bi
                             binaryResponse, timeoutMs);
 }
 
+void openUrlsFirstScoped(int callbackId, emscripten::val urls, emscripten::val ppk, int timeoutMs) {
+  g_Instance->OpenUrlsFirstScoped(callbackId, emscripten::vecFromJSArray<std::string>(urls),
+                                  ppk == emscripten::val::null() ? "" : ppk.as<std::string>(), timeoutMs);
+}
+
 EMSCRIPTEN_BINDINGS(http) {
   emscripten::function("makeCert", &makeCert);
   emscripten::function("httpInit", &httpInit);
   emscripten::function("openUrl", &openUrl);
   emscripten::function("openUrlScoped", &openUrlScoped);
+  emscripten::function("openUrlsFirstScoped", &openUrlsFirstScoped);
   emscripten::function("cancelMenuRequest", &cancelMenuRequest);
 }

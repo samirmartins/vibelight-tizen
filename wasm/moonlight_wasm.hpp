@@ -6,6 +6,7 @@
 #include <emscripten/val.h>
 #include <pthread.h>
 #include <string>
+#include <vector>
 
 #include <Limelight.h>
 #include "lib.hpp"
@@ -219,6 +220,7 @@ class MoonlightInstance {
   MessageResult HttpInit(std::string cert, std::string privateKey, std::string myUniqueId);
   void OpenUrl(int callbackId, std::string url, std::string ppk, bool binaryResponse);
   void OpenUrlScoped(int callbackId, std::string url, std::string ppk, bool binaryResponse, int timeoutMs);
+  void OpenUrlsFirstScoped(int callbackId, std::vector<std::string> urls, std::string ppk, int timeoutMs);
 
   LoadResult LoadCert(const char* certStr, const char* keyStr);
 

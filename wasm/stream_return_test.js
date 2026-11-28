@@ -58,8 +58,9 @@ async function run() {
   f.finish();await f.flush();
   assert(f.host.online&&f.host._authenticatedOnline&&f.host.paired);
   assert.match(f.node('libraryStatus').textContent,/PC online/);
-  assert.strictEqual(f.requests.length,2,'one normal serverinfo/applist check after cleanup');
-  assert(f.requests[0][0].includes('/serverinfo?'));assert(f.requests[1][0].includes('/applist?'));
+  // One normal check after cleanup: its addresses are asked at once (fixture.invalid and fixture.local), then the app list.
+  assert.strictEqual(f.requests.length,3,'one normal serverinfo/applist check after cleanup');
+  assert(f.requests[0][0].includes('/serverinfo?')&&f.requests[1][0].includes('/serverinfo?'));assert(f.requests[2][0].includes('/applist?'));
   const covers=f.calls.length;f.requests.length=0;
   await returnFromSettings(f);assert.deepStrictEqual(routes(f),first);
   assert.strictEqual(f.calls.length,covers,'return reuses artwork');
@@ -69,8 +70,9 @@ async function run() {
   f=fixture();f.state='on';await f.open();f.requests.length=0;
   f.c.handleMessage('streamTerminated: 0');await f.flush();
   f.fire(1500);
-  assert.strictEqual(f.requests.length,2);f.c.AppLifecycle.streamStopped(1);await f.flush();
-  assert.strictEqual(f.requests.length,2);f.suspend();
+  // One check: both addresses at once, then the app list.
+  assert.strictEqual(f.requests.length,3);f.c.AppLifecycle.streamStopped(1);await f.flush();
+  assert.strictEqual(f.requests.length,3);f.suspend();
 
   // Delayed focus restoration from the old stream cannot interrupt a new one.
   for (const phase of ['startup', 'connected']) {
@@ -101,7 +103,7 @@ async function run() {
   assert.strictEqual(f.requests.length,0);assert(f.host.online&&f.host._authenticatedOnline);
   assert.match(f.node('libraryStatus').textContent,/stream is still closing/);
   f.finish();await f.flush();assert.strictEqual(f.requests.length,0,'timeout never starts a retry loop');
-  f.requests.length=0;await returnFromSettings(f);assert.strictEqual(f.requests.length,2);f.suspend();
+  f.requests.length=0;await returnFromSettings(f);assert.strictEqual(f.requests.length,3);f.suspend(); // both addresses at once, then the app list
 
   // A real offline/authentication failure after cleanup remains a failed check.
   for(const state of ['off','denied']) {
@@ -136,20 +138,20 @@ async function run() {
   f=fixture();f.state='on';await f.open();f.requests.length=0;f.exit();await f.flush();
   f.c.ConsoleLibrary.settings();assert(f.c.ConsoleLibrary.back());await f.flush();
   assert.strictEqual(f.requests.length,0);f.finish();await f.flush();
-  assert.strictEqual(f.requests.length,2);f.suspend();assert.strictEqual(f.timers.size,0);
+  assert.strictEqual(f.requests.length,3);f.suspend();assert.strictEqual(f.timers.size,0);
 
   // No callback is required for a later explicit visit once native state is complete.
   f=fixture();f.state='on';await f.open();f.requests.length=0;f.exit();await f.flush();
   f.c.ConsoleLibrary.settings();f.stopping=false;f.state='on';
-  assert(f.c.ConsoleLibrary.back());await f.flush();assert.strictEqual(f.requests.length,2);
-  f.finish();await f.flush();assert.strictEqual(f.requests.length,2);f.suspend();
+  assert(f.c.ConsoleLibrary.back());await f.flush();assert.strictEqual(f.requests.length,3);
+  f.finish();await f.flush();assert.strictEqual(f.requests.length,3);f.suspend();
 
   // Repeated returns do not retain timers or create gameplay traffic.
   f=fixture();f.state='on';await f.open();
   for(let cycle=0;cycle<30;cycle++) {
     f.c.Module.sessionGeneration++;f.requests.length=0;f.exit();await f.flush();
     assert.strictEqual(f.requests.length,0);f.finish();await f.flush();
-    assert.strictEqual(f.requests.length,2);f.suspend();assert.strictEqual(f.timers.size,0);
+    assert.strictEqual(f.requests.length,3);f.suspend();assert.strictEqual(f.timers.size,0);
   }
   console.log('stream_return_test: shared Settings/stream path, cleanup barrier, stale completion, cancel, timeout, offline, artwork and 30 cycles OK');
 }

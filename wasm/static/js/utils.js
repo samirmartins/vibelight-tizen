@@ -167,14 +167,50 @@ if (typeof module !== 'undefined' && module.exports) {
 NvHTTP.prototype = {
   // Stopping a menu scope clears deadlines and suppresses XML/fallbacks.
   // Never cancel a global HTTP job from a menu timeout during a stream.
+  _serverInfoUrl: function(address, secure) {
+    return (secure ? 'https://' : 'http://') + formatAddressForUrl(address) + ':' +
+      (secure ? this.httpsPort : this.httpPort) + '/serverinfo?' + this._buildUidStr();
+  },
+
+  // Asks several addresses of this PC at once (the native side runs them concurrently) and resolves with
+  // the address whose answer is valid. An answer that is not this PC rejects with error.invalidAddress so
+  // the caller can ask the others again; a key mismatch unpairs as in refreshServerInfoScoped.
+  refreshServerInfoFirst: function(addresses, scope, timeoutMs) {
+    var self = this, secure = this.ppkstr != null;
+    var timeout = timeoutMs > 0 ? timeoutMs : 4500;
+    if (!scope.active) return Promise.reject(new Error('Menu request cancelled'));
+    var urls = addresses.map(function(address) { return self._serverInfoUrl(address, secure); });
+    return scope.request(function() {
+      return sendMessage('openUrlsFirstScoped', [urls, self.ppkstr, timeout]);
+    }, timeout + 500).then(function(reply) {
+      if (!scope.active) throw new Error('Menu request cancelled');
+      var text = String(reply), cut = text.indexOf('\n');
+      var address = addresses[parseInt(text.slice(0, cut), 10)];
+      if (cut < 0 || address === undefined) throw new Error('Invalid server response');
+      if (!self._parseServerInfo(text.slice(cut + 1), secure)) {
+        var invalid = new Error('Invalid server response');
+        invalid.invalidAddress = address;
+        throw invalid;
+      }
+      return address;
+    }, function(error) {
+      // A stored pin must never be downgraded to HTTP, including during boot.
+      if (scope.active && secure && error == -100) {
+        self.paired = false; self._authenticatedOnline = false;
+      }
+      throw error;
+    }).catch(function(error) {
+      if (scope.active) self._authenticatedOnline = false;
+      throw error;
+    });
+  },
+
   refreshServerInfoScoped: function(address, scope, timeoutMs) {
     var self = this;
-    var base = formatAddressForUrl(address);
     var timeout = timeoutMs > 0 ? timeoutMs : 4500;
     function read(secure) {
       if (!scope.active) return Promise.reject(new Error('Menu request cancelled'));
-      var url = (secure ? 'https://' : 'http://') + base + ':' +
-        (secure ? self.httpsPort : self.httpPort) + '/serverinfo?' + self._buildUidStr();
+      var url = self._serverInfoUrl(address, secure);
       return scope.request(function() {
         return sendMessage('openUrlScoped', [url, self.ppkstr, false, timeout]);
       }, timeout + 500).then(function(xml) {
@@ -393,41 +429,33 @@ NvHTTP.prototype = {
     addCandidate(localSuffix);
     addCandidate(this.externalIP);
 
-    // The candidates are probed in preference order, each starting a short stagger after the previous one (or at once
-    // when the previous failed), all under the caller's shared deadline. The first valid answer wins. A PC that is alive
-    // but slow is found instead of being given up on after a few seconds per address, and a dead address delays nobody.
-    var STAGGER_MS = 300, PROBE_TIMEOUT_MS = 24000;
-    var started = 0, failed = 0, finished = false, staggerTimer = 0;
-    var finish = function() {
-      finished = true;
-      if (staggerTimer) { clearTimeout(staggerTimer); staggerTimer = 0; }
-    };
-    var startNext = function() {
-      if (staggerTimer) { clearTimeout(staggerTimer); staggerTimer = 0; }
+    // Every candidate is asked at once in one native request, which runs them concurrently, so a PC that is off
+    // is declared unreachable when the slowest address has failed, not after the sum of their waits. The first
+    // valid answer wins; an answer from another PC is dropped and the remaining addresses are asked again. The
+    // PC counts as unreachable only once every address has failed or the shared deadline has passed.
+    var PROBE_TIMEOUT_MS = 24000, finished = false, remaining = candidates.slice();
+    var finish = function() { finished = true; };
+    var attempt = function() {
       if (finished || (scope && !scope.active)) { finish(); return; }
-      if (started >= candidates.length) return;
-      var addr = candidates[started++];
-      this.refreshServerInfoAtAddress(addr, scope, PROBE_TIMEOUT_MS).then(function() {
+      this.refreshServerInfoFirst(remaining, scope, PROBE_TIMEOUT_MS).then(function(addr) {
         if (finished || (scope && !scope.active)) return;
         finish();
         onSuccess(addr);
-      }, function() {
+      }, function(error) {
         if (finished || (scope && !scope.active)) return;
-        failed++;
-        if (failed >= candidates.length) {
-          finish();
-          console.error('%c[utils.js, selectServerAddress]', 'color: gray;', 'Operation failed; private details omitted.');
-          onFailure({ tried: candidates.length });
-          return;
+        if (error && error.invalidAddress !== undefined) {
+          remaining = remaining.filter(function(addr) { return addr !== error.invalidAddress; });
+          if (remaining.length) { attempt(); return; }
         }
-        startNext.call(this); // a failed address hands over at once
-      }.bind(this));
-      if (started < candidates.length) staggerTimer = setTimeout(startNext.bind(this), STAGGER_MS);
+        finish();
+        console.error('%c[utils.js, selectServerAddress]', 'color: gray;', 'Operation failed; private details omitted.');
+        onFailure({ tried: candidates.length });
+      });
     }.bind(this);
 
     if (!candidates.length) { onFailure({ tried: 0 }); return finish; }
-    startNext();
-    return finish; // stops the probing and its timer (used when the attempt ends or is cancelled)
+    attempt();
+    return finish; // stops the probing (used when the attempt ends or is cancelled)
   },
 
   toString: function() {

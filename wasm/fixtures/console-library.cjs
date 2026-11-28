@@ -68,6 +68,7 @@ function fixture(count = 4, coverUrl, options = {}) {
     normalizeWakeMac(v){return v;},snackbarLog(){},exitAppDialog(){},WakeHost:{open(){}},
     startGame(){c.isInGame=true;c.ConsoleLibrary.suspend();},
     tizen:{filesystem:{deleteDirectory(){io.deletes++;}}}};
+  require('./first-answer.cjs').installFirstAnswer(c); // discovery asks every address in one request
   c.window = c; vm.createContext(c);
   vm.runInContext(fs.readFileSync('wasm/platform/menu-tools.js','utf8').split('function openUtilityDialog')[0], c);
   vm.runInContext(fs.readFileSync('wasm/static/js/utils.js','utf8'), c);

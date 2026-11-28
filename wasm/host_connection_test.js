@@ -6,6 +6,7 @@ const c={Promise,console:{log(){},warn(){},error(){}},navigator:{},isInGame:fals
   setTimeout(fn){timers.set(++timerId,fn);return timerId;},clearTimeout(id){timers.delete(id);},
   document:{getElementById:element},saveHosts(){saves++;},updateHostStatusIndicator(){updates++;},
   endBackgroundPollingOfHost(){},beginBackgroundPollingOfHost(){},openUtilityDialog(){},closeUtilityDialog(){}};
+require('./fixtures/first-answer.cjs').installFirstAnswer(c); // discovery asks every address in one request
 c.window=c;vm.createContext(c);
 vm.runInContext(fs.readFileSync('wasm/platform/menu-tools.js','utf8'),c);
 vm.runInContext(fs.readFileSync('wasm/static/js/utils.js','utf8'),c);
@@ -91,7 +92,8 @@ const flush=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
   let candidates=[];
   c.sendMessage=(name,args)=>{candidates.push(new URL(args[0]).hostname);return Promise.resolve(good);};
   await host.connect(c.createMenuRequestScope());
-  assert.deepStrictEqual(candidates,['fixture.invalid']);
+  // Loopback addresses are skipped; the other candidates (here also the mDNS name) are asked at once.
+  assert.deepStrictEqual(candidates,['fixture.invalid','localhost.local']);
   host.hostname='fixture';
   for(const address of ['127.1.2.3','[::1]','0:0:0:0:0:0:0:1','LOCALHOST.','x.localhost']) assert(c.isLoopbackHost(address));
   assert(!c.isLoopbackHost('192.0.2.1'));assert(!c.isLoopbackHost('fixture.invalid'));

@@ -58,6 +58,7 @@ function deferred(){let resolve,reject;const promise=new Promise((a,b)=>{resolve
   const timers=new Map();let serial=0,requests=[];
   const c={Promise,isInGame:false,console:{log(){},error(){},warn(){}},navigator:{},
     setTimeout(fn,ms){timers.set(++serial,{fn,ms});return serial;},clearTimeout(id){timers.delete(id);}};
+  require('./fixtures/first-answer.cjs').installFirstAnswer(c); // discovery asks every address in one request
   c.window=c;vm.createContext(c);
   vm.runInContext(fs.readFileSync('wasm/platform/menu-tools.js','utf8'),c);
   vm.runInContext(fs.readFileSync('wasm/static/js/utils.js','utf8'),c);
@@ -67,8 +68,9 @@ function deferred(){let resolve,reject;const promise=new Promise((a,b)=>{resolve
   c.sendMessage=(name,args)=>{requests.push({name,args});return args[0].includes('new-fixture.local')?Promise.resolve('verified fixture'):Promise.reject(Error('unavailable'));};
   let scope=c.createMenuRequestScope();scope.serverInfoTimeoutMs=1500;
   assert.strictEqual(await host.connect(scope),'new-fixture.local');
-  assert.strictEqual(requests.length,3);assert(requests.every(r=>r.name==='openUrlScoped'&&r.args[0].startsWith('https://')&&r.args[1]===host.ppkstr&&r.args[3]===24000));
-  assert(!requests.some(r=>r.args[0].includes('wan.fixture.invalid')));assert.strictEqual(timers.size,0);
+  // Every candidate is asked at once (the WAN address too); the one that answers wins.
+  assert.strictEqual(requests.length,4);assert(requests.every(r=>r.name==='openUrlScoped'&&r.args[0].startsWith('https://')&&r.args[1]===host.ppkstr&&r.args[3]===24000));
+  assert(requests.some(r=>r.args[0].includes('wan.fixture.invalid')));assert.strictEqual(timers.size,0);
   requests=[];scope=c.createMenuRequestScope();await host.connect(scope);
   assert(requests.every(r=>r.args[3]===24000));assert.strictEqual(timers.size,0);
   c.sendMessage=()=>Promise.resolve('wrong server');

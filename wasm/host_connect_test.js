@@ -9,6 +9,7 @@ function setup() {
   const c={Promise,navigator:{},isInGame:false,console:{log(){},warn(){},error(){}},
     setTimeout(fn,ms){timers.set(++serial,{fn,ms});return serial;},clearTimeout(id){timers.delete(id);},
     updateHostStatusIndicator(){},updateMacAddress(){}};
+  require('./fixtures/first-answer.cjs').installFirstAnswer(c); // discovery asks every address in one request
   c.window=c;c.$=xml=>query(xml);c.$.parseXML=xml=>xml;vm.createContext(c);
   for(const file of ['wasm/platform/menu-tools.js','wasm/static/js/utils.js'])vm.runInContext(fs.readFileSync(file,'utf8'),c);
   const host=new c.NvHTTP('old.fixture.invalid','fixture','manual.fixture.invalid','12:34:56:78:9A:BC');
@@ -30,7 +31,7 @@ const flush=async()=>{for(let i=0;i<100;i++)await Promise.resolve();};
     requests.push(args[0]);return args[0].includes('fixture.local:')?Promise.resolve(info()):Promise.reject(Error('old address'));
   };
   assert.strictEqual(await host.connect(c.createMenuRequestScope()),'fixture.local');
-  assert.strictEqual(requests.length,4,'saved IP, LAN, manual, then startup hostname fallback');
+  assert.strictEqual(requests.length,5,'saved IP, LAN, manual, startup hostname and WAN, all asked at once');
   assert(requests.every(s=>s.startsWith('https://')&&s.includes('/serverinfo?')));
   assert(parsers.length===1&&parsers[0]!==host,'fresh instance owns parsed metadata');
   const firstProbe=parsers[0];await host.connect(c.createMenuRequestScope());
@@ -40,11 +41,11 @@ const flush=async()=>{for(let i=0;i<100;i++)await Promise.resolve();};
   assert.strictEqual(timers.size,0);
   // A superseded request settles promptly; an old successful callback cannot
   // change the newer address/name, authentication or cached library.
-  let release,cancelled=0;
-  c.sendMessage=()=>{const p=new Promise(r=>{release=r;});p.cancel=()=>cancelled++;return p;};
+  let release,cancelled=0,asked=0;
+  c.sendMessage=()=>{asked++;const p=new Promise(r=>{release=r;});p.cancel=()=>cancelled++;return p;};
   const before=host.hostname,old=host.connect(c.createMenuRequestScope()).then(()=>false,()=>true);
   c.sendMessage=()=>Promise.resolve(info('new-fixture'));
-  await host.connect(c.createMenuRequestScope());assert(await old);assert(cancelled===1);
+  await host.connect(c.createMenuRequestScope());assert(await old);assert(asked>0&&cancelled===asked,'every address of the old attempt is cancelled');
   release(info('stale-fixture'));await flush();assert.strictEqual(host.hostname,'new-fixture');
   assert(host.online&&host._authenticatedOnline&&host.paired);assert.strictEqual(timers.size,0);
   // Explicit cancellation preserves the last valid connection, has no fallback
@@ -52,7 +53,7 @@ const flush=async()=>{for(let i=0;i<100;i++)await Promise.resolve();};
   let scope=c.createMenuRequestScope();requests=[];
   c.sendMessage=(name,args)=>{requests.push(args[0]);const p=new Promise(r=>{release=r;});p.cancel=()=>cancelled++;return p;};
   const pending=host.connect(scope).catch(e=>e.message);scope.cancel();assert.match(await pending,/cancelled/);
-  release(info('cancelled-fixture'));await flush();assert.strictEqual(requests.length,1);assert.strictEqual(host.hostname,'new-fixture');
+  release(info('cancelled-fixture'));await flush();assert.strictEqual(requests.length,new Set(requests).size,'every address asked once, no fallback round after the cancel');assert.strictEqual(host.hostname,'new-fixture');
   assert(host._authenticatedOnline);assert.strictEqual(host._connectionAttempt,null);assert.strictEqual(timers.size,0);
   // Failed/partial/foreign/certificate responses never overwrite saved identity
   // or pin, nor silently downgrade to HTTP or launch using a cached app list.

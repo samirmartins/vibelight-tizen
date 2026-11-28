@@ -1,12 +1,13 @@
 'use strict';
-// Finding a PC: its candidate addresses are probed one after the other with a short stagger (the preferred first),
-// every probe may take up to one shared deadline, the first valid answer wins, and a PC that is alive but slow
-// is found instead of being given up on after 4.5 s per address. Real NvHTTP.connect on a fake clock.
+// Finding a PC: all its candidate addresses are asked at once in one native request (the native side asks
+// them concurrently), the first valid answer wins, an answer from another PC is dropped and the others are
+// asked again, and the PC is declared unreachable only once every address failed. Real NvHTTP.connect on a
+// fake clock with a fake native transport that answers like http_request_first.
 const assert = require('assert'), fs = require('fs'), vm = require('vm');
 
 function world() {
   const timers = []; let now = 0, serial = 0;
-  const requests = [];
+  const batches = [];
   const c = {Promise, console: {log() {}, warn() {}, error() {}}, navigator: {}, isInGame: false, hosts: {},
     setTimeout(fn, ms) { const timer = {id: ++serial, due: now + (ms || 0), fn}; timers.push(timer); return timer.id; },
     clearTimeout(id) { const at = timers.findIndex(t => t.id === id); if (at >= 0) timers.splice(at, 1); },
@@ -30,116 +31,137 @@ function world() {
     }
     now = end; await flush();
   }
-  // behavior: address -> {after: ms, ok: true|false|'hang'|'other-pc'}
+  // behavior: address -> {after: ms, ok: true | false | 'hang' | 'other-pc' | 'mismatch'}
   function host(behavior) {
     const h = new c.NvHTTP('192.0.2.5', 'client'); h.serverUid = 'pc'; h.ppkstr = 'pinned'; h.paired = true; h.hostname = 'pc';
     h.httpPort = 47989; h.httpsPort = 47984; h.localAddress = '192.0.2.6'; h.userEnteredAddress = 'pc.lan'; h.externalIP = '203.0.113.9';
     h._parseXML = x => xmlQuery(x);
     c.sendMessage = (name, args) => {
-      const address = args[0].match(/^https?:\/\/([^:/]+)/)[1];
-      requests.push({address, at: now, timeout: args[3]});
-      const rule = behavior[address] || {ok: 'hang'};
-      if (rule.ok === 'hang') return new Promise(() => {});
-      return new Promise((resolve, reject) => c.setTimeout(() => {
-        if (rule.ok === false) reject(new Error('refused'));
-        else resolve(reply(rule.ok === 'other-pc' ? 'someone-else' : 'pc'));
-      }, rule.after || 0));
+      assert.strictEqual(name, 'openUrlsFirstScoped', 'one request for all the addresses');
+      const [urls, ppk, timeout] = args;
+      assert.strictEqual(ppk, 'pinned');
+      const addresses = Array.from(urls, url => url.match(/^https?:\/\/\[?([^\]/]+?)\]?:\d+\//)[1]);
+      assert(Array.from(urls).every(url => url.startsWith('https://') && url.includes('/serverinfo?')), 'a paired PC is asked over HTTPS only');
+      const batch = {addresses, at: now, timeout, cancelled: false};
+      batches.push(batch);
+      // Like http_request_first: the first success wins, failure once every address failed.
+      let settled = false, failures = 0, mismatch = false, finish;
+      const promise = new Promise((resolve, reject) => {
+        finish = (ok, value) => { if (settled || batch.cancelled) return; settled = true; (ok ? resolve : reject)(value); };
+        addresses.forEach((address, index) => {
+          const rule = behavior[address] || {ok: 'hang'};
+          if (rule.ok === 'hang') return;
+          c.setTimeout(() => {
+            if (rule.ok === true || rule.ok === 'other-pc') finish(true, index + '\n' + reply(rule.ok === true ? 'pc' : 'someone-else'));
+            else {
+              if (rule.ok === 'mismatch') mismatch = true;
+              if (++failures === addresses.length) finish(false, mismatch ? -100 : -1);
+            }
+          }, rule.after || 0);
+        });
+      });
+      promise.cancel = () => { batch.cancelled = true; };
+      return promise;
     };
     return h;
   }
   const outcome = promise => { const o = {done: false}; promise.then(v => { o.done = true; o.value = v; o.at = now; }, e => { o.done = true; o.error = e; o.at = now; }); return o; };
-  return {c, host, advance, requests, outcome, now: () => now, timers};
+  return {c, host, advance, batches, outcome, timers};
 }
 const A = '192.0.2.5', B = '192.0.2.6', C = 'pc.lan', D = 'pc.local', E = '203.0.113.9';
 
 (async () => {
-  // A fast preferred address wins at once; later candidates are never even probed.
+  // Every address is in one request, in order of preference, with the shared time limit.
   {
     const w = world(), h = w.host({[A]: {ok: true, after: 100}});
     const o = w.outcome(h.connect(w.c.createMenuRequestScope()));
     await w.advance(2000);
-    assert(o.done && o.value === A, 'resolved with the preferred address');
-    assert.strictEqual(w.requests.length, 1, 'nobody else was asked');
+    assert(o.done && o.value === A, 'resolved with the answering address');
+    assert.strictEqual(w.batches.length, 1, 'one request');
+    assert.deepStrictEqual(w.batches[0].addresses, [A, B, C, D, E], 'all candidates, preferred first');
+    assert.strictEqual(w.batches[0].timeout, 24000);
     assert.strictEqual(w.timers.length, 0, 'no timer left behind');
   }
-  // A PC that is alive but answers after 6 s (more than the old 4.5 s per address) is found.
-  {
-    const w = world(), h = w.host({[A]: {ok: true, after: 6000}});
-    const o = w.outcome(h.connect(w.c.createMenuRequestScope()));
-    await w.advance(6500);
-    assert(o.done && o.value === A, 'a slow PC is found: ' + JSON.stringify(o.error && o.error.message));
-    assert.strictEqual(h.online, true);
-    assert.strictEqual(h.currentGame, 5);
-  }
-  // A dead first address does not make the others wait for its timeout.
+  // A dead first address does not delay the one that answers: found as soon as it answers.
   {
     const w = world(), h = w.host({[A]: {ok: 'hang'}, [B]: {ok: true, after: 50}});
     const o = w.outcome(h.connect(w.c.createMenuRequestScope()));
     await w.advance(1000);
     assert(o.done && o.value === B);
-    assert(o.at <= 450, 'found right after the stagger, not after a timeout: ' + o.at);
+    assert.strictEqual(o.at, 50, 'no wait for the dead address');
   }
-  // A refused address hands over to the next at once, without waiting for the stagger.
+  // A PC that is alive but slow (6 s) is found; its state is read.
   {
-    const w = world(), h = w.host({[A]: {ok: false}, [B]: {ok: true, after: 10}});
+    const w = world(), h = w.host({[A]: {ok: true, after: 6000}});
     const o = w.outcome(h.connect(w.c.createMenuRequestScope()));
-    await w.advance(1000);
-    assert(o.done && o.value === B);
-    assert(w.requests[1].at < 300, 'the next address starts as soon as the first failed: ' + w.requests[1].at);
+    await w.advance(6500);
+    assert(o.done && o.value === A);
+    assert.strictEqual(h.online, true); assert.strictEqual(h.currentGame, 5);
   }
-  // An address that now belongs to another PC is not this PC.
-  {
-    const w = world(), h = w.host({[A]: {ok: 'other-pc', after: 10}, [B]: {ok: true, after: 10}});
-    const o = w.outcome(h.connect(w.c.createMenuRequestScope()));
-    await w.advance(1000);
-    assert(o.done && o.value === B);
-  }
-  // When two answer, the preferred one wins if it answers first; a faster later one wins otherwise.
+  // The fastest valid answer wins.
   {
     const w = world(), h = w.host({[A]: {ok: true, after: 1000}, [B]: {ok: true, after: 100}});
     const o = w.outcome(h.connect(w.c.createMenuRequestScope()));
     await w.advance(2000);
-    assert(o.done && o.value === B, 'first valid answer wins');
+    assert(o.done && o.value === B);
   }
-  // Nobody answers: it fails once, at about the shared deadline, having tried every candidate.
+  // An address that now belongs to another PC is dropped and the remaining addresses are asked again.
+  {
+    const w = world(), h = w.host({[A]: {ok: 'other-pc', after: 10}, [B]: {ok: true, after: 30}});
+    const o = w.outcome(h.connect(w.c.createMenuRequestScope()));
+    await w.advance(1000);
+    assert(o.done && o.value === B, 'this PC is found at its other address');
+    assert.strictEqual(w.batches.length, 2);
+    assert.deepStrictEqual(w.batches[1].addresses, [B, C, D, E], 'the other PC is not asked again');
+  }
+  // Every address refuses: unreachable at once (no per-address waits added up).
+  {
+    const w = world(), h = w.host({[A]: {ok: false, after: 20}, [B]: {ok: false, after: 30}, [C]: {ok: false, after: 10}, [D]: {ok: false, after: 40}, [E]: {ok: false, after: 25}});
+    const o = w.outcome(h.connect(w.c.createMenuRequestScope()));
+    await w.advance(1000);
+    assert(o.done && o.error && o.error.message === 'PC did not respond');
+    assert.strictEqual(o.error.tried, 5);
+    assert.strictEqual(o.at, 40, 'declared unreachable when the slowest failure came, not after their sum');
+    assert.strictEqual(h.online, false);
+  }
+  // Nobody answers: it fails once, at about the shared deadline, having asked every candidate.
   {
     const w = world(), h = w.host({});
     const o = w.outcome(h.connect(w.c.createMenuRequestScope()));
     await w.advance(30000);
     assert(o.done && o.error && o.error.message === 'PC did not respond');
     assert(o.at >= 20000 && o.at <= 26500, 'fails near the deadline: ' + o.at);
-    assert.strictEqual(w.requests.length, 5, 'all five candidates were tried');
-    assert.strictEqual(o.error.tried, 5, 'the failure says how many were tried');
+    assert.strictEqual(o.error.tried, 5);
     assert.strictEqual(w.timers.length, 0);
   }
-  // Everything refuses: it fails immediately, not after the staggers.
+  // Never "unreachable" while an address is still being asked: one dead and one slow answer → found.
   {
-    const w = world(), h = w.host({[A]: {ok: false}, [B]: {ok: false}, [C]: {ok: false}, [D]: {ok: false}, [E]: {ok: false}});
+    const w = world(), h = w.host({[A]: {ok: false, after: 10}, [B]: {ok: true, after: 5000}});
     const o = w.outcome(h.connect(w.c.createMenuRequestScope()));
-    await w.advance(500);
-    assert(o.done && o.error && o.error.tried === 5, 'all refused quickly');
-    assert(o.at < 300);
+    await w.advance(4000);
+    assert(!o.done, 'still checking while one address has not answered');
+    await w.advance(2000);
+    assert(o.done && o.value === B);
   }
-  // Cancelling stops the probing: no new address is asked afterwards.
+  // Cancelling stops the request; nothing is asked afterwards.
   {
     const w = world(), h = w.host({});
     const scope = w.c.createMenuRequestScope();
     const o = w.outcome(h.connect(scope));
     await w.advance(100);
-    const asked = w.requests.length;
     scope.cancel();
-    await w.advance(5000);
+    await w.advance(30000);
     assert(o.done && o.error, 'cancelled');
-    assert.strictEqual(w.requests.length, asked, 'no probe starts after the cancellation');
+    assert.strictEqual(w.batches.length, 1); assert.strictEqual(w.batches[0].cancelled, true, 'the native request is cancelled');
   }
-  // Duplicates and loopback stay out: an address given twice is asked once.
+  // Duplicates and loopback stay out.
   {
     const w = world(), h = w.host({});
     h.localAddress = h.address; h.userEnteredAddress = '127.0.0.1'; h.externalIP = '';
     const o = w.outcome(h.connect(w.c.createMenuRequestScope()));
     await w.advance(30000);
     assert(o.done && o.error);
-    assert.deepStrictEqual([...new Set(w.requests.map(r => r.address))].sort(), [A, 'pc.local'].sort());
+    assert.deepStrictEqual(w.batches[0].addresses, [A, D]);
   }
-  console.log('host_discovery_test: slow PC found, dead addresses do not delay, first valid answer wins, one shared deadline, cancel stops probing PASS');
+  console.log('host_discovery_test: one concurrent request, first valid answer wins, other PC dropped, unreachable only when all failed, cancel PASS');
 })().catch(error => { console.error(error); process.exitCode = 1; });

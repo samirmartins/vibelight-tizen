@@ -21,6 +21,8 @@ const AsyncFunctions = {
   // url, ppk, binaryResponse
   'openUrl': (...args) => Module.openUrl(...args),
   'openUrlScoped': (...args) => Module.openUrlScoped(...args),
+  // callbackId, urls, ppk, timeoutMs: several addresses at once, the first answer wins
+  'openUrlsFirstScoped': (...args) => Module.openUrlsFirstScoped(...args),
   // no parameters
   'STUN': (...args) => Module.stun(...args),
   // serverMajorVersion, address, httpPort, randomNumber
@@ -71,7 +73,7 @@ var sendMessage = function(method, params) {
     promise.cancel = function() {
       var pending = callbacks[pendingId];
       if (!pending) return;
-      if (method === 'openUrlScoped' && typeof Module.cancelMenuRequest === 'function') {
+      if ((method === 'openUrlScoped' || method === 'openUrlsFirstScoped') && typeof Module.cancelMenuRequest === 'function') {
         Module.cancelMenuRequest(pendingId);
       }
       delete callbacks[pendingId];
