@@ -19,7 +19,8 @@ Samsung TV with **Tizen 5.5+**, a compatible gamepad, and a PC running
 [Sunshine](https://app.lizardbyte.dev/Sunshine/).
 
 1. [Download a WGT](https://github.com/samirmartins/vibelight-tizen/releases/latest).
-   **Normal** does not request panel Game Mode; **ForceGM** does.
+   **Normal** does not request panel Game Mode; **ForceGM** does. For the lowest latency, turn off the TV's
+   picture processing (or turn on the TV's Game Mode); with that, Normal works very well.
 2. [Install and pair the PC](INSTALLATION.md). Preserve the signing profile when
    updating; uninstalling can remove pairing and preferences.
 3. Select a game and Play. Resume reconnects to a running app; Guide/Home opens

@@ -101,7 +101,7 @@
           "cards": [
             {
               "title": "Normal · empieza aquí",
-              "text": "Úsala en la primera instalación y siempre que la imagen y la respuesta del mando sean buenas. Deja el modo del panel a la TV; puedes activar el Modo Juego manualmente si tu TV lo permite."
+              "text": "Úsala en la primera instalación y siempre que la imagen y la respuesta del mando sean buenas. Deja el modo del panel a la TV; puedes activar el Modo Juego manualmente si tu TV lo permite. Desactivar el procesamiento de imagen de la TV (suavizado de movimiento, reducción de ruido) reduce la latencia."
             },
             {
               "title": "ForceGM · pruébala si hace falta",
@@ -402,6 +402,7 @@
           "id": "video-latency",
           "title": "Latencia ultrabaja y ForceGM",
           "text": [
+            "La mayor parte de la latencia suele venir del procesamiento de imagen de la propia TV. Desactívalo primero en los ajustes de imagen de la TV; esto funciona bien con Normal.",
             "Latencia ultrabaja elige un modo del reproductor que desactiva mejoras de imagen del TV para reducir el retraso. Es independiente de ForceGM y empieza desactivada. Algunas TVs/versiones del sistema pueden ser inestables; hay antecedentes de pantalla negra o congelación en Tizen 9.",
             "Frame pacing puede mejorar la regularidad del movimiento y añadir latencia. Conserva el ajuste que funcione en tu TV."
           ],

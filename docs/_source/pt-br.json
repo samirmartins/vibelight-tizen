@@ -101,7 +101,7 @@
           "cards": [
             {
               "title": "Normal · comece por aqui",
-              "text": "Use na primeira instalação e sempre que a imagem e a resposta dos controles estiverem boas. Ela deixa o modo do painel a cargo da TV; você pode ativar o Modo Jogo manualmente se a TV permitir."
+              "text": "Use na primeira instalação e sempre que a imagem e a resposta dos controles estiverem boas. Ela deixa o modo do painel a cargo da TV; você pode ativar o Modo Jogo manualmente se a TV permitir. Desligar o processamento de imagem da TV (suavização de movimento, redução de ruído) reduz a latência."
             },
             {
               "title": "ForceGM · experimente se precisar",
@@ -402,6 +402,7 @@
           "id": "video-latency",
           "title": "Latência ultrabaixa e ForceGM",
           "text": [
+            "A maior parte da latência costuma vir do processamento de imagem da própria TV. Desligue-o primeiro nas configurações de imagem da TV; isso funciona bem com o Normal.",
             "Latência ultrabaixa seleciona um modo do player que desativa melhorias de imagem da TV para reduzir atraso. Independe do ForceGM e começa desligada. Algumas TVs/versões do sistema podem apresentar instabilidade; há histórico de tela preta ou congelamento no Tizen 9.",
             "Frame pacing pode melhorar a regularidade do movimento e adicionar latência. Preserve o ajuste que funciona na sua TV."
           ],

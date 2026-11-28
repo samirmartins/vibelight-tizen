@@ -101,7 +101,7 @@
           "cards": [
             {
               "title": "Normal · start here",
-              "text": "Use this for your first installation and whenever playback and controls already feel good. It leaves the panel mode to the TV; you can enable Game Mode manually if your TV offers it."
+              "text": "Use this for your first installation and whenever playback and controls already feel good. It leaves the panel mode to the TV; you can enable Game Mode manually if your TV offers it. Turning off the TV's picture processing (motion smoothing, noise reduction) lowers latency."
             },
             {
               "title": "ForceGM · try if needed",
@@ -402,6 +402,7 @@
           "id": "video-latency",
           "title": "Ultra-low latency and ForceGM",
           "text": [
+            "Most of the latency usually comes from the TV's own picture processing. Turn it off in the TV's picture settings first; this works well with Normal.",
             "Ultra-low video latency selects a player mode that disables TV image enhancements to reduce delay. It is independent of ForceGM and remains off by default. Some TVs/system versions may be unstable; Tizen 9 has a history of black screens or freezing.",
             "Frame pacing can improve motion regularity and add latency. Keep the setting that works for your TV."
           ],
