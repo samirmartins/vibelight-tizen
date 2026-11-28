@@ -4,7 +4,7 @@
 const assert = require('assert');
 const {fixture} = require('./fixtures/stream-overlay.cjs');
 const DOWN = 3, UP = 4, ALT = 4;
-const ids = ['esc', 'alt-tab', 'win', 'win-d', 'alt-enter', 'enter'];
+const ids = ['esc', 'alt-tab', 'win', 'win-d', 'alt-enter', 'enter', 'alt-f4', 'ctrl-shift-esc', 'win-g'];
 
 function opened(options = {}) {
   const f = fixture(options), keys = [];
@@ -45,31 +45,39 @@ function opened(options = {}) {
   assert.strictEqual(f.text('streamOverlayShortcutTitle'), 'Enviar um atalho ao PC');
   assert.strictEqual(f.text('streamOverlayShortcut-alt-tab'), 'Alt+Tab');
   assert.strictEqual(f.text('streamOverlayShortcutBack'), 'Voltar');
-  // The shortcuts are a grid of two columns (Esc Alt+Tab / Win Win+D / Alt+Enter Enter) and Back below.
-  // Right and left step one item; down and up move one row, keeping the column.
+  // The shortcuts are a grid of two columns (Esc Alt+Tab / Win Win+D / Alt+Enter Enter /
+  // Alt+F4 Ctrl+Shift+Esc / Win+G) and Back (9) below. Right and left step one item; down and up
+  // move one row, keeping the column.
   const at = () => f.c.FocusManager.index();
   const tap = pad => { f.press({[pad]: true}); f.release(); };
   tap(15); assert.strictEqual(at(), 1, 'right: next item in the row');
   tap(14); assert.strictEqual(at(), 0, 'left: previous item');
   tap(13); assert.strictEqual(at(), 2, 'down: the item below, not the next one');
   tap(13); assert.strictEqual(at(), 4);
-  tap(13); assert.strictEqual(at(), 6, 'down from the last row reaches Back');
-  tap(12); assert.strictEqual(at(), 4, 'up from Back returns to the column it left');
+  tap(13); assert.strictEqual(at(), 6);
+  tap(13); assert.strictEqual(at(), 8);
+  tap(13); assert.strictEqual(at(), 9, 'down from the last row reaches Back');
+  tap(12); assert.strictEqual(at(), 8, 'up from Back returns to the column it left');
+  tap(12); assert.strictEqual(at(), 6);
+  tap(12); assert.strictEqual(at(), 4);
   tap(12); assert.strictEqual(at(), 2);
   tap(12); assert.strictEqual(at(), 0);
-  tap(12); assert.strictEqual(at(), 6, 'up from the first row wraps to Back');
+  tap(12); assert.strictEqual(at(), 9, 'up from the first row wraps to Back');
   tap(13); assert.strictEqual(at(), 0, 'down from Back wraps to the first row, same column');
-  // The second column behaves the same way.
+  // The second column behaves the same way; its last row is short (nothing beside Win+G).
   tap(15); tap(13); assert.strictEqual(at(), 3, 'Alt+Tab, down: Win+D');
-  tap(13); tap(13); assert.strictEqual(at(), 6);
-  tap(12); assert.strictEqual(at(), 5, 'Back, up: Enter (second column)');
+  tap(13); assert.strictEqual(at(), 5);
+  tap(13); assert.strictEqual(at(), 7);
+  tap(13); assert.strictEqual(at(), 9, 'Ctrl+Shift+Esc, down: nothing below in this column, so Back');
+  tap(12); assert.strictEqual(at(), 7, 'Back, up: the last item of the second column, never Back itself');
+  tap(12); assert.strictEqual(at(), 5);
   tap(12); assert.strictEqual(at(), 3);
   tap(12); assert.strictEqual(at(), 1);
-  tap(12); assert.strictEqual(at(), 6);
+  tap(12); assert.strictEqual(at(), 9);
   tap(13); assert.strictEqual(at(), 1, 'the column is remembered through Back');
-  tap(14); tap(13); tap(13); tap(13); assert.strictEqual(at(), 6);
-  tap(14); assert.strictEqual(at(), 5, 'left from Back is the previous item');
-  tap(15); assert.strictEqual(at(), 6);
+  tap(14); tap(13); tap(13); tap(13); tap(13); tap(13); assert.strictEqual(at(), 9);
+  tap(14); assert.strictEqual(at(), 8, 'left from Back is the previous item');
+  tap(15); assert.strictEqual(at(), 9);
   // B/Back and the Back button return to the entry on the list.
   f.press({1: true}); f.release();
   assert.strictEqual(node('streamOverlayActions').hidden, false);

@@ -3,7 +3,7 @@
 // keyboard would send them, modifiers always released, no work outside a send.
 const assert = require('assert'), fs = require('fs'), vm = require('vm');
 const source = fs.readFileSync('wasm/platform/stream-shortcuts.js', 'utf8');
-const DOWN = 3, UP = 4, ALT = 4;   // KEY_ACTION_DOWN, KEY_ACTION_UP, MODIFIER_ALT in moonlight-common-c
+const DOWN = 3, UP = 4, SHIFT = 1, CTRL = 2, ALT = 4;   // KEY_ACTION_*, MODIFIER_* in moonlight-common-c
 
 function env(options = {}) {
   const sent = [], timers = new Map(), state = {nextTimer: 1};
@@ -29,17 +29,23 @@ const plain = value => JSON.parse(JSON.stringify(value));
   assert.deepStrictEqual(sent, []);
   assert.deepStrictEqual(plain(api.list()), [
     {id: 'esc', label: 'Esc'}, {id: 'alt-tab', label: 'Alt+Tab'}, {id: 'win', label: 'Win'},
-    {id: 'win-d', label: 'Win+D'}, {id: 'alt-enter', label: 'Alt+Enter'}, {id: 'enter', label: 'Enter'}]);
+    {id: 'win-d', label: 'Win+D'}, {id: 'alt-enter', label: 'Alt+Enter'}, {id: 'enter', label: 'Enter'},
+    {id: 'alt-f4', label: 'Alt+F4'}, {id: 'ctrl-shift-esc', label: 'Ctrl+Shift+Esc'}, {id: 'win-g', label: 'Win+G'}]);
 }
 
-// Exact sequences: modifiers go down first and come up last; Alt flags the keys while held.
+// Exact sequences: modifiers go down first and come up last; Ctrl, Shift and Alt flag the keys
+// while they are held, as a real keyboard reports them. The Windows key carries no flag (as Win+D).
 const EXPECTED = {
   'esc': [[27, DOWN, 0], [27, UP, 0]],
   'alt-tab': [[18, DOWN, ALT], [9, DOWN, ALT], [9, UP, ALT], [18, UP, 0]],
   'win': [[91, DOWN, 0], [91, UP, 0]],
   'win-d': [[91, DOWN, 0], [68, DOWN, 0], [68, UP, 0], [91, UP, 0]],
   'alt-enter': [[18, DOWN, ALT], [13, DOWN, ALT], [13, UP, ALT], [18, UP, 0]],
-  'enter': [[13, DOWN, 0], [13, UP, 0]]
+  'enter': [[13, DOWN, 0], [13, UP, 0]],
+  'alt-f4': [[18, DOWN, ALT], [115, DOWN, ALT], [115, UP, ALT], [18, UP, 0]],
+  'ctrl-shift-esc': [[17, DOWN, CTRL], [16, DOWN, CTRL | SHIFT], [27, DOWN, CTRL | SHIFT],
+    [27, UP, CTRL | SHIFT], [16, UP, CTRL], [17, UP, 0]],
+  'win-g': [[91, DOWN, 0], [71, DOWN, 0], [71, UP, 0], [91, UP, 0]]
 };
 for (const [id, events] of Object.entries(EXPECTED)) {
   const e = env();
@@ -102,6 +108,13 @@ for (const options of [{inGame: false}, {noModule: true}]) {
   assert.strictEqual(e.api.busy(), false);
 }
 {
+  const e = env({failAt: 2});            // Ctrl and Shift go down, the native call fails on Esc
+  assert.strictEqual(e.api.send('ctrl-shift-esc'), false);
+  assert.deepStrictEqual(e.sent, [[17, DOWN, CTRL], [16, DOWN, CTRL | SHIFT], [16, UP, CTRL], [17, UP, 0]],
+    'Shift then Ctrl are released, each without its own flag');
+  assert.strictEqual(e.api.busy(), false);
+}
+{
   const e = env({failAt: 0});
   assert.strictEqual(e.api.send('esc'), false, 'the first press failed: nothing was pressed');
   assert.deepStrictEqual(e.sent, [], 'nothing to release');
@@ -118,4 +131,4 @@ for (const options of [{inGame: false}, {noModule: true}]) {
   assert.deepStrictEqual(e.sent.slice(-1), [[18, UP, 0]], 'Alt is released even though Tab failed');
   assert.strictEqual(e.api.busy(), false);
 }
-console.log('stream_shortcuts_test: six exact key sequences, hold then release, one at a time, cancel and failure release every key, nothing without a stream PASS');
+console.log('stream_shortcuts_test: nine exact key sequences, hold then release, one at a time, cancel and failure release every key, nothing without a stream PASS');

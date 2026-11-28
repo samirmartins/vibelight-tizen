@@ -622,12 +622,13 @@ var StreamOverlay = (function() {
     var rows = Math.ceil(count / SHORTCUT_COLUMNS), target;
     if (current >= count) {            // on Back
       target = down ? shortcutColumn : (rows - 1) * SHORTCUT_COLUMNS + shortcutColumn;
+      // A short last row has nothing in this column: the row above keeps the column.
+      if (!down && target >= count) target -= SHORTCUT_COLUMNS;
     } else {
       var row = Math.floor(current / SHORTCUT_COLUMNS);
       if (down) target = row + 1 < rows ? current + SHORTCUT_COLUMNS : count;
       else target = row > 0 ? current - SHORTCUT_COLUMNS : count;
     }
-    if (target > count) target = count - 1;    // a short last row: stay on the last shortcut
     FocusManager.select(target);
   }
 

@@ -293,7 +293,7 @@
           "id": "game-shortcuts",
           "title": "Enviar atajos al PC",
           "text": [
-            "En el menú durante el juego elige Atajos. Esc, Alt+Tab, Win, Win+D, Alt+Enter y Enter se envían al PC y el menú se cierra para que veas el resultado al instante.",
+            "En el menú durante el juego elige Atajos. Esc, Alt+Tab, Win, Win+D, Alt+Enter, Enter, Alt+F4, Ctrl+Shift+Esc y Win+G se envían al PC y el menú se cierra para que veas el resultado al instante.",
             "Arriba y abajo se mueven una fila, izquierda y derecha un elemento, y Volver regresa al menú. Ninguna tecla queda pulsada después del envío."
           ],
           "keywords": "atajo shortcut esc alt tab win escritorio teclado",

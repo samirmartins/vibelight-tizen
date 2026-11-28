@@ -293,7 +293,7 @@
           "id": "game-shortcuts",
           "title": "Send shortcuts to the PC",
           "text": [
-            "In the in-game menu choose Shortcuts. Esc, Alt+Tab, Win, Win+D, Alt+Enter and Enter are sent to the PC and the menu closes so you see the result at once.",
+            "In the in-game menu choose Shortcuts. Esc, Alt+Tab, Win, Win+D, Alt+Enter, Enter, Alt+F4, Ctrl+Shift+Esc and Win+G are sent to the PC and the menu closes so you see the result at once.",
             "Up and down move one row, left and right move one item, and Back returns to the menu. No key stays pressed after sending."
           ],
           "keywords": "shortcut atalho esc alt tab win desktop keyboard",

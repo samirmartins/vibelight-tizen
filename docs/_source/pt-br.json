@@ -293,7 +293,7 @@
           "id": "game-shortcuts",
           "title": "Enviar atalhos ao PC",
           "text": [
-            "No menu durante o jogo escolha Atalhos. Esc, Alt+Tab, Win, Win+D, Alt+Enter e Enter são enviados ao PC e o menu fecha para você ver o resultado na hora.",
+            "No menu durante o jogo escolha Atalhos. Esc, Alt+Tab, Win, Win+D, Alt+Enter, Enter, Alt+F4, Ctrl+Shift+Esc e Win+G são enviados ao PC e o menu fecha para você ver o resultado na hora.",
             "Cima e baixo andam uma linha, esquerda e direita andam um item, e Voltar retorna ao menu. Nenhuma tecla fica presa depois do envio."
           ],
           "keywords": "atalho shortcut esc alt tab win desktop teclado",
