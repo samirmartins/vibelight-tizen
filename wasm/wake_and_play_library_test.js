@@ -66,37 +66,61 @@ const text = (f, name) => f.node(name).textContent;
   f.node('libraryPlay').click(); await f.flush();
   assert.strictEqual(f.launches.length, 1); assert.deepStrictEqual(f.opened, []); assert.strictEqual(f.wakes, 0);
 
-  // The very first check is still running: nothing proves the PC is off, so Play starts as before.
+  // Play while the library is still checking the PC waits for that check and then decides: the app never
+  // says "the PC is off" from an older answer. The click prepares the audio (it is the user gesture).
+  // First check, PC off: once it fails, the question appears.
   f = await setup({hangFirst: true});
-  f.node('libraryPlay').click(); f.infoGate.reject(Error('late')); await f.opening; await f.flush();
-  assert.strictEqual(f.launches.length, 1); assert.deepStrictEqual(f.opened, []);
+  f.node('libraryPlay').click(); await f.flush();
+  assert.strictEqual(f.launches.length, 0, 'nothing starts while checking'); assert.deepStrictEqual(f.opened, [], 'no question before the answer');
+  assert.strictEqual(f.audio, 1, 'audio prepared in the click');
+  assert.strictEqual(text(f, 'libraryStatus'), 'Checking PC...');
+  f.node('libraryPlay').click(); await f.flush();
+  assert.strictEqual(f.audio, 1, 'a second press while waiting does nothing more');
+  f.infoGate.reject(Error('off')); await f.opening; await f.flush();
+  assert.deepStrictEqual(f.opened, ['wakePlayDialog'], 'asks once the check found the PC off');
+  assert.strictEqual(f.launches.length, 0);
+  f.node('wakePlayCancel').click(); await f.flush();
+  assert.strictEqual(f.released, 1, 'Cancel gives the prepared audio back');
 
-  // The PC was found off and the library checks again (coming back from Settings, a refresh): while the
-  // new check runs, the last answer still counts, so the setting is honoured and Play asks. Before, the
-  // new check made Play start the game anyway, as if "Ask" were not set.
+  // The PC was found off before and was turned on since: during the new check nothing claims it is off,
+  // and once it answers the game starts with the audio prepared in the click.
   f = await setup();
   f.infoGate = deferred(); f.host.connect = () => f.infoGate.promise;
-  const reopening = f.c.ConsoleLibrary.open(f.host); await f.flush();
+  let reopening = f.c.ConsoleLibrary.open(f.host); await f.flush();
   f.node('libraryPlay').click(); await f.flush();
-  assert.deepStrictEqual(f.opened, ['wakePlayDialog'], 'asks while the new check runs');
-  assert.strictEqual(f.launches.length, 0);
-  f.node('wakePlayCancel').click(); f.infoGate.reject(Error('late')); await reopening; await f.flush();
+  assert.deepStrictEqual(f.opened, [], 'no "the PC is off" from the older answer');
+  f.pcUp = true; f.host.online = true; f.host._authenticatedOnline = true; f.infoGate.resolve('fixture.invalid');
+  await reopening; await f.flush();
+  assert.deepStrictEqual(f.opened, []);
+  assert.strictEqual(f.launches.length, 1, 'starts once the PC answered'); assert.strictEqual(f.launches[0][2], true, 'with the audio prepared in the click');
 
-  // The PC answered the last check: Play starts directly even while a new check runs.
-  f = await setup(); f.pcUp = true;
-  await f.c.ConsoleLibrary.open(f.host); await f.flush();
-  assert.strictEqual(f.host.online, true);
+  // Still off at the new check: the question appears after it.
+  f = await setup();
   f.infoGate = deferred(); f.host.connect = () => f.infoGate.promise;
-  const again = f.c.ConsoleLibrary.open(f.host); await f.flush();
-  f.node('libraryPlay').click(); f.infoGate.reject(Error('late')); await again; await f.flush();
-  assert.strictEqual(f.launches.length, 1); assert.deepStrictEqual(f.opened, [], 'a PC found on is not asked about');
+  reopening = f.c.ConsoleLibrary.open(f.host); await f.flush();
+  f.node('libraryPlay').click(); await f.flush();
+  assert.deepStrictEqual(f.opened, []);
+  f.infoGate.reject(Error('off')); await reopening; await f.flush();
+  assert.deepStrictEqual(f.opened, ['wakePlayDialog']);
+  // "Try to play anyway" from that question starts the game.
+  f.node('wakePlayTry').click(); await f.flush();
+  assert.strictEqual(f.launches.length, 1);
 
-  // Changing the setting takes effect at once: Never starts the game, Ask asks again, with the same last answer.
+  // Policy "never": after the check the game starts as it always did (no question).
   f = await setup({policy: 'never'});
   f.infoGate = deferred(); f.host.connect = () => f.infoGate.promise;
   const settingTest = f.c.ConsoleLibrary.open(f.host); await f.flush();
   f.node('libraryPlay').click(); await f.flush();
-  assert.strictEqual(f.launches.length, 1, 'Just try to play starts the game'); f.infoGate.reject(Error('x')); await settingTest;
+  assert.strictEqual(f.launches.length, 0, 'waits for the check');
+  f.infoGate.reject(Error('x')); await settingTest; await f.flush();
+  assert.strictEqual(f.launches.length, 1); assert.deepStrictEqual(f.opened, []);
+
+  // Leaving the library while waiting starts nothing and gives the audio back.
+  f = await setup({hangFirst: true});
+  f.node('libraryPlay').click(); await f.flush();
+  f.c.ConsoleLibrary.suspend(); await f.flush();
+  f.infoGate.reject(Error('off')); await f.opening; await f.flush();
+  assert.strictEqual(f.launches.length, 0); assert.deepStrictEqual(f.opened, []); assert.strictEqual(f.released, 1);
 
   // PC off, MAC known, default policy: Play asks. Nothing is sent, started or prepared yet.
   f = await setup();

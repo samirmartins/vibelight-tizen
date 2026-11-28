@@ -7,8 +7,9 @@ var ConsoleLibrary = (function() {
   var settingsReturn = false, wakeScope = null;
   // What the last finished check found: 'online', 'offline' or 'unknown' (not checked, or checking).
   var reachState = 'unknown', wakePlay = null;
-  // The last finished answer for a PC, kept while a new check runs (reachState is 'unknown' meanwhile).
-  var lastReach = 'unknown', lastReachHost = null;
+  // Play pressed while the PC is being checked: decided once that check has finished, so nothing ever says
+  // "the PC is off" from an older answer. {appId}; the click already prepared the audio.
+  var pendingPlay = null;
   // After a stream the host may still be closing its session: one more check before "unavailable".
   var afterStream = false, retryTimer = 0;
   var runtimeReady = false, hostsReady = false, started = false, bound = false;
@@ -155,6 +156,7 @@ var ConsoleLibrary = (function() {
     clearTimeout(retryTimer); retryTimer = 0;
   }
   function hide(preserveLaunch) {
+    dropPendingPlay(); // leaving the library: a Play still waiting for the check starts nothing
     if (!preserveLaunch && typeof startGame === 'function' && startGame.pending) startGame.pending.cancel();
     cancel(); active = false;
     clearTimeout(launchTimer); launchTimer = 0; launchPending = false;
@@ -402,7 +404,7 @@ var ConsoleLibrary = (function() {
     refreshPending = current.request(function() {
       return connect(current,token);
     }, 26000).then(function() {
-        reached = true; reachState = lastReach = 'online'; lastReachHost = host; afterStream = false;
+        reached = true; reachState = 'online'; afterStream = false;
         if (!hostReady()) throw new Error('Sunshine is still starting.');
         if (!host.paired) throw new Error('Pair this PC from PCs to access its library.');
         checking = false;
@@ -412,6 +414,7 @@ var ConsoleLibrary = (function() {
       if (!valid(token)) return;
       apps = cleanApps(value); record().apps = apps; host._memCachedApplist = apps;
       save(); checking = false; status('PC online · ' + apps.length + ' games');
+      resumePendingPlay();
       return cached.then(function() {
         if (valid(token)) return render(refreshCovers);
       });
@@ -421,7 +424,7 @@ var ConsoleLibrary = (function() {
       current.cancel();
       // A reachable unpaired PC is different from an offline PC.
       var closing = error && error.clientStreamStopping;
-      if (!reached && !closing) { host.online = false; reachState = lastReach = 'offline'; lastReachHost = host; }
+      if (!reached && !closing) { host.online = false; reachState = 'offline'; }
       // No response cannot distinguish a powered-off PC from a slow Sunshine,
       // firewall or network failure. Do not claim to have measured its power.
       if (!reached && !closing && afterStream) {
@@ -434,6 +437,7 @@ var ConsoleLibrary = (function() {
         return cached;
       }
       status(closing ? 'Previous stream is still closing. Retry shortly.' : !reached ? 'PC unavailable. Turn it on or use Wake PC, then use Refresh PC and library.' : !host.paired ? 'Pairing required · Open PCs.' : 'Games unavailable · Use Refresh PC and library.');
+      resumePendingPlay();
       return cached;
     }).then(function() {
       if (!valid(token)) return;
@@ -480,19 +484,42 @@ var ConsoleLibrary = (function() {
     if (!active || isInGame || launchPending || !apps.some(function(app) { return app.id === id(appId); })) return;
     appId = id(appId); select(appId);
     if (!host.paired) { snackbarLog('Pair this PC from PCs before playing.'); return; }
-    if (wakePlay) return;
+    if (wakePlay || pendingPlay) return;
+    if (checking && refreshPending) {
+      // A check is running: wait for its answer. This click is the gesture that lets the audio start.
+      prepareStreamAudio();
+      pendingPlay = { appId: appId };
+      return;
+    }
+    decidePlay(appId, false);
+  }
+  function decidePlay(appId, audioPrepared) {
     var mode = wakeMode();
-    if (mode === 'ask') { askWakePlay(appId); return; }
-    if (mode === 'wake') { prepareStreamAudio(); startWakePlay(appId, true); return; }
-    launch(appId,false);
+    if (mode === 'ask') { askWakePlay(appId, audioPrepared); return; }
+    if (mode === 'wake') { if (!audioPrepared) prepareStreamAudio(); startWakePlay(appId, true); return; }
+    launch(appId, audioPrepared);
+  }
+  function releasePlayAudio() {
+    if (typeof stopAudioScheduler === 'function') stopAudioScheduler(true);
+  }
+  // The check that Play was waiting for has an answer (or the library is leaving).
+  function resumePendingPlay() {
+    var pending = pendingPlay;
+    if (!pending) return;
+    pendingPlay = null;
+    if (!active || isInGame || !apps.some(function(app) { return app.id === pending.appId; })) { releasePlayAudio(); return; }
+    decidePlay(pending.appId, true);
+  }
+  function dropPendingPlay() {
+    if (!pendingPlay) return;
+    pendingPlay = null;
+    releasePlayAudio();
   }
   // Wake and play. Only a finished check that found the PC off, with a MAC to wake, changes what
   // Play does; everything else starts the game exactly as before. This runs before a stream.
   function wakeMode() {
     if (typeof WakeAndPlay === 'undefined') return 'play';
-    // While a new check runs, the last finished answer for this PC still counts.
-    var state = reachState === 'unknown' && lastReachHost === host ? lastReach : reachState;
-    return WakeAndPlay.decide({ policy: WakeAndPlay.policy(localStorage), state: state,
+    return WakeAndPlay.decide({ policy: WakeAndPlay.policy(localStorage), state: reachState,
       mac: normalizeWakeMac(host.wakeMacOverride || host.macAddress) });
   }
   // Where the focus returns when the wake dialog closes: the chosen game's card, or Play when the
@@ -501,7 +528,7 @@ var ConsoleLibrary = (function() {
     var card = el('game-container-' + appId);
     return card && card.parentNode === el('game-grid') ? 'game-container-' + appId : 'libraryPlay';
   }
-  function askWakePlay(appId) {
+  function askWakePlay(appId, audioPrepared) {
     if (isDialogOpen) return;
     var answered = false;
     function answer(kind) {
@@ -515,6 +542,7 @@ var ConsoleLibrary = (function() {
       }
       closeUtilityDialog('wakePlayDialog');
       if (kind === 'try') launch(appId,false);
+      else if (audioPrepared) releasePlayAudio();
     }
     el('wakePlayTitle').textContent = 'The PC is off';
     el('wakePlayStatus').textContent = 'Turn the PC on and start the game?';
@@ -536,7 +564,7 @@ var ConsoleLibrary = (function() {
     closeUtilityDialog('wakePlayDialog');
     if (result === 'ready') {
       // The PC answered: show it as on before the game starts.
-      reachState = lastReach = 'online'; lastReachHost = host; host.online = true;
+      reachState = 'online'; host.online = true;
       status('PC online'); updateSelection();
       launch(current.appId, true); return;
     }
