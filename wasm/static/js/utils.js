@@ -173,15 +173,16 @@ NvHTTP.prototype = {
   },
 
   // Asks several addresses of this PC at once (the native side runs them concurrently) and resolves with
-  // the address whose answer is valid. An answer that is not this PC rejects with error.invalidAddress so
-  // the caller can ask the others again; a key mismatch unpairs as in refreshServerInfoScoped.
-  refreshServerInfoFirst: function(addresses, scope, timeoutMs) {
+  // the address whose answer is valid. The first `preferred` addresses win over the rest (0: all equal).
+  // An answer that is not this PC rejects with error.invalidAddress so the caller can ask the others
+  // again; a key mismatch unpairs as in refreshServerInfoScoped.
+  refreshServerInfoFirst: function(addresses, scope, timeoutMs, preferred) {
     var self = this, secure = this.ppkstr != null;
     var timeout = timeoutMs > 0 ? timeoutMs : 4500;
     if (!scope.active) return Promise.reject(new Error('Menu request cancelled'));
     var urls = addresses.map(function(address) { return self._serverInfoUrl(address, secure); });
     return scope.request(function() {
-      return sendMessage('openUrlsFirstScoped', [urls, self.ppkstr, timeout]);
+      return sendMessage('openUrlsFirstScoped', [urls, self.ppkstr, timeout, preferred > 0 ? preferred : 0]);
     }, timeout + 500).then(function(reply) {
       if (!scope.active) throw new Error('Menu request cancelled');
       var text = String(reply), cut = text.indexOf('\n');
@@ -271,8 +272,8 @@ NvHTTP.prototype = {
       if (waiting) waiting.then(select, reject); else select();
     });
     operation.cancel = owner.cancel;
-    // Up to five deduplicated candidates, probed with a short stagger under one shared deadline (see
-    // selectServerAddress): a stale first IP delays nobody and a slow PC still has the whole budget.
+    // Up to five deduplicated candidates, asked at once under one shared deadline (see selectServerAddress):
+    // a stale first IP delays nobody and a slow PC still has the whole budget.
     var parent = scope || createMenuRequestScope();
     var result = parent.request(function() { return operation; }, 26000).then(function(address) {
       if (!current()) throw new Error('Connection cancelled');
@@ -427,17 +428,25 @@ NvHTTP.prototype = {
     // Only append '.local' if the hostname doesn't already end with it
     var localSuffix = this.hostname.endsWith('.local') ? this.hostname : this.hostname + '.local';
     addCandidate(localSuffix);
-    addCandidate(this.externalIP);
+    // The internet address goes last and is not preferred, even when it was the last one used: its answer
+    // counts only once every local address has failed, so a PC on the local network is never reached
+    // through the router.
+    var external = typeof this.externalIP === 'string' ? this.externalIP.trim() : '';
+    candidates = candidates.filter(function(addr) { return addr !== external; });
+    delete seen[external];
+    addCandidate(external);
+    var preferredCount = function(list) { return list.filter(function(addr) { return addr !== external; }).length; };
 
     // Every candidate is asked at once in one native request, which runs them concurrently, so a PC that is off
     // is declared unreachable when the slowest address has failed, not after the sum of their waits. The first
-    // valid answer wins; an answer from another PC is dropped and the remaining addresses are asked again. The
-    // PC counts as unreachable only once every address has failed or the shared deadline has passed.
+    // valid local answer wins (the internet one only after every local address failed); an answer from another
+    // PC is dropped and the remaining addresses are asked again. The PC counts as unreachable only once every
+    // address has failed or the shared deadline has passed.
     var PROBE_TIMEOUT_MS = 24000, finished = false, remaining = candidates.slice();
     var finish = function() { finished = true; };
     var attempt = function() {
       if (finished || (scope && !scope.active)) { finish(); return; }
-      this.refreshServerInfoFirst(remaining, scope, PROBE_TIMEOUT_MS).then(function(addr) {
+      this.refreshServerInfoFirst(remaining, scope, PROBE_TIMEOUT_MS, preferredCount(remaining)).then(function(addr) {
         if (finished || (scope && !scope.active)) return;
         finish();
         onSuccess(addr);

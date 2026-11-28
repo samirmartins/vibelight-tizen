@@ -2,6 +2,8 @@
 // Several addresses of one PC are asked at the same time and the first good answer wins (production
 // libgamestream/http.c with the real libcurl against loopback servers). Before, each address was asked
 // after the previous one had failed, so a PC that was off took the sum of all the waits.
+// The first `preferred` addresses (the local ones) come first: an answer from a later address (the
+// PC's internet address) is kept until every preferred one has failed, so a local answer always wins.
 const fs = require('fs'), cp = require('child_process'), path = require('path'), os = require('os'), http = require('http'), assert = require('assert');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'http-first-'));
@@ -22,12 +24,12 @@ static int cancelled = 0; static int cancel_after_ms = -1;
 static void* canceller(void* arg) { (void)arg; usleep(cancel_after_ms * 1000); __atomic_store_n(&cancelled, 1, __ATOMIC_RELAXED); return NULL; }
 static long now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000 + t.tv_nsec / 1000000; }
 int main(int argc, char** argv) {
-  int timeout = atoi(argv[1]); cancel_after_ms = atoi(argv[2]);
+  int timeout = atoi(argv[1]); cancel_after_ms = atoi(argv[2]); int preferred = atoi(argv[3]);
   curl_global_init(CURL_GLOBAL_ALL);
   pthread_t thread; if (cancel_after_ms >= 0) pthread_create(&thread, NULL, canceller, NULL);
   PHTTP_DATA data = http_create_data(); int winner = -2;
   long start = now_ms();
-  int ret = http_request_first((const char* const*)(argv + 3), argc - 3, NULL, data, timeout, &cancelled, &winner);
+  int ret = http_request_first((const char* const*)(argv + 4), argc - 4, preferred, NULL, data, timeout, &cancelled, &winner);
   long elapsed = now_ms() - start;
   if (cancel_after_ms >= 0) pthread_join(thread, NULL);
   printf("%d %d %ld %.*s\\n", ret, winner, elapsed, (int)data->size, data->memory ? data->memory : "");
@@ -52,8 +54,8 @@ function server(host) {
     s.listen(0, host, () => resolve(s));
   });
 }
-function probe(timeout, cancelAfter, urls) {
-  return new Promise((resolve, reject) => cp.execFile(bin, [String(timeout), String(cancelAfter), ...urls], (error, stdout) => {
+function probe(timeout, cancelAfter, urls, preferred = 0) {
+  return new Promise((resolve, reject) => cp.execFile(bin, [String(timeout), String(cancelAfter), String(preferred), ...urls], (error, stdout) => {
     if (error) return reject(error);
     const [ret, winner, elapsed, ...body] = stdout.trim().split('\n').pop().split(' '); // the library also logs a line
     resolve({ret: Number(ret), winner: Number(winner), elapsed: Number(elapsed), body: body.join(' ')});
@@ -97,8 +99,30 @@ function probe(timeout, cancelAfter, urls) {
     assert.deepStrictEqual([r.ret, r.winner, r.body], [GS_OK, 0, 'six']);
     r = await probe(8000, -1, []);
     assert.strictEqual(r.ret, GS_FAILED); assert(r.elapsed < 200);
+
+    // Local first: the internet address answers first, but the slower local answer wins.
+    r = await probe(8000, -1, [`${base}/200/600/local`, `${base}/200/20/internet`], 1);
+    assert.deepStrictEqual([r.ret, r.winner, r.body], [GS_OK, 0, 'local']);
+    // With every local address failed, the kept internet answer wins as soon as the last one fails.
+    r = await probe(8000, -1, [`${base}/500/400`, `${base}/close/300`, `${base}/200/20/internet`], 2);
+    assert.deepStrictEqual([r.ret, r.winner, r.body], [GS_OK, 2, 'internet']);
+    assert(r.elapsed < 1000, 'no extra wait after the local failures: ' + r.elapsed + ' ms');
+    // The second local address may win too; order among local addresses is first answer.
+    r = await probe(8000, -1, [`${base}/500/100`, `${base}/200/400/second`, `${base}/200/20/internet`], 2);
+    assert.deepStrictEqual([r.ret, r.winner, r.body], [GS_OK, 1, 'second']);
+    // A local address that never answers: at the deadline the kept internet answer still counts.
+    r = await probe(1000, -1, [`${base}/hang/0`, `${base}/200/20/internet`], 1);
+    assert.deepStrictEqual([r.ret, r.winner, r.body], [GS_OK, 1, 'internet']);
+    assert(r.elapsed >= 900 && r.elapsed < 2500, 'kept until the deadline: ' + r.elapsed + ' ms');
+    // Cancelled while an internet answer is kept: nothing is returned.
+    r = await probe(8000, 300, [`${base}/hang/0`, `${base}/200/20/internet`], 1);
+    assert.deepStrictEqual([r.ret, r.winner], [GS_FAILED, -1]);
+    assert(r.elapsed < 1500, 'cancel is honoured: ' + r.elapsed + ' ms');
+    // No preferred split (0, or every address preferred): the first good answer wins as before.
+    r = await probe(8000, -1, [`${base}/200/600/a`, `${base}/200/20/b`], 2);
+    assert.deepStrictEqual([r.ret, r.winner, r.body], [GS_OK, 1, 'b']);
   } finally {
     s4.close(); s6.close(); fs.rmSync(dir, {recursive: true, force: true});
   }
-  console.log('http_first_response_test: addresses asked at once, first good answer wins, failures, deadline, cancel and IPv6 OK');
+  console.log('http_first_response_test: addresses asked at once, first good answer wins, local addresses preferred, failures, deadline, cancel and IPv6 OK');
 })().catch(error => { console.error(error); fs.rmSync(dir, {recursive: true, force: true}); process.exit(1); });

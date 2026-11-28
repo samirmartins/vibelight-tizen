@@ -219,9 +219,13 @@ cleanup:
 // successful answer wins and the others are dropped. Fails when every address failed, the shared time
 // ran out or the request was cancelled; GS_CERT_MISMATCH when no address answered and one presented
 // another key. *winner is the index of the answering address, or -1.
-int http_request_first(const char* const* urls, int count, const char* ppkstr, PHTTP_DATA data,
+static int _first_cancelled(const int* cancelled) {
+  return cancelled != NULL ? __atomic_load_n(cancelled, __ATOMIC_RELAXED) != 0 : g_CancelHttpRequest;
+}
+
+int http_request_first(const char* const* urls, int count, int preferred, const char* ppkstr, PHTTP_DATA data,
                        int timeout_ms, const int* cancelled, int* winner) {
-  int ret = GS_FAILED, mismatch = 0, found = -1, running = 0, i;
+  int ret = GS_FAILED, mismatch = 0, found = -1, kept = -1, running = 0, pending_preferred, i;
   struct _request* requests = NULL;
   PHTTP_DATA* answers = NULL;
   CURLM* multi = NULL;
@@ -229,6 +233,10 @@ int http_request_first(const char* const* urls, int count, const char* ppkstr, P
   if (winner != NULL) *winner = -1;
   if (urls == NULL || count <= 0 || data == NULL) return GS_FAILED;
   if (cancelled == NULL) http_reset_cancel();
+  // The first `preferred` URLs are the local addresses. An answer from a later one (the PC's internet
+  // address) is kept until every preferred URL has failed, so a local answer always wins.
+  if (preferred <= 0 || preferred > count) preferred = count;
+  pending_preferred = preferred;
 
   requests = calloc(count, sizeof(*requests));
   answers = calloc(count, sizeof(*answers));
@@ -253,13 +261,23 @@ int http_request_first(const char* const* urls, int count, const char* ppkstr, P
       if (message->msg != CURLMSG_DONE) continue;
       for (i = 0; i < count; i++) {
         if (requests[i].curl != message->easy_handle) continue;
-        if (message->data.result == CURLE_OK && answers[i]->memory != NULL) found = i;
-        else if (message->data.result == CURLE_SSL_PINNEDPUBKEYNOTMATCH) mismatch = 1;
+        int answered = message->data.result == CURLE_OK && answers[i]->memory != NULL;
+        if (!answered && message->data.result == CURLE_SSL_PINNEDPUBKEYNOTMATCH) mismatch = 1;
+        if (i < preferred) {
+          if (answered) found = i;
+          else pending_preferred--;
+        } else if (answered && kept < 0) {
+          kept = i;
+        }
         break;
       }
+      // A cancel also ends the local transfers; it must not release the kept answer.
+      if (found < 0 && kept >= 0 && pending_preferred == 0 && !_first_cancelled(cancelled)) found = kept;
     }
-    if (found >= 0 || running == 0) break;
-    if (cancelled != NULL ? __atomic_load_n(cancelled, __ATOMIC_RELAXED) != 0 : g_CancelHttpRequest) break;
+    if (found >= 0) break;
+    if (_first_cancelled(cancelled)) break;
+    // Every transfer ended (including at the deadline): a kept answer still counts.
+    if (running == 0) { found = kept; break; }
     // Wake at least every 100 ms to notice a cancellation.
     curl_multi_wait(multi, NULL, 0, 100, NULL);
   }

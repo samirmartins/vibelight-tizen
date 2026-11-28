@@ -1,8 +1,10 @@
 'use strict';
 // Finding a PC: all its candidate addresses are asked at once in one native request (the native side asks
 // them concurrently), the first valid answer wins, an answer from another PC is dropped and the others are
-// asked again, and the PC is declared unreachable only once every address failed. Real NvHTTP.connect on a
-// fake clock with a fake native transport that answers like http_request_first.
+// asked again, and the PC is declared unreachable only once every address failed. The PC's internet address
+// goes last and is not preferred: its answer counts only once every local address has failed, so the stream
+// never goes through the router while the PC answers on the local network. Real NvHTTP.connect on a fake
+// clock with a fake native transport that answers like http_request_first.
 const assert = require('assert'), fs = require('fs'), vm = require('vm');
 
 function world() {
@@ -38,23 +40,29 @@ function world() {
     h._parseXML = x => xmlQuery(x);
     c.sendMessage = (name, args) => {
       assert.strictEqual(name, 'openUrlsFirstScoped', 'one request for all the addresses');
-      const [urls, ppk, timeout] = args;
+      const [urls, ppk, timeout, preferred] = args;
       assert.strictEqual(ppk, 'pinned');
       const addresses = Array.from(urls, url => url.match(/^https?:\/\/\[?([^\]/]+?)\]?:\d+\//)[1]);
       assert(Array.from(urls).every(url => url.startsWith('https://') && url.includes('/serverinfo?')), 'a paired PC is asked over HTTPS only');
-      const batch = {addresses, at: now, timeout, cancelled: false};
+      const batch = {addresses, at: now, timeout, preferred, cancelled: false};
+      const split = preferred > 0 && preferred < addresses.length ? preferred : addresses.length;
       batches.push(batch);
-      // Like http_request_first: the first success wins, failure once every address failed.
-      let settled = false, failures = 0, mismatch = false, finish;
+      // Like http_request_first: the first success among the preferred addresses wins; a later address's
+      // answer is kept until every preferred one failed; failure once every address failed.
+      let settled = false, failures = 0, preferredFailures = 0, kept = null, mismatch = false, finish;
       const promise = new Promise((resolve, reject) => {
         finish = (ok, value) => { if (settled || batch.cancelled) return; settled = true; (ok ? resolve : reject)(value); };
         addresses.forEach((address, index) => {
           const rule = behavior[address] || {ok: 'hang'};
           if (rule.ok === 'hang') return;
           c.setTimeout(() => {
-            if (rule.ok === true || rule.ok === 'other-pc') finish(true, index + '\n' + reply(rule.ok === true ? 'pc' : 'someone-else'));
-            else {
+            if (rule.ok === true || rule.ok === 'other-pc') {
+              const value = index + '\n' + reply(rule.ok === true ? 'pc' : 'someone-else');
+              if (index < split || preferredFailures === split) finish(true, value);
+              else if (kept === null) kept = value;
+            } else {
               if (rule.ok === 'mismatch') mismatch = true;
+              if (index < split && ++preferredFailures === split && kept !== null) finish(true, kept);
               if (++failures === addresses.length) finish(false, mismatch ? -100 : -1);
             }
           }, rule.after || 0);
@@ -79,6 +87,7 @@ const A = '192.0.2.5', B = '192.0.2.6', C = 'pc.lan', D = 'pc.local', E = '203.0
     assert(o.done && o.value === A, 'resolved with the answering address');
     assert.strictEqual(w.batches.length, 1, 'one request');
     assert.deepStrictEqual(w.batches[0].addresses, [A, B, C, D, E], 'all candidates, preferred first');
+    assert.strictEqual(w.batches[0].preferred, 4, 'the internet address is the only one not preferred');
     assert.strictEqual(w.batches[0].timeout, 24000);
     assert.strictEqual(w.timers.length, 0, 'no timer left behind');
   }
@@ -113,6 +122,7 @@ const A = '192.0.2.5', B = '192.0.2.6', C = 'pc.lan', D = 'pc.local', E = '203.0
     assert(o.done && o.value === B, 'this PC is found at its other address');
     assert.strictEqual(w.batches.length, 2);
     assert.deepStrictEqual(w.batches[1].addresses, [B, C, D, E], 'the other PC is not asked again');
+    assert.strictEqual(w.batches[1].preferred, 3, 'still every address but the internet one');
   }
   // Every address refuses: unreachable at once (no per-address waits added up).
   {
@@ -154,6 +164,33 @@ const A = '192.0.2.5', B = '192.0.2.6', C = 'pc.lan', D = 'pc.local', E = '203.0
     assert(o.done && o.error, 'cancelled');
     assert.strictEqual(w.batches.length, 1); assert.strictEqual(w.batches[0].cancelled, true, 'the native request is cancelled');
   }
+  // The internet address answers first but the local one wins: the stream stays on the local network.
+  {
+    const w = world(), h = w.host({[E]: {ok: true, after: 10}, [A]: {ok: true, after: 300}});
+    const o = w.outcome(h.connect(w.c.createMenuRequestScope()));
+    await w.advance(1000);
+    assert(o.done && o.value === A, 'local address chosen');
+    assert.strictEqual(o.at, 300);
+    assert.strictEqual(h.address, A);
+  }
+  // Every local address fails: the internet answer is used as soon as the last local one failed.
+  {
+    const w = world(), h = w.host({[E]: {ok: true, after: 10}, [A]: {ok: false, after: 20}, [B]: {ok: false, after: 30}, [C]: {ok: false, after: 10}, [D]: {ok: false, after: 40}});
+    const o = w.outcome(h.connect(w.c.createMenuRequestScope()));
+    await w.advance(1000);
+    assert(o.done && o.value === E, 'reachable over the internet only');
+    assert.strictEqual(o.at, 40, 'no wait beyond the last local failure');
+  }
+  // A PC last reached over the internet: that address still goes last and is not preferred.
+  {
+    const w = world(), h = w.host({[E]: {ok: true, after: 10}, [B]: {ok: true, after: 200}});
+    h.address = E;
+    const o = w.outcome(h.connect(w.c.createMenuRequestScope()));
+    await w.advance(1000);
+    assert.deepStrictEqual(w.batches[0].addresses, [B, C, D, E]);
+    assert.strictEqual(w.batches[0].preferred, 3);
+    assert(o.done && o.value === B, 'back on the local network');
+  }
   // Duplicates and loopback stay out.
   {
     const w = world(), h = w.host({});
@@ -163,5 +200,5 @@ const A = '192.0.2.5', B = '192.0.2.6', C = 'pc.lan', D = 'pc.local', E = '203.0
     assert(o.done && o.error);
     assert.deepStrictEqual(w.batches[0].addresses, [A, D]);
   }
-  console.log('host_discovery_test: one concurrent request, first valid answer wins, other PC dropped, unreachable only when all failed, cancel PASS');
+  console.log('host_discovery_test: one concurrent request, first valid answer wins, local addresses before the internet one, other PC dropped, unreachable only when all failed, cancel PASS');
 })().catch(error => { console.error(error); process.exitCode = 1; });

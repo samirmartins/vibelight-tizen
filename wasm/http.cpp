@@ -203,10 +203,11 @@ MessageResult makeCert() {
 }
 
 // Several addresses of one PC at once (libgamestream http_request_first): resolves with
-// "<index of the answering address>\n<answer>", rejects when every address failed. Same
-// cancellation and deadline as OpenUrlScoped; still one job on the menu dispatcher.
+// "<index of the answering address>\n<answer>", rejects when every address failed. The first
+// `preferred` URLs (the local addresses) win over the rest. Same cancellation and deadline as
+// OpenUrlScoped; still one job on the menu dispatcher.
 void MoonlightInstance::OpenUrlsFirstScoped(int callbackId, std::vector<std::string> urls, std::string ppk,
-                                            int timeoutMs) {
+                                            int timeoutMs, int preferred) {
   const auto cancelled = std::make_shared<int>(0);
   const auto deadline = std::chrono::steady_clock::now() +
     std::chrono::milliseconds(std::max(1, std::min(timeoutMs, 15000)));
@@ -214,7 +215,7 @@ void MoonlightInstance::OpenUrlsFirstScoped(int callbackId, std::vector<std::str
     std::lock_guard<std::mutex> lock(menuRequestMutex);
     menuRequests[callbackId] = cancelled;
   }
-  m_Dispatcher.post_job([this, callbackId, urls, ppk, cancelled, deadline]() {
+  m_Dispatcher.post_job([this, callbackId, urls, ppk, preferred, cancelled, deadline]() {
     MenuRequestCleanup cleanup{callbackId};
     const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
       deadline - std::chrono::steady_clock::now()).count();
@@ -230,7 +231,8 @@ void MoonlightInstance::OpenUrlsFirstScoped(int callbackId, std::vector<std::str
     std::vector<const char*> list;
     for (const auto& url : urls) list.push_back(url.c_str());
     int winner = -1;
-    const int err = http_request_first(list.data(), static_cast<int>(list.size()), ppk.empty() ? nullptr : ppk.c_str(),
+    const int err = http_request_first(list.data(), static_cast<int>(list.size()), preferred,
+                                       ppk.empty() ? nullptr : ppk.c_str(),
                                        data.get(), static_cast<int>(remaining), cancelled.get(), &winner);
     if (err || winner < 0 || __atomic_load_n(cancelled.get(), __ATOMIC_RELAXED)) {
       PostPromiseMessage(callbackId, "reject", std::to_string(err ? err : GS_FAILED));
@@ -257,9 +259,9 @@ void openUrlScoped(int callbackId, std::string url, emscripten::val ppk, bool bi
                             binaryResponse, timeoutMs);
 }
 
-void openUrlsFirstScoped(int callbackId, emscripten::val urls, emscripten::val ppk, int timeoutMs) {
+void openUrlsFirstScoped(int callbackId, emscripten::val urls, emscripten::val ppk, int timeoutMs, int preferred) {
   g_Instance->OpenUrlsFirstScoped(callbackId, emscripten::vecFromJSArray<std::string>(urls),
-                                  ppk == emscripten::val::null() ? "" : ppk.as<std::string>(), timeoutMs);
+                                  ppk == emscripten::val::null() ? "" : ppk.as<std::string>(), timeoutMs, preferred);
 }
 
 EMSCRIPTEN_BINDINGS(http) {
