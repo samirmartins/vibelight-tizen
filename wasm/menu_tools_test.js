@@ -100,5 +100,33 @@ function deferred() { let resolve, reject; const promise = new Promise((a, b) =>
   element('wakeClose').onclick();await flush();assert.strictEqual(checks,0,'closing WoL does not check the host');
   c.stopPollingHosts(); c.WakeHost.cancel();
   assert.strictEqual(timers.size, 0);
+  // The PC list says unavailable at once, then asks for a search in case the PC has a new IP; once
+  // found, the PC is checked again and shown online.
+  const searches = [];
+  c.findMovedPc = (h, cb) => { searches.push({h, cb}); return true; };
+  host.online = true; checks = 0;
+  host.connect = () => { checks++; return checks === 1 ? Promise.reject(new Error('offline')) : Promise.resolve(); };
+  c.beginBackgroundPollingOfHost(host); await flush();
+  assert.strictEqual(host.online, false, 'unavailable is shown without waiting for the search');
+  assert.strictEqual(searches.length, 1); assert.strictEqual(searches[0].h, host);
+  searches[0].cb(host); await flush();
+  assert.strictEqual(checks, 2, 'checked again at the new address');
+  assert.strictEqual(host.online, true);
+  // A search that ends after leaving the PC list, or during a stream, checks nothing.
+  searches.length = 0; checks = 0;
+  host.connect = () => { checks++; return Promise.reject(new Error('offline')); };
+  c.beginBackgroundPollingOfHost(host); await flush();
+  c.stopPollingHosts(); searches[0].cb(host); await flush();
+  assert.strictEqual(checks, 1);
+  searches.length = 0; checks = 0;
+  c.beginBackgroundPollingOfHost(host); await flush();
+  c.isInGame = true; searches[0].cb(host); await flush();
+  assert.strictEqual(checks, 1); c.isInGame = false;
+  // A cancelled check (stream stopping) does not search.
+  searches.length = 0;
+  host.connect = () => Promise.reject(Object.assign(new Error('closing'), {clientStreamStopping: true}));
+  c.beginBackgroundPollingOfHost(host); await flush();
+  assert.strictEqual(searches.length, 0);
+  c.stopPollingHosts(); delete c.findMovedPc;
   console.log('menu_tools_test: ok');
 })().catch(e => { console.error(e); process.exitCode = 1; });

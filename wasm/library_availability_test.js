@@ -40,6 +40,29 @@ function deferred(){let resolve,reject;const promise=new Promise((a,b)=>{resolve
   f.host.online=true;await f.open();
   assert.strictEqual(scopes[1].useAppListProbe,undefined);assert.match(f.node('libraryStatus').textContent,/PC online/);
   f.suspend();assert.strictEqual(f.timers.size,0);
+  // A PC that does not answer may have a new IP: the library says unavailable at once, asks for a search
+  // on the local network and checks again once the PC is found at its new address.
+  f=fixture();let searches=[];f.c.findMovedPc=(h,cb)=>{searches.push({h,cb});return true;};
+  connections=0;f.host.connect=()=>{connections++;if(connections===1)return Promise.reject(Error('no answer'));
+    f.host.online=true;return Promise.resolve('fixture.invalid');};   // like NvHTTP.connect on success
+  await f.open();
+  assert.match(f.node('libraryStatus').textContent,/PC unavailable/,'said at once; the search runs after');
+  assert.strictEqual(searches.length,1);assert.strictEqual(searches[0].h,f.host);
+  searches[0].cb(f.host);await f.flush();
+  assert.strictEqual(connections,2,'checked again at the new address');
+  assert.match(f.node('libraryStatus').textContent,/PC online/);
+  f.suspend();
+  // Found after a stream started: nothing is checked.
+  f=fixture();searches=[];f.c.findMovedPc=(h,cb)=>{searches.push({h,cb});return true;};
+  connections=0;f.host.connect=()=>{connections++;return Promise.reject(Error('no answer'));};
+  await f.open();f.suspend();searches[0].cb(f.host);await f.flush();
+  assert.strictEqual(connections,1);
+  // No search for a PC that answered (unpaired), nor for an app-list failure.
+  f=fixture();searches=[];f.c.findMovedPc=(h,cb)=>{searches.push(h);return true;};f.host.paired=false;await f.open();
+  assert.strictEqual(searches.length,0);f.suspend();
+  f=fixture();searches=[];f.c.findMovedPc=(h,cb)=>{searches.push(h);return true;};
+  f.host.getAppListWithCacheFlush=()=>Promise.reject(Error('slow app list'));await f.open();
+  assert.strictEqual(searches.length,0);f.suspend();
   // App-list failure after authenticated contact never becomes PC offline.
   f=fixture();f.host.getAppListWithCacheFlush=()=>Promise.reject(Error('slow app list'));
   await f.open();assert.strictEqual(f.host.online,true);assert.strictEqual(f.node('libraryStatus').textContent,'Games unavailable · Use Refresh PC and library.');

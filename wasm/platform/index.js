@@ -243,6 +243,10 @@ function beginBackgroundPollingOfHost(host) {
     host.online = false;
     host._memCachedApplist = null;
     update();
+    // The PC may have a new IP from the router: search the local network, then check it again.
+    if (typeof findMovedPc === 'function') {
+      findMovedPc(host, function() { if (current()) beginBackgroundPollingOfHost(host); });
+    }
   });
 }
 
@@ -331,10 +335,7 @@ function showHostsMode() {
   Navigation.start();
   Navigation.pop();
   Navigation.change(Views.Hosts);
-  // Stop any existing polls before starting new ones to prevent setInterval leaks.
-  // Without this, navigating back to the host view multiple times accumulates
-  // duplicate polling intervals for each host, which causes race conditions in
-  // _pollCompletionCallbacks and prevents the host from recovering to online.
+  // Cancel the previous visit's checks before starting this visit's single check per PC.
   stopPollingHosts();
   startPollingHosts();
 }

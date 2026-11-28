@@ -438,6 +438,10 @@ var ConsoleLibrary = (function() {
       }
       status(closing ? 'Previous stream is still closing. Retry shortly.' : !reached ? 'PC unavailable. Turn it on or use Wake PC, then use Refresh PC and library.' : !host.paired ? 'Pairing required · Open PCs.' : 'Games unavailable · Use Refresh PC and library.');
       resumePendingPlay();
+      // The PC may have a new IP from the router: search the local network, then check it again.
+      if (!reached && !closing && typeof findMovedPc === 'function') {
+        findMovedPc(host, function() { if (active && !isInGame && valid(token)) refresh(false); });
+      }
       return cached;
     }).then(function() {
       if (!valid(token)) return;
