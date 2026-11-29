@@ -7,6 +7,48 @@ the history of [brightcraft/moonlight-tizen](https://github.com/brightcraft/moon
 kept here so the trail back is not lost. The version numbering restarts at v2.0.0 for
 that reason: the two lines are separate and should never be read as one.
 
+## v4.0.8
+
+Released 2026-11-29. Changes since v4.0.7. See the
+[release notes](RELEASE_NOTES.md) for the concise summary.
+
+### Added
+
+- Adds a Find PCs card to the PC list. It searches the local network again for PCs (the first start does
+  it only when no PC is saved), so a PC turned on after VibeLight was opened can be paired without typing
+  its address. New PCs appear on the grid to be paired, PCs already saved are not added again, and the
+  card says how many it found. One search at a time, and it stops when a stream starts.
+- A paired PC that got a new IP from the router is found again. When it does not answer at any saved
+  address, the library and the PC list still say it is unavailable at once, then search the local network
+  for it. The new address is kept only after the PC proves over HTTPS, with its pairing key, that it is the
+  same PC. The search runs only in the menus, never during a stream, and is not repeated for a minute after
+  a search that did not find the PC.
+- Adds Alt+F4, Ctrl+Shift+Esc and Win+G to the Shortcuts of the stream menu. Ctrl and Shift now flag the
+  keys pressed while they are held, as Alt already did.
+- Adds [TV-PICTURE-SETTINGS.md](TV-PICTURE-SETTINGS.md) and a note in the README, the installation guide and
+  the online guide: turning off the TV's picture processing (or turning on its Game Mode) lowers latency, and
+  Normal works very well that way.
+
+### Changed
+
+- PC unavailable now appears in about 3 seconds instead of 6 to 9. The check asks all the addresses of the PC
+  at once (it asked them one after the other) with non-blocking sockets, used only by this check, and falls
+  back to ordinary sockets if the TV refuses them. An address that does not connect within 3 seconds
+  gives up; a PC that is reached keeps the whole time of the check for its secure handshake.
+- The PC's local addresses win over its internet address: an answer through the internet address is used only
+  when every local address failed, so the stream is not reached through the router while the PC answers on
+  the local network.
+- After a game, the second check before PC unavailable (for a PC that is still closing the session) happens
+  only when the PC was reached. A PC that is off is reported at once, not after about 9 seconds.
+- Play pressed while the PC is being checked waits for that check instead of using an older answer, so the
+  PC is never shown as off from a stale result.
+- The check no longer asks for the PC's `.local` name: the TV cannot resolve it and it could only delay the check.
+
+### Development
+
+- The tests now build against libcurl, so they need its development headers (`libcurl4-openssl-dev`
+  on Debian and Ubuntu). The CI workflow installs them.
+
 ## v4.0.7
 
 Released 2026-11-23. Changes since v4.0.6. See the

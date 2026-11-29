@@ -1,15 +1,17 @@
-# Moonlight Tizen v4.0.7
+# Moonlight Tizen v4.0.8
 
 ## What's new
 
-- Wake and play: when the PC is off, Play offers to turn it on and starts the game once it answers
-  (a check every 4 seconds for up to 2 minutes, with cancel). Choose Ask, Wake and play or Try to play
-  anyway in the library settings. Wake-on-LAN only works if the PC is set up for it.
-- Navigation: Right opens the focused settings category and Left returns; delete, quit-game and
-  restore-defaults confirmations open on Cancel; Add PC and one-button dialogs behave better.
-- Library: the refresh button is now Refresh PC and library, and the PC is checked once more after a game before it
-  is shown as unavailable.
-- Portuguese and Spanish texts for the new dialogs and settings.
+- Faster "PC unavailable": about 3 seconds instead of 6 to 9 when the PC is off, including right after a game.
+  A PC that is on is not reported unavailable because of it: Play waits for the check, and the local network
+  address is always preferred over the internet one.
+- Find PCs: a new card on the PC list searches the network again, so a PC you turned on after opening VibeLight
+  can be paired without typing its address.
+- A paired PC that got a new IP from the router is found again on its own.
+- New stream menu shortcuts: Alt+F4, Ctrl+Shift+Esc and Win+G.
+- Lower latency: turn off the TV's picture processing (see
+  [TV picture settings](https://github.com/samirmartins/vibelight-tizen/blob/master/TV-PICTURE-SETTINGS.md)).
+- Portuguese and Spanish texts for the new card and messages.
 
 ## Downloads
 
