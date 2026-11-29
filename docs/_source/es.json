@@ -220,7 +220,7 @@
           "title": "Confirma el PIN",
           "text": [],
           "steps": [
-            "Abre VibeLight y elige el PC. Si no aparece, usa Añadir PC e introduce la IP local del ordenador.",
+            "Abre VibeLight y elige el PC. Si no aparece, usa Buscar PCs para buscar de nuevo en la red, o Añadir PC e introduce la IP local del ordenador.",
             "Introduce el PIN mostrado en el TV en la página PIN de la interfaz web del host.",
             "Espera a que termine el emparejamiento y abre tu biblioteca."
           ],

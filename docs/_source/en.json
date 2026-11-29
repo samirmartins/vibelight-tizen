@@ -220,7 +220,7 @@
           "title": "Confirm the PIN",
           "text": [],
           "steps": [
-            "Open VibeLight and select the PC. If it is missing, use Add PC and enter the computer’s local IP.",
+            "Open VibeLight and select the PC. If it is missing, use Find PCs to search the network again, or Add PC and enter the computer’s local IP.",
             "Enter the PIN shown on the TV into the PIN page of the host’s web interface.",
             "Wait for pairing to finish, then open your game library."
           ],
