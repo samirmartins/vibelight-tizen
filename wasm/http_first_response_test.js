@@ -8,6 +8,9 @@
 // non-blocking setup does nothing and a connect blocks until the system gives up. A preloaded shim makes
 // the system libcurl behave the same way (a control case proves it), so an address that never answers
 // must not hold the others back: the request opens its own sockets non-blocking.
+// The 3 s limit is for reaching the PC only: once a connection is made, the TLS handshake (slow on the TV,
+// which runs it in WebAssembly) has the whole time of the request. When no address was reached at all the
+// request says so (GS_UNREACHABLE), so the app can tell a PC that is off from one that answers badly.
 const fs = require('fs'), cp = require('child_process'), path = require('path'), os = require('os'), http = require('http'), assert = require('assert');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'http-first-'));
@@ -54,10 +57,11 @@ int main(int argc, char** argv) {
   curl_global_init(CURL_GLOBAL_ALL);
   pthread_t thread; if (cancel_after_ms >= 0) pthread_create(&thread, NULL, canceller, NULL);
   PHTTP_DATA data = http_create_data(); int winner = -2;
+  const char* ppk = getenv("PROBE_PPK");
   long start = now_ms();
   // Control: the ordinary request (unchanged, blocking on the TV) against one address.
-  int ret = control ? http_request_bounded(urls[0], NULL, data, timeout, &cancelled)
-                    : http_request_first(urls, count, preferred, NULL, data, timeout, &cancelled, &winner);
+  int ret = control ? http_request_bounded(urls[0], ppk, data, timeout, &cancelled)
+                    : http_request_first(urls, count, preferred, ppk, data, timeout, &cancelled, &winner);
   long elapsed = now_ms() - start;
   if (cancel_after_ms >= 0) pthread_join(thread, NULL);
   printf("%d %d %ld %.*s\\n", ret, winner, elapsed, (int)data->size, data->memory ? data->memory : "");
@@ -134,11 +138,30 @@ function probe(timeout, cancelAfter, urls, preferred = 0, killAfter = 20000, ext
   }));
 }
 
+// An HTTPS server with a pinned key whose TLS handshake starts only after `delay` ms: the TCP connection is
+// made at once (the PC is reached) but the secure conversation is slow, as on the TV.
+function slowTls(delay) {
+  const key = path.join(dir, 'key.pem'), cert = path.join(dir, 'cert.pem');
+  if (!fs.existsSync(cert)) cp.execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', cert,
+    '-days', '1', '-subj', '/CN=fixture.invalid'], {stdio: 'ignore'});
+  const pem = fs.readFileSync(cert);
+  const spki = require('crypto').createPublicKey(pem).export({type: 'spki', format: 'der'});
+  const pin = 'sha256//' + require('crypto').createHash('sha256').update(spki).digest('base64');
+  const secure = require('https').createServer({key: fs.readFileSync(key), cert: pem}, (req, res) => {
+    res.writeHead(200, {Connection: 'close'}); res.end('secure');
+  });
+  const front = require('net').createServer(socket => setTimeout(() => secure.emit('connection', socket), delay));
+  return new Promise(resolve => front.listen(0, '127.0.0.1', () => resolve({front, pin, url: `https://127.0.0.1:${front.address().port}/serverinfo`})));
+}
+function closedPort() {
+  return new Promise(resolve => { const s = require('net').createServer(); s.listen(0, '127.0.0.1', () => { const port = s.address().port; s.close(() => resolve(`http://127.0.0.1:${port}/serverinfo`)); }); });
+}
+
 (async () => {
   compile();
   const s4 = await server('127.0.0.1'), base = `http://127.0.0.1:${s4.address().port}`;
   const s6 = await server('::1'), base6 = `http://[::1]:${s6.address().port}`;
-  const GS_OK = 0, GS_FAILED = -1;
+  const GS_OK = 0, GS_FAILED = -1, GS_UNREACHABLE = -7;
   try {
     // All asked at once: the fastest good answer wins without waiting for the slow ones.
     let r = await probe(8000, -1, [`${base}/200/1500/slow`, `${base}/200/300/fast`, `${base}/200/2000/slower`]);
@@ -180,12 +203,33 @@ function probe(timeout, cancelAfter, urls, preferred = 0, killAfter = 20000, ext
     // the other and not at the end of the whole deadline.
     r = await probe(20000, -1, ['blackhole', 'blackhole', 'blackhole'], 0, 15000);
     assert(!r.stuck, 'an address that never answers does not block the request');
-    assert.strictEqual(r.ret, GS_FAILED);
+    assert.strictEqual(r.ret, GS_UNREACHABLE, 'no address was reached: the PC is off');
     assert(r.elapsed >= 2500 && r.elapsed < 4500, 'all three gave up at the 3 s limit, together: ' + r.elapsed + ' ms');
     // An address that never answers does not delay one that answers.
     r = await probe(20000, -1, ['blackhole', `${base}/200/100/alive`], 0, 15000);
     assert.deepStrictEqual([r.ret, r.winner, r.body], [GS_OK, 1, 'alive']);
     assert(r.elapsed < 1500, 'answered without waiting for the dead address: ' + r.elapsed + ' ms');
+    // The PC is reached at once but its secure conversation takes 4 s (the TV at a busy moment): it is
+    // found, not given up at the 3 s limit, which is only for reaching it.
+    const tls = await slowTls(4000);
+    try {
+      r = await probe(20000, -1, [tls.url], 0, 15000, {PROBE_PPK: tls.pin});
+      assert.deepStrictEqual([r.ret, r.winner, r.body], [GS_OK, 0, 'secure'], 'a slow TLS handshake still answers');
+      assert(r.elapsed >= 3900, 'it waited for the handshake: ' + r.elapsed + ' ms');
+      // A dead address next to it still gives up at 3 s without holding the slow one back.
+      r = await probe(20000, -1, ['blackhole', tls.url], 2, 15000, {PROBE_PPK: tls.pin});
+      assert.deepStrictEqual([r.ret, r.winner, r.body], [GS_OK, 1, 'secure']);
+      assert(r.elapsed < 6000, 'answered when the handshake finished: ' + r.elapsed + ' ms');
+    } finally { tls.front.close(); }
+    // Reached but no good answer (an error, a closed connection, no answer until the deadline): failed,
+    // not unreachable, so the app can still check again (the PC may be closing a game session).
+    r = await probe(8000, -1, [`${base}/500/50`, `${base}/close/50`]);
+    assert.strictEqual(r.ret, GS_FAILED, 'reached: not unreachable');
+    r = await probe(1000, -1, [`${base}/hang/0`]);
+    assert.strictEqual(r.ret, GS_FAILED, 'reached, silent until the deadline: not unreachable');
+    // A port that refuses the connection is not a reached PC either.
+    r = await probe(8000, -1, [await closedPort(), 'blackhole'], 0, 15000);
+    assert.strictEqual(r.ret, GS_UNREACHABLE);
     // Safety net: a TV that refuses a socket created non-blocking still gets answers (an ordinary socket,
     // as before), so a PC that is on is never reported unavailable because of the faster check.
     const refuse = {TV_REJECT_NONBLOCK: '1'};
@@ -222,5 +266,5 @@ function probe(timeout, cancelAfter, urls, preferred = 0, killAfter = 20000, ext
   } finally {
     s4.close(); s6.close(); fs.rmSync(dir, {recursive: true, force: true});
   }
-  console.log('http_first_response_test: addresses asked at once, first good answer wins, local addresses preferred, failures, deadline, cancel and IPv6 OK, with TV-like blocking sockets: dead addresses give up together at 3 s, safety net when non-blocking sockets are refused');
+  console.log('http_first_response_test: addresses asked at once, first good answer wins, local addresses preferred, failures, deadline, cancel and IPv6 OK, with TV-like blocking sockets: dead addresses give up together at 3 s, slow TLS handshakes kept, unreachable told apart, safety net when non-blocking sockets are refused');
 })().catch(error => { console.error(error); fs.rmSync(dir, {recursive: true, force: true}); process.exit(1); });

@@ -22,6 +22,9 @@
 
 #include <string.h>
 #include <sys/socket.h>
+#include <poll.h>
+#include <unistd.h>
+#include <time.h>
 #include <curl/curl.h>
 
 #include <openssl/ssl.h>
@@ -219,18 +222,61 @@ cleanup:
 // The same request to several addresses of one PC, all at once on this thread (curl multi): the first
 // successful answer wins and the others are dropped. Fails when every address failed, the shared time
 // ran out or the request was cancelled; GS_CERT_MISMATCH when no address answered and one presented
-// another key. *winner is the index of the answering address, or -1.
+// another key; GS_UNREACHABLE when no address was even reached (no TCP connection within 3 s). *winner is the index of the answering address, or -1.
 // The TV's libcurl is built with blocking sockets: its own non-blocking setup does nothing, so a
 // connection to an address that never answers would block every other address (and the connection
 // limit) until the system gave up. The PC check opens its sockets non-blocking itself, so all the
 // addresses really connect at once and each gives up at the 3 s connection limit.
 // If the platform refuses a socket created non-blocking, an ordinary socket is used instead: the
 // check is then as slow as before, but a PC that is on is still found.
+// Each address keeps the socket the check opened for it and whether its TCP connection was made.
+struct _first_socket {
+  curl_socket_t fd;
+  int connected;
+};
+
 static curl_socket_t _first_open_socket(void* clientp, curlsocktype purpose, struct curl_sockaddr* address) {
-  (void)clientp; (void)purpose;
+  struct _first_socket* slot = (struct _first_socket*)clientp;
+  (void)purpose;
   curl_socket_t fd = socket(address->family, address->socktype | SOCK_NONBLOCK, address->protocol);
   if (fd == CURL_SOCKET_BAD) fd = socket(address->family, address->socktype, address->protocol);
+  if (slot != NULL) slot->fd = fd;
   return fd;
+}
+
+static int _first_close_socket(void* clientp, curl_socket_t fd) {
+  struct _first_socket* slot = (struct _first_socket*)clientp;
+  if (slot != NULL && slot->fd == fd) slot->fd = CURL_SOCKET_BAD;
+  return close(fd);
+}
+
+// The PC was reached once the TCP connection is made, even while TLS is still running: the socket is
+// writable with no error. A failed connection reports POLLERR, so its error is left for curl to read.
+static void _first_check_connected(struct _first_socket* slot) {
+  if (slot->connected || slot->fd == CURL_SOCKET_BAD) return;
+  struct pollfd ready;
+  int error = 0;
+  socklen_t size = sizeof(error);
+  ready.fd = slot->fd; ready.events = POLLOUT; ready.revents = 0;
+  if (poll(&ready, 1, 0) == 1 && (ready.revents & POLLOUT) && !(ready.revents & (POLLERR | POLLHUP | POLLNVAL)) &&
+      getsockopt(slot->fd, SOL_SOCKET, SO_ERROR, &error, &size) == 0 && error == 0) {
+    slot->connected = 1;
+  }
+}
+
+// Results that mean the address was never reached (no TCP connection made).
+static int _first_not_reached(CURLcode result, const struct _first_socket* slot) {
+  if (slot->connected) return 0;
+  return result == CURLE_COULDNT_CONNECT || result == CURLE_COULDNT_RESOLVE_HOST ||
+         result == CURLE_COULDNT_RESOLVE_PROXY || result == CURLE_OPERATION_TIMEDOUT;
+}
+
+#define FIRST_REACH_MS 3000
+
+static long _first_now_ms(void) {
+  struct timespec now;
+  clock_gettime(CLOCK_MONOTONIC, &now);
+  return (long)now.tv_sec * 1000 + now.tv_nsec / 1000000;
 }
 
 static int _first_cancelled(const int* cancelled) {
@@ -239,10 +285,13 @@ static int _first_cancelled(const int* cancelled) {
 
 int http_request_first(const char* const* urls, int count, int preferred, const char* ppkstr, PHTTP_DATA data,
                        int timeout_ms, const int* cancelled, int* winner) {
-  int ret = GS_FAILED, mismatch = 0, found = -1, kept = -1, running = 0, pending_preferred, i;
+  int ret = GS_FAILED, mismatch = 0, found = -1, kept = -1, running = 0, pending_preferred, active, reached = 0, i;
   struct _request* requests = NULL;
   PHTTP_DATA* answers = NULL;
+  char* ended = NULL;
+  struct _first_socket* sockets = NULL;
   CURLM* multi = NULL;
+  long started;
 
   if (winner != NULL) *winner = -1;
   if (urls == NULL || count <= 0 || data == NULL) return GS_FAILED;
@@ -254,8 +303,13 @@ int http_request_first(const char* const* urls, int count, int preferred, const 
 
   requests = calloc(count, sizeof(*requests));
   answers = calloc(count, sizeof(*answers));
+  ended = calloc(count, 1);
+  sockets = calloc(count, sizeof(*sockets));
   multi = curl_multi_init();
-  if (requests == NULL || answers == NULL || multi == NULL) { ret = GS_OUT_OF_MEMORY; goto cleanup; }
+  if (requests == NULL || answers == NULL || ended == NULL || sockets == NULL || multi == NULL) {
+    ret = GS_OUT_OF_MEMORY; goto cleanup;
+  }
+  for (i = 0; i < count; i++) sockets[i].fd = CURL_SOCKET_BAD;
 
   for (i = 0; i < count; i++) {
     answers[i] = http_create_data();
@@ -264,20 +318,31 @@ int http_request_first(const char* const* urls, int count, int preferred, const 
       ret = GS_OUT_OF_MEMORY; goto cleanup;
     }
     curl_easy_setopt(requests[i].curl, CURLOPT_OPENSOCKETFUNCTION, _first_open_socket);
+    curl_easy_setopt(requests[i].curl, CURLOPT_OPENSOCKETDATA, &sockets[i]);
+    curl_easy_setopt(requests[i].curl, CURLOPT_CLOSESOCKETFUNCTION, _first_close_socket);
+    curl_easy_setopt(requests[i].curl, CURLOPT_CLOSESOCKETDATA, &sockets[i]);
+    // The 3 s limit below is for reaching the PC only; once connected, the TLS handshake (slow on the TV,
+    // which runs it in WebAssembly) and the answer have the whole time of the request.
+    curl_easy_setopt(requests[i].curl, CURLOPT_CONNECTTIMEOUT_MS, timeout_ms > 0 ? (long)timeout_ms : 0L);
     curl_multi_add_handle(multi, requests[i].curl);
   }
 
-  running = count;
+  active = count;
+  started = _first_now_ms();
   while (found < 0) {
     if (curl_multi_perform(multi, &running) != CURLM_OK) break;
+    for (i = 0; i < count; i++) if (!ended[i]) _first_check_connected(&sockets[i]);
     CURLMsg* message;
     int left;
     while (found < 0 && (message = curl_multi_info_read(multi, &left)) != NULL) {
       if (message->msg != CURLMSG_DONE) continue;
       for (i = 0; i < count; i++) {
         if (requests[i].curl != message->easy_handle) continue;
+        if (ended[i]) break;
+        ended[i] = 1; active--;
         int answered = message->data.result == CURLE_OK && answers[i]->memory != NULL;
         if (!answered && message->data.result == CURLE_SSL_PINNEDPUBKEYNOTMATCH) mismatch = 1;
+        if (answered || !_first_not_reached(message->data.result, &sockets[i])) reached = 1;
         if (i < preferred) {
           if (answered) found = i;
           else pending_preferred--;
@@ -291,14 +356,25 @@ int http_request_first(const char* const* urls, int count, int preferred, const 
     }
     if (found >= 0) break;
     if (_first_cancelled(cancelled)) break;
+    // An address not reached within 3 s gives up (the PC is off, or the address is wrong).
+    if (_first_now_ms() - started >= FIRST_REACH_MS) {
+      for (i = 0; i < count; i++) {
+        if (ended[i]) continue;
+        if (sockets[i].connected) { reached = 1; continue; }
+        curl_multi_remove_handle(multi, requests[i].curl);
+        ended[i] = 1; active--;
+        if (i < preferred) pending_preferred--;
+      }
+      if (kept >= 0 && pending_preferred == 0) { found = kept; break; }
+    }
     // Every transfer ended (including at the deadline): a kept answer still counts.
-    if (running == 0) { found = kept; break; }
+    if (active <= 0) { found = kept; break; }
     // Wake at least every 100 ms to notice a cancellation.
     curl_multi_wait(multi, NULL, 0, 100, NULL);
   }
 
   // URLs may contain pairing secrets and private host identifiers.
-  printf("CURL first request -> %s of %d\n", found >= 0 ? "answered" : "no answer", count);
+  printf("CURL first request -> %s of %d\n", found >= 0 ? "answered" : reached ? "no answer" : "not reached", count);
 
   if (found >= 0) {
     free(data->memory);
@@ -308,8 +384,13 @@ int http_request_first(const char* const* urls, int count, int preferred, const 
     answers[found]->size = 0;
     if (winner != NULL) *winner = found;
     ret = GS_OK;
+  } else if (mismatch) {
+    ret = GS_CERT_MISMATCH;
+  } else if (!reached && !_first_cancelled(cancelled)) {
+    // No address was even reached: the app can tell a PC that is off from one that answers badly.
+    ret = GS_UNREACHABLE;
   } else {
-    ret = mismatch ? GS_CERT_MISMATCH : GS_FAILED;
+    ret = GS_FAILED;
   }
 
 cleanup:
@@ -321,6 +402,8 @@ cleanup:
   if (multi != NULL) curl_multi_cleanup(multi);
   free(requests);
   free(answers);
+  free(ended);
+  free(sockets);
   return ret;
 }
 

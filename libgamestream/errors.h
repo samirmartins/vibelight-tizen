@@ -26,5 +26,6 @@
 #define GS_WRONG_STATE -4
 #define GS_IO_ERROR -5
 #define GS_NOT_SUPPORTED_4K -6
+#define GS_UNREACHABLE -7
 
 #define GS_CERT_MISMATCH -100
