@@ -427,6 +427,12 @@ class ListView {
   }
 };
 
+// The action cards at the start of the PC grid ("Add Host" and "Find PCs") are pressed and
+// focused themselves; PC cards hold the PC button and its menu button.
+function isHostActionCard(item) {
+  return !!item && (item.id === 'addHostContainer' || item.id === 'scanHostsContainer');
+}
+
 const Views = {
   Hosts: {
     view: new ListView(() => document.getElementById('host-grid').children),
@@ -457,9 +463,9 @@ const Views = {
     },
     accept: function() {
       const currentItem = resolveElement(this.view.current());
-      // Check if the current item is the Add Host container
-      if (currentItem && currentItem.id === 'addHostContainer') {
-        // Click the Add Host container itself to open the Add Host dialog
+      // Check if the current item is an action card (Add Host or Find PCs)
+      if (isHostActionCard(currentItem)) {
+        // Click the card itself (Add Host dialog, or a new search for PCs)
         clickElement(currentItem);
       } else {
         // If the current item has children, click the first child element (the host card)
@@ -473,8 +479,8 @@ const Views = {
     },
     press: function() {
       const currentItem = resolveElement(this.view.current());
-      // Check if the current item is not the Add Host container
-      if (currentItem && currentItem.id !== 'addHostContainer') {
+      // Check if the current item is a PC card (action cards have no PC menu)
+      if (currentItem && !isHostActionCard(currentItem)) {
         // If the current item has children, set focus on the second child element (the menu button)
         const menuButton = currentItem.children ? currentItem.children[1] : null;
         focusElement(menuButton);
@@ -484,9 +490,9 @@ const Views = {
     },
     switch: function() {
       const currentItem = resolveElement(this.view.current());
-      // Check if the current item is the Add Host container
-      if (currentItem && currentItem.id === 'addHostContainer') {
-        // Set focus on the Add Host container itself
+      // Check if the current item is an action card (Add Host or Find PCs)
+      if (isHostActionCard(currentItem)) {
+        // Set focus on the card itself
         focusElement(currentItem);
       } else {
         // Scroll to the current Host card row to ensure is visible when switching back from another view

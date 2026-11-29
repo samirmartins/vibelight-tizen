@@ -3,11 +3,15 @@
 // and network stack entirely to the active session.
 var subnetScan = null;
 
-function findNvService(ipString, scan) {
+// done(added), when given, runs once this address has been checked: added is true when a new PC was put
+// on the grid.
+function findNvService(ipString, scan, done) {
   var ip = ipString.replace('ipv4:', '');
+  var report = function(added) { if (done) done(added); };
 
   for (var hostUID in hosts) {
     if (hosts[hostUID].address === ip) {
+      report(false);
       return;
     }
   }
@@ -18,6 +22,7 @@ function findNvService(ipString, scan) {
 
   discoveredHost.pollServer(function(returnedDiscoveredHost) {
     if ((scan && scan.stopped) || !returnedDiscoveredHost.online) {
+      report(false);
       return;
     }
 
@@ -26,17 +31,20 @@ function findNvService(ipString, scan) {
       addHostToGrid(returnedDiscoveredHost, true);
       beginBackgroundPollingOfHost(returnedDiscoveredHost);
       saveHosts();
+      report(true);
       return;
     }
 
     var existingAddress = existingHost.address;
     if (existingAddress === returnedDiscoveredHost.address) {
+      report(false);
       return;
     }
 
     var isIpv4 = /^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/.test(existingAddress);
     if (!isIpv4 && existingHost.online) {
       console.log('%c[main.js, findNvService]', 'color: gray;', 'Operation recorded; private details omitted.');
+      report(false);
       return;
     }
 
@@ -46,6 +54,7 @@ function findNvService(ipString, scan) {
       existingHost.updateExternalAddressIP4();
     }
     saveHosts();
+    report(false);
   });
 }
 
@@ -55,6 +64,12 @@ function stopSubnetScanner() {
     var search = movedSearch;
     movedSearch = null;
     search.scope.cancel();
+  }
+  // A stopped "Find PCs" frees its card without a report.
+  if (pcSearch) {
+    var stopped = pcSearch;
+    pcSearch = null;
+    stopped.onDone(null);
   }
   if (!subnetScan) {
     return;
@@ -129,6 +144,42 @@ function scanSubnet(skip, onAnswer, onDone) {
     if (onDone) onDone(scan);
   }
   return scan;
+}
+
+// "Find PCs" on the PC list: the same local network scan as the first start, on request and also
+// when PCs are saved. New PCs appear on the grid to be paired; PCs already on the grid are not added
+// again. One search at a time, never during a stream. onDone(count) runs once every answer has been
+// checked, with the number of new PCs, or with null when the search was stopped.
+var pcSearch = null;
+
+function searchForPcs(onDone) {
+  if (isInGame || pcSearch || typeof onDone !== 'function') return false;
+  stopSubnetScanner();
+  var search = { onDone: onDone, added: 0, pending: 0, scanned: false };
+  var finish = function() {
+    if (pcSearch !== search || !search.scanned || search.pending > 0) return;
+    pcSearch = null;
+    onDone(search.added);
+  };
+  pcSearch = search;
+  var scan = null;
+  try {
+    scan = scanSubnet(null, function(ip, current) {
+      search.pending++;
+      findNvService('ipv4:' + ip, current, function(added) {
+        if (added) search.added++;
+        search.pending--;
+        finish();
+      });
+    }, function() { search.scanned = true; finish(); });
+  } catch (error) {
+    scan = null;
+  }
+  if (!scan) {
+    if (pcSearch === search) pcSearch = null;
+    return false;
+  }
+  return true;
 }
 
 function startSubnetScanner() {

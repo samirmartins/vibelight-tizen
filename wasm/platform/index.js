@@ -55,6 +55,7 @@ function attachListeners() {
   filterUnsupportedResolutions();
 
   $('#addHostContainer').on('click', addHostDialog);
+  $('#scanHostsContainer').on('click', searchForPcsCard);
   $('#settingsBtn').on('click', showSettings);
   $('#goBackBtn').on('click', function() { if (!ConsoleLibrary.back()) showHosts(); });
   $('#restoreDefaultsBtn').on('click', restoreDefaultsDialog);
@@ -600,6 +601,24 @@ function parseHostAndPortInput(rawInput) {
   }
 
   return { valid: true, addr: hostPart, port: 47989 };
+}
+
+// The "Find PCs" card: asks the local network for PCs again (the first start does it only when no
+// PC is saved), so a PC turned on after the app opened can be paired without typing its address.
+function searchForPcsCard() {
+  var card = document.getElementById('scanHostsContainer');
+  if (!card || isInGame || card.getAttribute('aria-disabled') === 'true' || typeof searchForPcs !== 'function') return;
+  var started = searchForPcs(function(found) {
+    card.setAttribute('aria-disabled', 'false');
+    card.classList.remove('host-cell-inactive');
+    if (found === null) return;
+    snackbarLogLong(found > 0 ? found + ' new PC(s) found. Select one to pair.' :
+      'No new PC found. Check that the PC is on and on the same network, or use Add Host.');
+  });
+  if (!started) return;
+  card.setAttribute('aria-disabled', 'true');
+  card.classList.add('host-cell-inactive');
+  snackbarLog('Scanning the local network to discover new hosts...');
 }
 
 // If the `Add Host +` is selected on the host grid, then show the 
