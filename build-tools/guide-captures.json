@@ -1,0 +1,20 @@
+{
+  "comment": "What the guide pictures show. Recapture the pictures and update this file when the stream menu shortcuts change.",
+  "shortcuts": [
+    "Esc",
+    "Alt+Tab",
+    "Win",
+    "Win+D",
+    "Alt+Enter",
+    "Enter",
+    "Alt+F4",
+    "Ctrl+Shift+Esc",
+    "Win+G"
+  ],
+  "sha256": {
+    "docs/images/guide/en-shortcuts.jpg": "e8d411116c2db03ec80f992fff5fcfbbc82e1fb3c5f5cfc4e4b07b69fec6de80",
+    "docs/images/guide/pt-br-shortcuts.jpg": "279d7be19b9e6c526b39b2a9290b51600f125f220c9285c1176bafe6311bb6b2",
+    "docs/images/guide/es-shortcuts.jpg": "2c0524948545943ec1d4ae086e3bb9e0918acedb44c172cf1e98cde9a46cb722",
+    "docs/images/interface.gif": "107ad3cd15782c0352469e0ecd7bec01e7e123fa7bdaa95cc6aff7cf70a7a956"
+  }
+}

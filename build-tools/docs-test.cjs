@@ -97,4 +97,11 @@ assert.deepStrictEqual(links.broken,[],'broken Markdown links');
 assert(markdown.includes('README.md')&&links.checked>20,'repository Markdown inspected');
 const fake={'a.md':'[ok](b.md#title) [bad](missing.md) [anchor](b.md#nope) `[code](ignored.md)`','b.md':'# Title\n'};
 assert.deepStrictEqual(brokenLinks(['a.md'],f=>fake[f],f=>f in fake).broken,['a.md -> missing.md','a.md -> b.md#nope (anchor)']);
+// The pictures that show the shortcuts (guide and README animation) must match the app's list.
+const captures=JSON.parse(read('build-tools/guide-captures.json'));
+const shortcutLabels=[...read('wasm/platform/stream-shortcuts.js').matchAll(/\{id: '[^']+', label: '([^']+)'/g)].map(m=>m[1]);
+assert(shortcutLabels.length>0,'shortcut list found');
+assert.deepStrictEqual(captures.shortcuts,shortcutLabels,'outdated shortcut pictures: recapture them and update build-tools/guide-captures.json');
+for(const [file,hash] of Object.entries(captures.sha256))
+ assert.strictEqual(require('crypto').createHash('sha256').update(fs.readFileSync(path.join(root,file))).digest('hex'),hash,file+' changed without updating build-tools/guide-captures.json');
 console.log('docs-test: three-language parity, accent-aware answer search, excerpts, stable routes, locale links, release version '+metadata.published+' across documents and '+links.checked+' Markdown links PASS');
