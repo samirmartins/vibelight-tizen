@@ -4,7 +4,9 @@
 // asked again, and the PC is declared unreachable only once every address failed. The PC's internet address
 // goes last and is not preferred: its answer counts only once every local address has failed, so the stream
 // never goes through the router while the PC answers on the local network. Real NvHTTP.connect on a fake
-// clock with a fake native transport that answers like http_request_first.
+// clock with a fake native transport that answers like http_request_first. The PC's name with ".local" is
+// not asked: the TV cannot resolve mDNS names and resolves names synchronously with no time limit, so
+// that candidate could only delay the check.
 const assert = require('assert'), fs = require('fs'), vm = require('vm');
 
 function world() {
@@ -76,7 +78,7 @@ function world() {
   const outcome = promise => { const o = {done: false}; promise.then(v => { o.done = true; o.value = v; o.at = now; }, e => { o.done = true; o.error = e; o.at = now; }); return o; };
   return {c, host, advance, batches, outcome, timers};
 }
-const A = '192.0.2.5', B = '192.0.2.6', C = 'pc.lan', D = 'pc.local', E = '203.0.113.9';
+const A = '192.0.2.5', B = '192.0.2.6', C = 'pc.lan', E = '203.0.113.9';
 
 (async () => {
   // Every address is in one request, in order of preference, with the shared time limit.
@@ -86,8 +88,8 @@ const A = '192.0.2.5', B = '192.0.2.6', C = 'pc.lan', D = 'pc.local', E = '203.0
     await w.advance(2000);
     assert(o.done && o.value === A, 'resolved with the answering address');
     assert.strictEqual(w.batches.length, 1, 'one request');
-    assert.deepStrictEqual(w.batches[0].addresses, [A, B, C, D, E], 'all candidates, preferred first');
-    assert.strictEqual(w.batches[0].preferred, 4, 'the internet address is the only one not preferred');
+    assert.deepStrictEqual(w.batches[0].addresses, [A, B, C, E], 'saved, local and typed addresses, then the internet one; no .local name');
+    assert.strictEqual(w.batches[0].preferred, 3, 'the internet address is the only one not preferred');
     assert.strictEqual(w.batches[0].timeout, 24000);
     assert.strictEqual(w.timers.length, 0, 'no timer left behind');
   }
@@ -121,16 +123,16 @@ const A = '192.0.2.5', B = '192.0.2.6', C = 'pc.lan', D = 'pc.local', E = '203.0
     await w.advance(1000);
     assert(o.done && o.value === B, 'this PC is found at its other address');
     assert.strictEqual(w.batches.length, 2);
-    assert.deepStrictEqual(w.batches[1].addresses, [B, C, D, E], 'the other PC is not asked again');
-    assert.strictEqual(w.batches[1].preferred, 3, 'still every address but the internet one');
+    assert.deepStrictEqual(w.batches[1].addresses, [B, C, E], 'the other PC is not asked again');
+    assert.strictEqual(w.batches[1].preferred, 2, 'still every address but the internet one');
   }
   // Every address refuses: unreachable at once (no per-address waits added up).
   {
-    const w = world(), h = w.host({[A]: {ok: false, after: 20}, [B]: {ok: false, after: 30}, [C]: {ok: false, after: 10}, [D]: {ok: false, after: 40}, [E]: {ok: false, after: 25}});
+    const w = world(), h = w.host({[A]: {ok: false, after: 20}, [B]: {ok: false, after: 40}, [C]: {ok: false, after: 10}, [E]: {ok: false, after: 25}});
     const o = w.outcome(h.connect(w.c.createMenuRequestScope()));
     await w.advance(1000);
     assert(o.done && o.error && o.error.message === 'PC did not respond');
-    assert.strictEqual(o.error.tried, 5);
+    assert.strictEqual(o.error.tried, 4);
     assert.strictEqual(o.at, 40, 'declared unreachable when the slowest failure came, not after their sum');
     assert.strictEqual(h.online, false);
   }
@@ -141,7 +143,7 @@ const A = '192.0.2.5', B = '192.0.2.6', C = 'pc.lan', D = 'pc.local', E = '203.0
     await w.advance(30000);
     assert(o.done && o.error && o.error.message === 'PC did not respond');
     assert(o.at >= 20000 && o.at <= 26500, 'fails near the deadline: ' + o.at);
-    assert.strictEqual(o.error.tried, 5);
+    assert.strictEqual(o.error.tried, 4);
     assert.strictEqual(w.timers.length, 0);
   }
   // Never "unreachable" while an address is still being asked: one dead and one slow answer → found.
@@ -175,7 +177,7 @@ const A = '192.0.2.5', B = '192.0.2.6', C = 'pc.lan', D = 'pc.local', E = '203.0
   }
   // Every local address fails: the internet answer is used as soon as the last local one failed.
   {
-    const w = world(), h = w.host({[E]: {ok: true, after: 10}, [A]: {ok: false, after: 20}, [B]: {ok: false, after: 30}, [C]: {ok: false, after: 10}, [D]: {ok: false, after: 40}});
+    const w = world(), h = w.host({[E]: {ok: true, after: 10}, [A]: {ok: false, after: 20}, [B]: {ok: false, after: 40}, [C]: {ok: false, after: 10}});
     const o = w.outcome(h.connect(w.c.createMenuRequestScope()));
     await w.advance(1000);
     assert(o.done && o.value === E, 'reachable over the internet only');
@@ -187,8 +189,8 @@ const A = '192.0.2.5', B = '192.0.2.6', C = 'pc.lan', D = 'pc.local', E = '203.0
     h.address = E;
     const o = w.outcome(h.connect(w.c.createMenuRequestScope()));
     await w.advance(1000);
-    assert.deepStrictEqual(w.batches[0].addresses, [B, C, D, E]);
-    assert.strictEqual(w.batches[0].preferred, 3);
+    assert.deepStrictEqual(w.batches[0].addresses, [B, C, E]);
+    assert.strictEqual(w.batches[0].preferred, 2);
     assert(o.done && o.value === B, 'back on the local network');
   }
   // Duplicates and loopback stay out.
@@ -198,7 +200,7 @@ const A = '192.0.2.5', B = '192.0.2.6', C = 'pc.lan', D = 'pc.local', E = '203.0
     const o = w.outcome(h.connect(w.c.createMenuRequestScope()));
     await w.advance(30000);
     assert(o.done && o.error);
-    assert.deepStrictEqual(w.batches[0].addresses, [A, D]);
+    assert.deepStrictEqual(w.batches[0].addresses, [A]);
   }
-  console.log('host_discovery_test: one concurrent request, first valid answer wins, local addresses before the internet one, other PC dropped, unreachable only when all failed, cancel PASS');
+  console.log('host_discovery_test: one concurrent request, first valid answer wins, no .local name, local addresses before the internet one, other PC dropped, unreachable only when all failed, cancel PASS');
 })().catch(error => { console.error(error); process.exitCode = 1; });

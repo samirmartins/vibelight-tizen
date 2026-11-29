@@ -92,8 +92,8 @@ const flush=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
   let candidates=[];
   c.sendMessage=(name,args)=>{candidates.push(new URL(args[0]).hostname);return Promise.resolve(good);};
   await host.connect(c.createMenuRequestScope());
-  // Loopback addresses are skipped; the other candidates (here also the mDNS name) are asked at once.
-  assert.deepStrictEqual(candidates,['fixture.invalid','localhost.local']);
+  // Loopback addresses are skipped; the real address is still asked (no .local name is added).
+  assert.deepStrictEqual(candidates,['fixture.invalid']);
   host.hostname='fixture';
   for(const address of ['127.1.2.3','[::1]','0:0:0:0:0:0:0:1','LOCALHOST.','x.localhost']) assert(c.isLoopbackHost(address));
   assert(!c.isLoopbackHost('192.0.2.1'));assert(!c.isLoopbackHost('fixture.invalid'));

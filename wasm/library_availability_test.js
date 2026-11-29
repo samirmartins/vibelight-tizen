@@ -86,11 +86,11 @@ function deferred(){let resolve,reject;const promise=new Promise((a,b)=>{resolve
   vm.runInContext(fs.readFileSync('wasm/platform/menu-tools.js','utf8'),c);
   vm.runInContext(fs.readFileSync('wasm/static/js/utils.js','utf8'),c);
   const host=new c.NvHTTP('old.fixture.invalid','fixture');host.ppkstr='synthetic pin';host.hostname='new-fixture';
-  host.serverUid='fixture';host.localAddress='lan.fixture.invalid';host.externalIP='wan.fixture.invalid';host.httpsPort=47984;host.httpPort=47989;
+  host.serverUid='fixture';host.userEnteredAddress='new-fixture.lan';host.localAddress='lan.fixture.invalid';host.externalIP='wan.fixture.invalid';host.httpsPort=47984;host.httpPort=47989;
   c.NvHTTP.prototype._parseServerInfo=function(xml,secure){assert.strictEqual(secure,true);if(xml!=='verified fixture')return false;this._authenticatedOnline=true;return true;};
-  c.sendMessage=(name,args)=>{requests.push({name,args});return args[0].includes('new-fixture.local')?Promise.resolve('verified fixture'):Promise.reject(Error('unavailable'));};
+  c.sendMessage=(name,args)=>{requests.push({name,args});return args[0].includes('new-fixture.lan')?Promise.resolve('verified fixture'):Promise.reject(Error('unavailable'));};
   let scope=c.createMenuRequestScope();scope.serverInfoTimeoutMs=1500;
-  assert.strictEqual(await host.connect(scope),'new-fixture.local');
+  assert.strictEqual(await host.connect(scope),'new-fixture.lan');
   // Every candidate is asked at once (the WAN address too); the one that answers wins.
   assert.strictEqual(requests.length,4);assert(requests.every(r=>r.name==='openUrlScoped'&&r.args[0].startsWith('https://')&&r.args[1]===host.ppkstr&&r.args[3]===24000));
   assert(requests.some(r=>r.args[0].includes('wan.fixture.invalid')));assert.strictEqual(timers.size,0);

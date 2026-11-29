@@ -425,9 +425,8 @@ NvHTTP.prototype = {
     addCandidate(this.address);
     addCandidate(this.localAddress);
     addCandidate(this.userEnteredAddress);
-    // Only append '.local' if the hostname doesn't already end with it
-    var localSuffix = this.hostname.endsWith('.local') ? this.hostname : this.hostname + '.local';
-    addCandidate(localSuffix);
+    // No "<PC name>.local" candidate: the TV cannot resolve mDNS names, and it resolves names synchronously
+    // with no time limit, so that name could only delay the check.
     // The internet address goes last and is not preferred, even when it was the last one used: its answer
     // counts only once every local address has failed, so a PC on the local network is never reached
     // through the router.

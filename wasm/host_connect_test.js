@@ -28,10 +28,10 @@ const flush=async()=>{for(let i=0;i<100;i++)await Promise.resolve();};
   const saved=JSON.stringify([host.ppkstr,host.clientUid,host.wakeMacOverride,host._memCachedApplist]);
   c.sendMessage=(name,args)=>{
     assert.strictEqual(name,'openUrlScoped');assert.strictEqual(args[1],host.ppkstr);assert.strictEqual(args[3],24000);
-    requests.push(args[0]);return args[0].includes('fixture.local:')?Promise.resolve(info()):Promise.reject(Error('old address'));
+    requests.push(args[0]);return args[0].includes('manual.fixture.invalid:')?Promise.resolve(info()):Promise.reject(Error('old address'));
   };
-  assert.strictEqual(await host.connect(c.createMenuRequestScope()),'fixture.local');
-  assert.strictEqual(requests.length,5,'saved IP, LAN, manual, startup hostname and WAN, all asked at once');
+  assert.strictEqual(await host.connect(c.createMenuRequestScope()),'manual.fixture.invalid');
+  assert.strictEqual(requests.length,4,'saved IP, LAN, manual and WAN, all asked at once (no .local name)');
   assert(requests.every(s=>s.startsWith('https://')&&s.includes('/serverinfo?')));
   assert(parsers.length===1&&parsers[0]!==host,'fresh instance owns parsed metadata');
   const firstProbe=parsers[0];await host.connect(c.createMenuRequestScope());
