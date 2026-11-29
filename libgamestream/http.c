@@ -224,9 +224,13 @@ cleanup:
 // connection to an address that never answers would block every other address (and the connection
 // limit) until the system gave up. The PC check opens its sockets non-blocking itself, so all the
 // addresses really connect at once and each gives up at the 3 s connection limit.
+// If the platform refuses a socket created non-blocking, an ordinary socket is used instead: the
+// check is then as slow as before, but a PC that is on is still found.
 static curl_socket_t _first_open_socket(void* clientp, curlsocktype purpose, struct curl_sockaddr* address) {
   (void)clientp; (void)purpose;
-  return socket(address->family, address->socktype | SOCK_NONBLOCK, address->protocol);
+  curl_socket_t fd = socket(address->family, address->socktype | SOCK_NONBLOCK, address->protocol);
+  if (fd == CURL_SOCKET_BAD) fd = socket(address->family, address->socktype, address->protocol);
+  return fd;
 }
 
 static int _first_cancelled(const int* cancelled) {

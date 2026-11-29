@@ -72,7 +72,9 @@ const shim = path.join(dir, 'shim.c'), shimLib = path.join(dir, 'tv-blocking.so'
 fs.writeFileSync(shim, `
 #define _GNU_SOURCE
 #include <dlfcn.h>
+#include <errno.h>
 #include <fcntl.h>
+#include <stdlib.h>
 #include <stdarg.h>
 #include <string.h>
 #include <sys/socket.h>
@@ -95,6 +97,8 @@ int socket(int domain, int type, int protocol) {
   static int (*real)(int, int, int);
   if (!real) real = (int (*)(int, int, int))dlsym(RTLD_NEXT, "socket");
   if (from_curl(__builtin_return_address(0))) type &= ~SOCK_NONBLOCK;
+  // A TV that does not accept a socket created non-blocking.
+  if ((type & SOCK_NONBLOCK) && getenv("TV_REJECT_NONBLOCK")) { errno = EINVAL; return -1; }
   return real(domain, type, protocol);
 }`);
 function compile() {
@@ -112,15 +116,17 @@ function server(host) {
       if (kind === 'hang') return; // never answers
       setTimeout(() => {
         if (kind === 'close') { req.socket.destroy(); return; }
-        res.writeHead(Number(kind)); res.end(body || '');
+        // Close after answering: with a blocking socket the system libcurl (unlike the TV's 7.68, which reads
+        // only when data is ready) would otherwise wait for the server to close an idle connection.
+        res.writeHead(Number(kind), {Connection: 'close'}); res.end(body || '');
       }, Number(ms));
     });
     s.listen(0, host, () => resolve(s));
   });
 }
-function probe(timeout, cancelAfter, urls, preferred = 0, killAfter = 20000) {
+function probe(timeout, cancelAfter, urls, preferred = 0, killAfter = 20000, extraEnv = {}) {
   return new Promise((resolve, reject) => cp.execFile(bin, [String(timeout), String(cancelAfter), String(preferred), ...urls],
-    {env: tvEnv, timeout: killAfter, killSignal: 'SIGKILL'}, (error, stdout) => {
+    {env: Object.assign({}, tvEnv, extraEnv), timeout: killAfter, killSignal: 'SIGKILL'}, (error, stdout) => {
     if (error && error.killed) return resolve({stuck: true});
     if (error) return reject(error);
     const [ret, winner, elapsed, ...body] = stdout.trim().split('\n').pop().split(' '); // the library also logs a line
@@ -180,6 +186,13 @@ function probe(timeout, cancelAfter, urls, preferred = 0, killAfter = 20000) {
     r = await probe(20000, -1, ['blackhole', `${base}/200/100/alive`], 0, 15000);
     assert.deepStrictEqual([r.ret, r.winner, r.body], [GS_OK, 1, 'alive']);
     assert(r.elapsed < 1500, 'answered without waiting for the dead address: ' + r.elapsed + ' ms');
+    // Safety net: a TV that refuses a socket created non-blocking still gets answers (an ordinary socket,
+    // as before), so a PC that is on is never reported unavailable because of the faster check.
+    const refuse = {TV_REJECT_NONBLOCK: '1'};
+    r = await probe(8000, -1, [`${base}/200/50/answer`], 0, 15000, refuse);
+    assert.deepStrictEqual([r.ret, r.winner, r.body], [GS_OK, 0, 'answer'], 'the PC that is on is still found');
+    r = await probe(8000, -1, [`${base}/500/50`, `${base}/200/100/second`, `${base}/200/20/internet`], 2, 15000, refuse);
+    assert.deepStrictEqual([r.ret, r.winner, r.body], [GS_OK, 1, 'second'], 'local first, as before');
     // Cancelled while connecting: returns soon after the cancel.
     r = await probe(20000, 300, ['blackhole', 'blackhole'], 0, 15000);
     assert(!r.stuck); assert.strictEqual(r.ret, GS_FAILED);
@@ -209,5 +222,5 @@ function probe(timeout, cancelAfter, urls, preferred = 0, killAfter = 20000) {
   } finally {
     s4.close(); s6.close(); fs.rmSync(dir, {recursive: true, force: true});
   }
-  console.log('http_first_response_test: addresses asked at once, first good answer wins, local addresses preferred, failures, deadline, cancel and IPv6 OK, with TV-like blocking sockets: dead addresses give up together at 3 s');
+  console.log('http_first_response_test: addresses asked at once, first good answer wins, local addresses preferred, failures, deadline, cancel and IPv6 OK, with TV-like blocking sockets: dead addresses give up together at 3 s, safety net when non-blocking sockets are refused');
 })().catch(error => { console.error(error); fs.rmSync(dir, {recursive: true, force: true}); process.exit(1); });
