@@ -1,12 +1,13 @@
 'use strict';
 // Fake of the native 'openUrlsFirstScoped' request for tests that answer per URL: every URL is asked at once,
 // the first answer wins ("<index>\n<answer>"), and it fails with the last error (-100 when one address showed
-// another key) once every URL has failed, like libgamestream http_request_first. An answer from a URL after
-// the first `preferred` ones is kept until every preferred URL has failed.
+// another key; -7, GS_UNREACHABLE, when no URL was even reached, i.e. every URL failed with -7) once every URL
+// has failed, like libgamestream http_request_first. An answer from a URL after the first `preferred` ones is
+// kept until every preferred URL has failed.
 function firstAnswer(urls, answer, preferred) {
   const list = Array.from(urls), pending = [];
   const split = preferred > 0 && preferred < list.length ? preferred : list.length;
-  let settled = false, cancelled = false, failures = 0, preferredFailures = 0, kept = null, mismatch = false, lastError = -1;
+  let settled = false, cancelled = false, failures = 0, preferredFailures = 0, kept = null, mismatch = false, lastError = -1, reached = false;
   const promise = new Promise((resolve, reject) => {
     if (!list.length) { settled = true; reject(-1); return; }
     list.forEach((url, index) => {
@@ -20,9 +21,9 @@ function firstAnswer(urls, answer, preferred) {
       }, error => {
         if (settled || cancelled) return;
         if (error == -100) mismatch = true;
-        lastError = error;
+        if (error != -7) { reached = true; lastError = error; }
         if (index < split && ++preferredFailures === split && kept !== null) { settled = true; resolve(kept); return; }
-        if (++failures === list.length) { settled = true; reject(mismatch ? -100 : lastError); }
+        if (++failures === list.length) { settled = true; reject(mismatch ? -100 : reached ? lastError : '-7'); }
       });
     });
   });

@@ -265,6 +265,7 @@ NvHTTP.prototype = {
         stopProbing = probe.selectServerAddress(resolve, function(info) {
           var error = new Error('PC did not respond');
           if (info && info.tried) error.tried = info.tried;
+          if (info && info.unreachable) error.unreachable = true;
           reject(error);
         }, fresh);
       };
@@ -457,7 +458,8 @@ NvHTTP.prototype = {
         }
         finish();
         console.error('%c[utils.js, selectServerAddress]', 'color: gray;', 'Operation failed; private details omitted.');
-        onFailure({ tried: candidates.length });
+        // -7 (libgamestream GS_UNREACHABLE): no address was even reached, as with a PC that is off.
+        onFailure({ tried: candidates.length, unreachable: error == -7 });
       });
     }.bind(this);
 

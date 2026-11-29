@@ -29,6 +29,7 @@ function setup() {
     f.requests.push(args);
     if(args[0].includes('/serverinfo?')) {
       if(f.state==='off')return Promise.reject(Error('unreachable'));
+      if(f.state==='powered-off')return Promise.reject('-7'); // not even reached (GS_UNREACHABLE)
       if(f.state==='denied')return Promise.resolve(denied);
       return Promise.resolve('<root status_code="200"><uniqueid>fixture-pc</uniqueid><hostname>fixture</hostname><PairStatus>1</PairStatus></root>');
     }

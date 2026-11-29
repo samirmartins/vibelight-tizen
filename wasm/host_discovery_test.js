@@ -35,7 +35,8 @@ function world() {
     }
     now = end; await flush();
   }
-  // behavior: address -> {after: ms, ok: true | false | 'hang' | 'other-pc' | 'mismatch'}
+  // behavior: address -> {after: ms, ok: true | false | 'hang' | 'other-pc' | 'mismatch' | 'unreachable'}
+  // (false: reached but no good answer; 'unreachable': not even reached, like a PC that is off)
   function host(behavior) {
     const h = new c.NvHTTP('192.0.2.5', 'client'); h.serverUid = 'pc'; h.ppkstr = 'pinned'; h.paired = true; h.hostname = 'pc';
     h.httpPort = 47989; h.httpsPort = 47984; h.localAddress = '192.0.2.6'; h.userEnteredAddress = 'pc.lan'; h.externalIP = '203.0.113.9';
@@ -51,7 +52,7 @@ function world() {
       batches.push(batch);
       // Like http_request_first: the first success among the preferred addresses wins; a later address's
       // answer is kept until every preferred one failed; failure once every address failed.
-      let settled = false, failures = 0, preferredFailures = 0, kept = null, mismatch = false, finish;
+      let settled = false, failures = 0, preferredFailures = 0, kept = null, mismatch = false, reached = false, finish;
       const promise = new Promise((resolve, reject) => {
         finish = (ok, value) => { if (settled || batch.cancelled) return; settled = true; (ok ? resolve : reject)(value); };
         addresses.forEach((address, index) => {
@@ -64,8 +65,9 @@ function world() {
               else if (kept === null) kept = value;
             } else {
               if (rule.ok === 'mismatch') mismatch = true;
+              if (rule.ok !== 'unreachable') reached = true;
               if (index < split && ++preferredFailures === split && kept !== null) finish(true, kept);
-              if (++failures === addresses.length) finish(false, mismatch ? -100 : -1);
+              if (++failures === addresses.length) finish(false, mismatch ? -100 : reached ? -1 : '-7');
             }
           }, rule.after || 0);
         });
@@ -135,6 +137,22 @@ const A = '192.0.2.5', B = '192.0.2.6', C = 'pc.lan', E = '203.0.113.9';
     assert.strictEqual(o.error.tried, 4);
     assert.strictEqual(o.at, 40, 'declared unreachable when the slowest failure came, not after their sum');
     assert.strictEqual(h.online, false);
+  }
+  // No address was even reached (the PC is off): the failure says so, for the after-game check.
+  {
+    const w = world(), h = w.host({[A]: {ok: 'unreachable', after: 3000}, [B]: {ok: 'unreachable', after: 3000}, [C]: {ok: 'unreachable', after: 10}, [E]: {ok: 'unreachable', after: 3000}});
+    const o = w.outcome(h.connect(w.c.createMenuRequestScope()));
+    await w.advance(4000);
+    assert(o.done && o.error && o.error.message === 'PC did not respond');
+    assert.strictEqual(o.error.unreachable, true, 'not reached at any address');
+  }
+  // One address reached but answered badly: not "unreachable" (the PC may still be closing a game).
+  {
+    const w = world(), h = w.host({[A]: {ok: false, after: 20}, [B]: {ok: 'unreachable', after: 3000}, [C]: {ok: 'unreachable', after: 10}, [E]: {ok: 'unreachable', after: 3000}});
+    const o = w.outcome(h.connect(w.c.createMenuRequestScope()));
+    await w.advance(4000);
+    assert(o.done && o.error);
+    assert.notStrictEqual(o.error.unreachable, true);
   }
   // Nobody answers: it fails once, at about the shared deadline, having asked every candidate.
   {

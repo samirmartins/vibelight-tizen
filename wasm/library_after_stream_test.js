@@ -64,6 +64,13 @@ async function played() {
   assert.strictEqual(f.status(), UNAVAILABLE);
   assert.strictEqual(f.retryTimers(), 0, 'one retry only');
 
+  // The PC was turned off after the game: not even reached, so it is not closing a session and there is
+  // nothing to wait for. "PC unavailable" at the first check, with no retry.
+  f = await played();
+  f.state = 'powered-off'; f.exit(); f.finish(); await f.flush();
+  assert.strictEqual(f.status(), UNAVAILABLE, 'said at the first check');
+  assert.strictEqual(f.retryTimers(), 0, 'no second check for a PC that was not reached');
+
   // The first check works: no retry at all.
   f = await played();
   f.exit(); f.finish(); await f.flush();
@@ -92,5 +99,5 @@ async function played() {
   assert.strictEqual(f.starts.length, 1);
   assert.match(statusAtStart, /PC online/, 'the status says the PC is on when the game starts');
 
-  console.log('library_after_stream_test: one more check after a stream before "PC unavailable", and the PC shown on before the wake start PASS');
+  console.log('library_after_stream_test: one more check after a stream before "PC unavailable" (not for a PC that was not reached), and the PC shown on before the wake start PASS');
 })().catch(error => { console.error(error); process.exit(1); });

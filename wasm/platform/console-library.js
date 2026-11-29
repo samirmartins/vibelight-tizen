@@ -427,9 +427,10 @@ var ConsoleLibrary = (function() {
       if (!reached && !closing) { host.online = false; reachState = 'offline'; }
       // No response cannot distinguish a powered-off PC from a slow Sunshine,
       // firewall or network failure. Do not claim to have measured its power.
-      if (!reached && !closing && afterStream) {
+      if (!reached && !closing && afterStream && !(error && error.unreachable)) {
         // The first check after a stream: the host may still be closing the session. Check once more
-        // in a few seconds before saying the PC is unavailable.
+        // in a few seconds before saying the PC is unavailable. Not when the PC was not even reached:
+        // a PC closing a session still accepts connections, one that is off does not.
         afterStream = false;
         status('Checking PC...');
         clearTimeout(retryTimer);
