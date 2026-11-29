@@ -27,7 +27,7 @@
   },
   "trees": {
     "moonlight-common-c": "ab02a43ea1752bc96b21a8ff6a661837268443a13ffab5c898c1bd106768c863",
-    "libgamestream": "0b20f6cc8c21937f555edcef5a9a9c339955fbaef057494d42596c68304ec6af",
+    "libgamestream": "497194bf22fe8f12df8c90a6d5729434cb080b1820f17a806e805f12802269d7",
     "h264bitstream": "1cfbbfc42310147aba567df51eb6957185db85b5d69babb0f91e83cef1661c4f",
     "opus": "d27dc13258735fad0edf65f41b8381a6a93e40ba69487540169604f2c7247cf9"
   }

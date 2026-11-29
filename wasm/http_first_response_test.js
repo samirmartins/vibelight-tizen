@@ -4,6 +4,10 @@
 // after the previous one had failed, so a PC that was off took the sum of all the waits.
 // The first `preferred` addresses (the local ones) come first: an answer from a later address (the
 // PC's internet address) is kept until every preferred one has failed, so a local answer always wins.
+// Every probe runs as on the TV: the TV's libcurl is built with USE_BLOCKING_SOCKETS, so its own
+// non-blocking setup does nothing and a connect blocks until the system gives up. A preloaded shim makes
+// the system libcurl behave the same way (a control case proves it), so an address that never answers
+// must not hold the others back: the request opens its own sockets non-blocking.
 const fs = require('fs'), cp = require('child_process'), path = require('path'), os = require('os'), http = require('http'), assert = require('assert');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'http-first-'));
@@ -15,6 +19,9 @@ fs.writeFileSync(main, `
 #include <pthread.h>
 #include <time.h>
 #include <unistd.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
 #include <curl/curl.h>
 #include <openssl/ssl.h>
 #include "http.h"
@@ -23,23 +30,80 @@ X509 *g_Cert = NULL; EVP_PKEY *g_PrivateKey = NULL;
 static int cancelled = 0; static int cancel_after_ms = -1;
 static void* canceller(void* arg) { (void)arg; usleep(cancel_after_ms * 1000); __atomic_store_n(&cancelled, 1, __ATOMIC_RELAXED); return NULL; }
 static long now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000 + t.tv_nsec / 1000000; }
+// A loopback listener whose accept queue is full: a new connection is never completed (its SYN is
+// dropped), like a PC that is off. Each "blackhole" argument becomes one such address.
+static int blackhole(void) {
+  int l = socket(AF_INET, SOCK_STREAM, 0); struct sockaddr_in a; socklen_t n = sizeof a;
+  memset(&a, 0, sizeof a); a.sin_family = AF_INET; a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  if (l < 0 || bind(l, (struct sockaddr*)&a, sizeof a) || listen(l, 0) || getsockname(l, (struct sockaddr*)&a, &n)) exit(3);
+  for (int i = 0; i < 2; i++) { int c = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK, 0); connect(c, (struct sockaddr*)&a, sizeof a); }
+  usleep(200000);
+  return ntohs(a.sin_port);
+}
 int main(int argc, char** argv) {
-  int timeout = atoi(argv[1]); cancel_after_ms = atoi(argv[2]); int preferred = atoi(argv[3]);
+  int timeout = atoi(argv[1]); cancel_after_ms = atoi(argv[2]);
+  int control = strcmp(argv[3], "control") == 0, preferred = control ? 0 : atoi(argv[3]);
+  static char holes[8][64]; int count = argc - 4, used = 0;
+  const char* urls[8];
+  for (int i = 0; i < count && i < 8; i++) {
+    if (strcmp(argv[4 + i], "blackhole") == 0) {
+      snprintf(holes[used], sizeof holes[used], "http://127.0.0.1:%d/serverinfo", blackhole());
+      urls[i] = holes[used++];
+    } else urls[i] = argv[4 + i];
+  }
   curl_global_init(CURL_GLOBAL_ALL);
   pthread_t thread; if (cancel_after_ms >= 0) pthread_create(&thread, NULL, canceller, NULL);
   PHTTP_DATA data = http_create_data(); int winner = -2;
   long start = now_ms();
-  int ret = http_request_first((const char* const*)(argv + 4), argc - 4, preferred, NULL, data, timeout, &cancelled, &winner);
+  // Control: the ordinary request (unchanged, blocking on the TV) against one address.
+  int ret = control ? http_request_bounded(urls[0], NULL, data, timeout, &cancelled)
+                    : http_request_first(urls, count, preferred, NULL, data, timeout, &cancelled, &winner);
   long elapsed = now_ms() - start;
   if (cancel_after_ms >= 0) pthread_join(thread, NULL);
   printf("%d %d %ld %.*s\\n", ret, winner, elapsed, (int)data->size, data->memory ? data->memory : "");
   http_free_data(data); curl_global_cleanup(); return 0;
 }`);
 
+// The TV's libcurl is built with USE_BLOCKING_SOCKETS: its own non-blocking setup (fcntl O_NONBLOCK, or
+// SOCK_NONBLOCK when it creates a socket) does nothing on any network socket, including one the request
+// opened itself. So only a socket created non-blocking by the request stays non-blocking. The system
+// libcurl's internal wake-up pair (a local socket the TV's build does not have) is left alone.
+const shim = path.join(dir, 'shim.c'), shimLib = path.join(dir, 'tv-blocking.so');
+fs.writeFileSync(shim, `
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <fcntl.h>
+#include <stdarg.h>
+#include <string.h>
+#include <sys/socket.h>
+static int from_curl(void* caller) {
+  Dl_info info;
+  return dladdr(caller, &info) && info.dli_fname && strstr(info.dli_fname, "libcurl") != NULL;
+}
+static int network_socket(int fd) {
+  int domain = 0; socklen_t size = sizeof domain;
+  return getsockopt(fd, SOL_SOCKET, SO_DOMAIN, &domain, &size) == 0 && (domain == AF_INET || domain == AF_INET6);
+}
+int fcntl(int fd, int cmd, ...) {
+  static int (*real)(int, int, ...);
+  va_list ap; va_start(ap, cmd); long arg = va_arg(ap, long); va_end(ap);
+  if (!real) real = (int (*)(int, int, ...))dlsym(RTLD_NEXT, "fcntl");
+  if (cmd == F_SETFL && from_curl(__builtin_return_address(0)) && network_socket(fd)) return 0;
+  return real(fd, cmd, arg);
+}
+int socket(int domain, int type, int protocol) {
+  static int (*real)(int, int, int);
+  if (!real) real = (int (*)(int, int, int))dlsym(RTLD_NEXT, "socket");
+  if (from_curl(__builtin_return_address(0))) type &= ~SOCK_NONBLOCK;
+  return real(domain, type, protocol);
+}`);
 function compile() {
   cp.execFileSync('gcc', ['-std=gnu11', '-O1', '-g', '-fsanitize=' + (process.env.ML_NATIVE_SANITIZERS || 'address,undefined'), '-pthread',
     '-Ilibgamestream', main, 'libgamestream/http.c', '-o', bin, '-lcurl', '-lssl', '-lcrypto'], {stdio: 'inherit'});
+  cp.execFileSync('gcc', ['-std=gnu11', '-O1', '-shared', '-fPIC', shim, '-o', shimLib, '-ldl'], {stdio: 'inherit'});
 }
+const tvEnv = Object.assign({}, process.env, {LD_PRELOAD: shimLib,
+  ASAN_OPTIONS: [process.env.ASAN_OPTIONS, 'verify_asan_link_order=0'].filter(Boolean).join(':')});
 // A loopback server whose answer (status, delay or a hang) is chosen per path.
 function server(host) {
   return new Promise(resolve => {
@@ -54,8 +118,10 @@ function server(host) {
     s.listen(0, host, () => resolve(s));
   });
 }
-function probe(timeout, cancelAfter, urls, preferred = 0) {
-  return new Promise((resolve, reject) => cp.execFile(bin, [String(timeout), String(cancelAfter), String(preferred), ...urls], (error, stdout) => {
+function probe(timeout, cancelAfter, urls, preferred = 0, killAfter = 20000) {
+  return new Promise((resolve, reject) => cp.execFile(bin, [String(timeout), String(cancelAfter), String(preferred), ...urls],
+    {env: tvEnv, timeout: killAfter, killSignal: 'SIGKILL'}, (error, stdout) => {
+    if (error && error.killed) return resolve({stuck: true});
     if (error) return reject(error);
     const [ret, winner, elapsed, ...body] = stdout.trim().split('\n').pop().split(' '); // the library also logs a line
     resolve({ret: Number(ret), winner: Number(winner), elapsed: Number(elapsed), body: body.join(' ')});
@@ -100,6 +166,25 @@ function probe(timeout, cancelAfter, urls, preferred = 0) {
     r = await probe(8000, -1, []);
     assert.strictEqual(r.ret, GS_FAILED); assert(r.elapsed < 200);
 
+    // Control: on the TV the ordinary blocking request is stuck on an address that never answers, far
+    // beyond its own 2 s limit. This proves the probes really run with the TV's blocking sockets.
+    r = await probe(2000, -1, ['blackhole'], 'control', 6000);
+    assert.strictEqual(r.stuck, true, 'the TV-like blocking connect ignores the request limits');
+    // A PC that is off: every address fails together after the 3 s connection limit, not one after
+    // the other and not at the end of the whole deadline.
+    r = await probe(20000, -1, ['blackhole', 'blackhole', 'blackhole'], 0, 15000);
+    assert(!r.stuck, 'an address that never answers does not block the request');
+    assert.strictEqual(r.ret, GS_FAILED);
+    assert(r.elapsed >= 2500 && r.elapsed < 4500, 'all three gave up at the 3 s limit, together: ' + r.elapsed + ' ms');
+    // An address that never answers does not delay one that answers.
+    r = await probe(20000, -1, ['blackhole', `${base}/200/100/alive`], 0, 15000);
+    assert.deepStrictEqual([r.ret, r.winner, r.body], [GS_OK, 1, 'alive']);
+    assert(r.elapsed < 1500, 'answered without waiting for the dead address: ' + r.elapsed + ' ms');
+    // Cancelled while connecting: returns soon after the cancel.
+    r = await probe(20000, 300, ['blackhole', 'blackhole'], 0, 15000);
+    assert(!r.stuck); assert.strictEqual(r.ret, GS_FAILED);
+    assert(r.elapsed < 1500, 'cancel is honoured while connecting: ' + r.elapsed + ' ms');
+
     // Local first: the internet address answers first, but the slower local answer wins.
     r = await probe(8000, -1, [`${base}/200/600/local`, `${base}/200/20/internet`], 1);
     assert.deepStrictEqual([r.ret, r.winner, r.body], [GS_OK, 0, 'local']);
@@ -124,5 +209,5 @@ function probe(timeout, cancelAfter, urls, preferred = 0) {
   } finally {
     s4.close(); s6.close(); fs.rmSync(dir, {recursive: true, force: true});
   }
-  console.log('http_first_response_test: addresses asked at once, first good answer wins, local addresses preferred, failures, deadline, cancel and IPv6 OK');
+  console.log('http_first_response_test: addresses asked at once, first good answer wins, local addresses preferred, failures, deadline, cancel and IPv6 OK, with TV-like blocking sockets: dead addresses give up together at 3 s');
 })().catch(error => { console.error(error); fs.rmSync(dir, {recursive: true, force: true}); process.exit(1); });

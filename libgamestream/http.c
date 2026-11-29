@@ -21,6 +21,7 @@
 #include "errors.h"
 
 #include <string.h>
+#include <sys/socket.h>
 #include <curl/curl.h>
 
 #include <openssl/ssl.h>
@@ -219,6 +220,15 @@ cleanup:
 // successful answer wins and the others are dropped. Fails when every address failed, the shared time
 // ran out or the request was cancelled; GS_CERT_MISMATCH when no address answered and one presented
 // another key. *winner is the index of the answering address, or -1.
+// The TV's libcurl is built with blocking sockets: its own non-blocking setup does nothing, so a
+// connection to an address that never answers would block every other address (and the connection
+// limit) until the system gave up. The PC check opens its sockets non-blocking itself, so all the
+// addresses really connect at once and each gives up at the 3 s connection limit.
+static curl_socket_t _first_open_socket(void* clientp, curlsocktype purpose, struct curl_sockaddr* address) {
+  (void)clientp; (void)purpose;
+  return socket(address->family, address->socktype | SOCK_NONBLOCK, address->protocol);
+}
+
 static int _first_cancelled(const int* cancelled) {
   return cancelled != NULL ? __atomic_load_n(cancelled, __ATOMIC_RELAXED) != 0 : g_CancelHttpRequest;
 }
@@ -249,6 +259,7 @@ int http_request_first(const char* const* urls, int count, int preferred, const 
     if (_request_setup(&requests[i], urls[i], ppkstr, answers[i], timeout_ms, cancelled) != GS_OK) {
       ret = GS_OUT_OF_MEMORY; goto cleanup;
     }
+    curl_easy_setopt(requests[i].curl, CURLOPT_OPENSOCKETFUNCTION, _first_open_socket);
     curl_multi_add_handle(multi, requests[i].curl);
   }
 
