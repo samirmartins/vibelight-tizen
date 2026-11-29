@@ -72,4 +72,11 @@ for (const [locale, good, bad] of [['en', 'Settings → PCs and library → When
   assert(guide.includes(good), locale + ': the guide names the real category');
   assert(!guide.includes(bad + ' → When') && !guide.includes(bad + ' → Quando') && !guide.includes(bad + ' → Cuando'), locale + ': no ' + bad + ' in the path');
 }
+// The guide names the add card like the app does: Add Host in English, Adicionar PC / Añadir PC elsewhere.
+for (const [locale, column] of [['en', 0], ['pt-br', 1], ['es', 2]]) {
+  const row = rows.find(r => r[0] === 'Add Host');
+  const guide = fs.readFileSync(`docs/_source/${locale}.json`, 'utf8');
+  assert(guide.includes(row[column]), locale + ': the guide uses the on-screen name ' + row[column]);
+  if (locale === 'en') assert(!/\bAdd PC\b/.test(guide), 'en: there is no Add PC button on screen');
+}
 console.log('message_wording_test: buttons named as labelled, one wake word, games not applications, one ellipsis style PASS');
