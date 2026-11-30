@@ -4,8 +4,6 @@
 // guarded so an interrupted one returns to 60 next time. Other rates start exactly as before.
 const assert = require('assert'), fs = require('fs'), vm = require('vm');
 const prelude = fs.readFileSync('wasm/fixtures/app-lifecycle-prelude.js', 'utf8');
-const sliceLauncher = text => text.slice(text.indexOf('function startGame('), text.indexOf('// Stop the running app title'));
-const current = sliceLauncher(fs.readFileSync('wasm/platform/index.js', 'utf8'));
 const profiles = ['stream-profiles.js', 'stream-profile-menu.js'].map(file => fs.readFileSync('wasm/platform/' + file, 'utf8')).join('\n');
 const highRefresh = fs.readFileSync('wasm/platform/high-refresh.js', 'utf8');
 const h = {require, console};
@@ -15,7 +13,7 @@ const KEY = 'vibelight.high-refresh.pending';
 
 async function run(options = {}) {
   const f = h.make();
-  const r = h.launch(f, 'none', false, current);
+  const r = h.launch(f, 'none', false);
   const c = f.c, launches = [], notices = [];
   c.StreamStartup = {begin() {}, finish() {}, cover() {}, native() {}, active: () => true, failure: () => '', stage() {}};
   c.maxSupportedWidth = 3840;

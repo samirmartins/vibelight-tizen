@@ -34,20 +34,28 @@ function loadIndexApp(stubs = {}, scripts = [], build = {}) {
 
 // For a test whose own harness already built a context full of collaborators: run the whole index.js into it, keep
 // everything the harness had set, and take from index.js only the functions the test names in `use`.
+const loaded = new WeakMap();
 loadIndexApp.into = function loadIndexInto(context, use = []) {
+  let all = loaded.get(context);
   const before = Object.assign({}, context), runtime = loadRuntime();
-  // The load needs the whole TV runtime; the harness's own values are restored afterwards.
-  for (const name of ['tizen', 'webapis', 'screen', 'addEventListener']) context[name] = runtime[name];
-  context.window = context;
-  vm.runInContext(source, context, {filename: 'wasm/platform/index.js'});
+  if (!all) {
+    // The load needs the whole TV runtime; the harness's own values are restored afterwards.
+    for (const name of ['tizen', 'webapis', 'screen', 'addEventListener']) context[name] = runtime[name];
+    context.window = context;
+    vm.runInContext(source, context, {filename: 'wasm/platform/index.js'});
+    all = Object.assign({}, context);
+    for (const name of use) all[name] = vm.runInContext(name, context);
+    for (const name of ['tizen', 'webapis', 'screen', 'addEventListener', 'window']) if (!(name in before)) delete context[name];
+    Object.assign(context, before);
+    loaded.set(context, all);
+  }
   const fresh = {};
   for (const name of use) {
     // Reading an undeclared name throws; a declared one (even a `var` without a value) does not.
-    assert.doesNotThrow(() => vm.runInContext(name, context), name + ' is not declared by index.js');
-    fresh[name] = vm.runInContext(name, context);
+    assert(name in all, name + ' is not declared by index.js');
+    fresh[name] = all[name];
   }
-  for (const name of ['tizen', 'webapis', 'screen', 'addEventListener', 'window']) if (!(name in before)) delete context[name];
-  return Object.assign(context, before, fresh);
+  return Object.assign(context, fresh);
 };
 
 // Anything-goes stand-in for jQuery and DOM objects whose calls a test does not care about.

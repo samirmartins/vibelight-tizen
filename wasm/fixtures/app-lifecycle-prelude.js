@@ -5,9 +5,8 @@
 // events and HTTP replies. This is not a Samsung EMSS or real-TV emulator.
 const assert=require('assert'),fs=require('fs'),vm=require('vm'),cp=require('child_process');
 const lifecycle=fs.readFileSync('wasm/platform/app-lifecycle.js','utf8');
-const index=fs.readFileSync('wasm/platform/index.js','utf8');
-const launcher=index.slice(index.indexOf('function startGame('),index.indexOf('// Stop the running app title'));
-assert(launcher.startsWith('function startGame(')&&launcher.includes('sendMessage(\'startRequest\''));
+const loadIndexApp=require('./fixtures/index-app.cjs');
+const index=fs.readFileSync('wasm/platform/index.js','utf8'); // only for the release-comparison test's own text checks
 const setup=fs.readFileSync('wasm/fixtures/startup-app-prelude.js','utf8');
 const harness={require,console};vm.createContext(harness);
 vm.runInContext(setup+'\nglobalThis.makeFixture=fixture;',harness);
@@ -31,7 +30,8 @@ function fixture(options={}) {
  return Object.assign(f,{log});
 }
 function deferred(){let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};}
-function realLauncher(f,stage,resume=false,source=launcher) {
+// `source` is released launcher text (for a release comparison); without it the real startGame of index.js runs.
+function realLauncher(f,stage,resume=false,source) {
  const c=f.c,gate=deferred(),calls=[];
  const q=selector=>({off(){return this;},on(){return this;},children(){return this;},show(){return this;},hide(){return this;},
   data(){return ({'#selectResolution':'1920:1080','#selectFramerate':60,'#selectAudio':2,'#selectCodec':'H264'})[selector];},
@@ -49,6 +49,6 @@ function realLauncher(f,stage,resume=false,source=launcher) {
  f.host.refreshServerInfo=()=>stage==='refresh'?gate.promise:Promise.resolve();
  f.host.getAppById=()=>stage==='app'?gate.promise:Promise.resolve({id:2,title:'Example Game'});
  f.host.resumeApp=f.host.launchApp=()=>{calls.push(resume?'resume':'launch');return stage==='result'?gate.promise:Promise.resolve('xml');};
- vm.runInContext(source,c);
+ if(source===undefined)loadIndexApp.into(c,['startGame']);else vm.runInContext(source,c);
  return {gate,calls};
 }
