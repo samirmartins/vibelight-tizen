@@ -1,6 +1,6 @@
 'use strict';
 // Execute the real launcher/lifecycle and menu switch with deferred native stop.
-const assert=require('assert'),fs=require('fs'),vm=require('vm');
+const assert=require('assert'),fs=require('fs'),vm=require('vm'),loadIndexApp=require('./fixtures/index-app.cjs');
 const prelude=fs.readFileSync('wasm/fixtures/app-lifecycle-prelude.js','utf8');
 const h={require,console};vm.createContext(h);vm.runInContext(prelude+'\nglobalThis.makeFixture=fixture;globalThis.runLauncher=realLauncher;',h);
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
@@ -27,8 +27,7 @@ function make() {
  assert.equal(x.f.timers.size,1,'superseded wait is removed');x.finish();await x.f.flush();assert.equal(x.refresh(),1);assert.equal(x.r.calls.filter(v=>v.kind==='startRequest').length,1);x.f.c.ConsoleLibrary.suspend();
  // Actual close-and-start route: confirmed host closure replaces the fixed delay.
  x=make();x.finish();x.f.host.currentGame=7;
- const index=fs.readFileSync('wasm/platform/index.js','utf8');
- vm.runInContext(index.slice(index.indexOf('function stopGame('),index.indexOf('// Send the Escape key')),x.c);
+ loadIndexApp.into(x.c,['stopGame']);
  const handlers={},query=x.c.$;x.c.$=selector=>{const q=query(selector);q.on=(name,fn)=>{handlers[selector]=fn;return q;};return q;};x.c.$.parseXML=query.parseXML;
  x.f.node('quitAppDialog').showModal=function(){this.open=true;};
  x.c.document.querySelector=selector=>x.f.node(selector.slice(1));x.c.Navigation.push=()=>{};
