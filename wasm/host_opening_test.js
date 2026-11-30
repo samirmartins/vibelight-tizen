@@ -1,16 +1,14 @@
 'use strict';
-const assert=require('assert'),fs=require('fs'),vm=require('vm');
-const index=fs.readFileSync('wasm/platform/index.js','utf8');
+const assert=require('assert'),fs=require('fs'),loadIndexApp=require('./fixtures/index-app.cjs');
+const index=fs.readFileSync('wasm/platform/index.js','utf8'); // only for the two wording checks at the end
 let opens=0,wakes=0,saves=0,polls=0,pairSuccess,pairFailure,next;
 const deferred=()=>{let resolve,reject;const promise=new Promise((r,j)=>{resolve=r;reject=j;});return {promise,resolve,reject};};
 const host={serverUid:'fixture',online:true,paired:true};
-const c={console:{error(){}},Promise,isInGame:false,isDialogOpen:false,isPairingInProgress:false,
+const c=loadIndexApp({console:{error(){}},Promise,isInGame:false,isDialogOpen:false,isPairingInProgress:false,
   hostOpenRequest:null,hosts:{fixture:host},api:host,Views:{Apps:{}},Navigation:{push(){},switch(){},change(){}},
   ConsoleLibrary:{visible:()=>true},WakeHost:{open(){wakes++;}},snackbarLogLong(){},stopPollingHosts(){},
   saveHosts(){saves++;},startPollingHosts(){polls++;},showApps(){opens++;return next.promise;},
-  pairingDialog(h,ok,bad){pairSuccess=ok;pairFailure=bad;}};
-vm.createContext(c);
-vm.runInContext(index.slice(index.indexOf('function hostChosen('),index.indexOf('// Handles the change of input mode')),c);
+  pairingDialog(h,ok,bad){pairSuccess=ok;pairFailure=bad;}});
 const flush=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
 (async()=>{
   next=deferred();c.hostChosen(host);c.hostChosen(host);assert.strictEqual(opens,1);
@@ -24,7 +22,6 @@ const flush=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
   next=deferred();c.hostChosen(host);pairSuccess();assert.strictEqual(saves,1);next.resolve();await flush();assert.strictEqual(c.hostOpenRequest,null);
   c.hostChosen(host);delete c.hosts.fixture;pairSuccess();assert.strictEqual(saves,1);assert.strictEqual(c.hostOpenRequest,null);
   c.tizen={application:{getAppMetaData:()=>[{key:'http://samsung.com/tv/metadata/use.game.mode',value:'true'}]}};c.appInfo={id:'fixture'};
-  vm.runInContext(index.slice(index.indexOf('function getAppVariant('),index.indexOf('function loadUserData(')),c);
   assert.strictEqual(c.getAppVariant(),'ForceGM');c.tizen.application.getAppMetaData=()=>[];assert.strictEqual(c.getAppVariant(),'Normal');
   c.tizen.application.getAppMetaData=()=>{throw Error('unsupported');};assert.strictEqual(c.getAppVariant(),'variant unavailable');
   assert(index.includes("html('Error: ' + escapeHTML(nvhttpHost.hostname)"));
