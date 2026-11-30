@@ -4,6 +4,7 @@
 // again, one search at a time, never during a stream, and the card reports what it found. Real
 // mdns-browser/main.js, index.js card handler and navigation.js on a fake clock and network.
 const assert = require('assert'), fs = require('fs'), vm = require('vm');
+const loadIndexApp = require('./fixtures/index-app.cjs'), {load: loadNavigation} = require('./fixtures/navigation-fixture.cjs');
 
 const TV = '192.0.2.20', KNOWN = '192.0.2.5', NEW = '192.0.2.7', SECOND = '192.0.2.9';
 
@@ -47,10 +48,7 @@ function world(options = {}) {
   };
   c.window = c; vm.createContext(c);
   vm.runInContext(fs.readFileSync('wasm/static/js/mdns-browser/main.js', 'utf8'), c);
-  const index = fs.readFileSync('wasm/platform/index.js', 'utf8');
-  const start = index.indexOf('// The "Find PCs" card');
-  assert(start >= 0, 'the card handler exists in index.js');
-  vm.runInContext(index.slice(start, index.indexOf('\n}\n', start) + 3), c);
+  loadIndexApp.into(c, ['searchForPcsCard']);
   c.hosts.known = {address: KNOWN, serverUid: 'known'};
   const flush = async () => { for (let i = 0; i < 60; i++) await Promise.resolve(); };
   async function advance(ms) {
@@ -121,16 +119,13 @@ function world(options = {}) {
   }
   // The card is reached and pressed like "Add Host": OK presses the card itself, the PC-menu key does nothing.
   {
-    const nav = fs.readFileSync('wasm/platform/navigation.js', 'utf8');
     const grid = [element('addHostContainer'), element('scanHostsContainer'), element('host-pc')];
     const pcCard = element('pc-card'), pcMenu = element('pc-menu'); grid[2].children = [pcCard, pcMenu];
     const timers = [];
-    const c = {console: {log() {}, warn() {}, error() {}}, Array, Object, String, Number, platformVer: '6.5',
+    const {c} = loadNavigation({platformVer: '6.5',
       document: {activeElement: null, querySelectorAll: () => [],
         getElementById: id => id === 'host-grid' ? {children: grid} : grid.find(e => e.id === id) || null},
-      setTimeout(fn) { timers.push(fn); return timers.length; }, clearTimeout() {}, handleIpTextFieldState() {}};
-    c.window = c; vm.createContext(c);
-    vm.runInContext(nav.slice(0, nav.indexOf('const Navigation = (function()')) + ';this.Views = Views;', c);
+      setTimeout(fn) { timers.push(fn); return timers.length; }, clearTimeout() {}, handleIpTextFieldState() {}});
     const hosts = c.Views.Hosts;
     hosts.view.index = 1;
     hosts.accept();
