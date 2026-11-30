@@ -1,7 +1,7 @@
 'use strict';
 // Integration uses production RTP/queue code, not the exploratory pacing model.
 const fs = require('fs'), os = require('os'), path = require('path');
-const cp = require('child_process'), assert = require('assert'), vm = require('vm');
+const cp = require('child_process'), assert = require('assert'), loadIndexApp = require('./fixtures/index-app.cjs');
 const root = path.resolve(__dirname, '..');
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'frame-pacing-'));
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
@@ -54,25 +54,13 @@ void connectionSawFrame(uint32_t n){lastSeenFrame=n;}void connectionReceivedComp
   }
 
   const index = read('wasm/platform/index.js');
-  const branchStart = index.indexOf("  getPreferenceData('framePacingExperimental', function(previousValue) {");
-  const branchEnd = index.indexOf('\n  });', branchStart) + '\n  });'.length;
-  assert(branchStart > 0 && branchEnd > branchStart);
   for (const [saved, expected] of [[undefined, true], [null, true], [false, false], [true, true], [1, false], ['true', false]]) {
-    let state;
-    vm.runInNewContext(index.slice(branchStart, branchEnd), {
-      getPreferenceData(key, callback) { assert.strictEqual(key, 'framePacingExperimental'); callback({framePacingExperimental: saved}); },
-      document: {querySelector(selector) {
-        assert.strictEqual(selector, '#framePacingBtn');
-        return {MaterialSwitch: {on() { state = true; }, off() { state = false; }}};
-      }}
-    });
+    const state = loadIndexApp.loadPreference('framePacingExperimental', '#framePacingBtn', saved);
     assert.strictEqual(state, expected, 'new preferences default ON; explicit choices and invalid-value handling preserved');
   }
-  const resetStart = index.indexOf('function restoreDefaultsSettingsValues(');
-  const resetEnd = index.indexOf('\nfunction ', resetStart + 1);
-  const reset = index.slice(resetStart, resetEnd);
-  assert(reset.includes("document.querySelector('#framePacingBtn').MaterialSwitch.on();"));
-  assert(reset.includes("storeData('framePacingExperimental', true, null);"));
+  const restored = loadIndexApp.restoreDefaults();
+  assert.strictEqual(restored.switches['#framePacingBtn'], true, 'restore defaults turns frame pacing on');
+  assert.strictEqual(restored.stored.framePacingExperimental, true, 'restore defaults saves it');
   const html = read('wasm/index.html');
   assert(html.includes('<label>Frame pacing</label>'));
   assert(!html.includes('Frame pacing (experimental)'));

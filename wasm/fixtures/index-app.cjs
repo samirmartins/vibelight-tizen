@@ -48,4 +48,39 @@ loadIndexApp.into = function loadIndexInto(context, use = []) {
   for (const name of ['tizen', 'webapis', 'screen', 'addEventListener', 'window']) if (!(name in before)) delete context[name];
   return Object.assign(context, before, fresh);
 };
+
+// Anything-goes stand-in for jQuery and DOM objects whose calls a test does not care about.
+loadIndexApp.chain = function chain() {
+  const stand = new Proxy(function() {}, {get: (target, name) => name === 'then' || typeof name === 'symbol' ? undefined : stand, apply: () => stand});
+  return stand;
+};
+
+// The real "Restore defaults" of the settings: returns the switch each selector ended in and what was stored.
+loadIndexApp.restoreDefaults = function restoreDefaults(extra = {}) {
+  const switches = {}, stored = {}, chain = loadIndexApp.chain();
+  const app = loadIndexApp(Object.assign({
+    $: () => chain, localStorage: {},
+    document: {querySelector: selector => ({MaterialSwitch: {on() { switches[selector] = true; }, off() { switches[selector] = false; }, disable() {}}}),
+      getElementById: () => chain},
+    storeData(key, value) { stored[key] = value; }
+  }, extra));
+  app.restoreDefaultsSettingsValues();
+  return {app, switches, stored};
+};
+
+// The real preference loader answering one saved value: returns the state the named switch was put in.
+loadIndexApp.loadPreference = function loadPreference(key, selector, saved, extra = {}) {
+  let state;
+  const chain = loadIndexApp.chain();
+  const app = loadIndexApp(Object.assign({
+    $: () => chain,
+    getPreferenceData(name, callback) { if (name === key) callback({[key]: saved}); },
+    document: {querySelector(requested) {
+      assert.strictEqual(requested, selector);
+      return {MaterialSwitch: {on() { state = true; }, off() { state = false; }}};
+    }, getElementById: () => chain}
+  }, extra));
+  app.loadUserDataCb();
+  return state;
+};
 module.exports = loadIndexApp;
