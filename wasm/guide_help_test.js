@@ -1,5 +1,5 @@
 'use strict';
-const assert=require('assert'),fs=require('fs'),vm=require('vm');
+const assert=require('assert'),fs=require('fs'),vm=require('vm'),loadIndexApp=require('./fixtures/index-app.cjs');
 const url='https://samirmartins.github.io/vibelight-tizen/';
 const html=fs.readFileSync('wasm/index.html','utf8');
 assert(html.includes('id="guideHelpDialog"'),'dedicated guide dialog is bundled');
@@ -27,7 +27,20 @@ for(const blocked of ['isInGame','isDialogOpen','hidden']){
  c.GuideHelp.open();assert.equal(calls.length,count,blocked+' blocks an unrelated dialog');
  if(blocked==='hidden')c.document.hidden=false;else c[blocked]=false;
 }
-const index=fs.readFileSync('wasm/platform/index.js','utf8');
-assert(index.includes("$('#navigationGuideBtn').on('click', GuideHelp.open);"));
-assert(index.includes("if (typeof onClose === 'function') onClose();"),'legacy controls preserve their close owner and optional guide return');
+// The real index.js wires the Guide button to the dialog, and the legacy controls dialog still calls its close owner.
+{
+  const handlers={},chain=loadIndexApp.chain();
+  const jq=selector=>{const q=new Proxy(function(){},{get:(t,name)=>name==='on'?(event,fn)=>{handlers[selector+' '+event]=fn;return q;}:name==='then'||typeof name==='symbol'?undefined:chain,apply:()=>q});return q;};
+  const node=()=>({style:{},showModal(){},close(){}});
+  const app=loadIndexApp({$:jq,document:{getElementById:()=>chain,querySelector:node},Navigation:{push(){},pop(){},switch(){}},Views:{NavigationGuideDialog:{}},
+   GuideHelp:{open(){}},SessionDiagnostics:chain,DiagnosticView:chain,MenuI18n:chain,ControllerMappingMenu:chain,componentHandler:chain,Controller:chain,LibraryNavigation:chain,WakeHost:chain,loadHTTPCerts(){},
+   changeUiModeForWasmLoad(){},moduleDidLoad(){},initIpAddressFields(){},filterUnsupportedResolutions(){},localStorage:{}});
+  app.attachListeners();
+  assert.strictEqual(handlers['#navigationGuideBtn click'],app.GuideHelp.open,'the Guide button opens the guide dialog');
+  let closed=0;
+  app.navigationGuideDialog(()=>closed++);
+  handlers['#closeNavGuide click']();
+  assert.strictEqual(closed,1,'legacy controls preserve their close owner and optional guide return');
+  app.navigationGuideDialog();handlers['#closeNavGuide click']();assert.strictEqual(closed,1,'the return is optional');
+}
 console.log('guide_help_test: bundled destination, no network/polling, one dialog, safe controls handoff and lifecycle guards PASS');
