@@ -1,22 +1,19 @@
 'use strict';
 // The page loads the 120 FPS modules and listens for the display measurement at start-up, without
 // being able to stop the rest of the start-up when something is missing.
-const assert = require('assert'), fs = require('fs'), vm = require('vm');
-const html = fs.readFileSync('wasm/index.html', 'utf8'), index = fs.readFileSync('wasm/platform/index.js', 'utf8');
+const assert = require('assert'), fs = require('fs'), loadIndexApp = require('./fixtures/index-app.cjs');
+const html = fs.readFileSync('wasm/index.html', 'utf8');
 for (const name of ['high-refresh', 'high-refresh-menu']) {
   const tag = `<script type="text/javascript" src="platform/${name}.js"></script>`;
   assert.strictEqual(html.split(tag).length - 1, 1, `index.html loads ${name} once`);
   assert(fs.existsSync(`wasm/platform/${name}.js`));
 }
-const start = index.indexOf('function onWindowLoad()');
-assert(start > 0);
-const body = index.slice(start, index.indexOf('\n}\n', start) + 3);
 function run(extra = {}) {
   const calls = [];
-  const context = vm.createContext(Object.assign({console: {log() {}}, initSamsungKeys() { calls.push('keys'); }, initSpecialKeys() {}, loadSystemInfo() {},
+  const context = loadIndexApp(Object.assign({console: {log() {}}, initSamsungKeys() { calls.push('keys'); }, initSpecialKeys() {}, loadSystemInfo() {},
     loadUserData() { calls.push('user'); }, startDisplayRefreshEstimator() { calls.push('estimate'); }, applyHighRefresh() {},
     onDisplayRefreshMeasured(listener) { calls.push(['listen', listener]); }}, extra));
-  vm.runInContext(body + '\nonWindowLoad();', context);
+  context.onWindowLoad();
   return {calls, context};
 }
 {
