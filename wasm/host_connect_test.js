@@ -1,6 +1,6 @@
 'use strict';
 // Production coordinator and parser, deterministic XML/transport fixtures.
-const assert=require('assert'),fs=require('fs'),vm=require('vm'),cp=require('child_process');
+const assert=require('assert'),fs=require('fs'),vm=require('vm'),cp=require('child_process'),loadIndexApp=require('./fixtures/index-app.cjs');
 function query(xml,tag='root') { return {find(n){return query(xml,n);},each(){},
   attr(){const m=xml.match(/status_code="(\d+)"/);return m&&m[1];},
   text(){const m=xml.match(new RegExp('<'+tag+'>([^<]*)</'+tag+'>'));return m?m[1]:'';}}; }
@@ -73,7 +73,10 @@ const flush=async()=>{for(let i=0;i<100;i++)await Promise.resolve();};
   assert.match(await bounded,/respond/);assert(!host._authenticatedOnline);assert.strictEqual(timers.size,0);
   c.isInGame=true;let calls=0;c.sendMessage=()=>{calls++;return Promise.resolve(info());};
   await assert.rejects(host.connect(c.createMenuRequestScope()));assert.strictEqual(calls,0);assert.strictEqual(timers.size,0);
-  const index=fs.readFileSync('wasm/platform/index.js','utf8');
-  assert(index.includes('host.connect(scope).then(function() {'),'startup uses the same coordinator');
+  // The PC list asks each saved PC through the same request scope.
+  c.isInGame=false;loadIndexApp.into(c,['beginBackgroundPollingOfHost','endBackgroundPollingOfHost']);
+  let received;const polled={serverUid:'polled',online:true,connect(scope){received=scope;return new Promise(()=>{});}};
+  c.hosts={polled};c.hostPollScopes={};c.beginBackgroundPollingOfHost(polled);
+  assert(received&&typeof received.cancel==='function'&&typeof received.request==='function','startup uses the same coordinator');
   console.log('host_connect_test: fresh startup coordinator, full fallback, pinned identity, preserved pairing/cache, supersession, late reply, timeout cleanup, zero gameplay work OK');
 })().catch(error=>{console.error(error);process.exitCode=1;});
