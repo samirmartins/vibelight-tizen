@@ -1,12 +1,7 @@
 'use strict';
 // Execute the production warning/menu-return handlers with synthetic DOM/native
 // boundaries. A warning must own one view and preserve the deferred menu return.
-const assert=require('assert'),fs=require('fs'),vm=require('vm');
-const index=fs.readFileSync('wasm/platform/index.js','utf8');
-const warning=index.slice(index.indexOf('function warningDialog('),index.indexOf('// Restart the application'));
-const notices=index.slice(index.indexOf('function appendWarningNotice('),index.indexOf('// Handle layout elements when displaying the Hosts view'));
-const returning=index.slice(index.indexOf('var pendingWarningReturn ='),index.indexOf('// Show a confirmation with the Quit App'));
-assert(warning.startsWith('function warningDialog('));assert(returning.includes('function showApps('));
+const assert=require('assert'),fs=require('fs'),vm=require('vm'),loadIndexApp=require('./fixtures/index-app.cjs');
 function fixture(){
  const nodes={},handlers={},timers=[],host={};let depth=0,menus=0,focused='';
  const node=id=>{
@@ -23,7 +18,10 @@ function fixture(){
   SessionDiagnostics:{finish(){},note(){}},stopAudioScheduler(){},snackbarLogLong(){},
   StreamStartup:{active:()=>false,finish(){},cover(){}},setTimeout(fn){timers.push(fn);},
   $(selector){return {off(){delete handlers[selector];return this;},on(event,fn){handlers[selector]=fn;return this;},css(){return this;},removeClass(){return this;}}}};
- c.window=c;vm.createContext(c);vm.runInContext(notices+'\n'+warning+'\n'+returning+'\n'+fs.readFileSync('wasm/platform/messages.js','utf8'),c);
+ c.window=c;vm.createContext(c);
+ // The production warning, notice and menu-return functions of index.js, then the message dispatcher.
+ loadIndexApp.into(c,['warningDialog','appendWarningNotice','snackbarLog','snackbarLogLong','showApps','pendingWarningReturn']);
+ vm.runInContext(fs.readFileSync('wasm/platform/messages.js','utf8'),c);
  return {c,node,host,close:()=>handlers['#closeWarning'](),depth:()=>depth,menus:()=>menus,focused:()=>focused};
 }
 (async()=>{
