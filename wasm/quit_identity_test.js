@@ -1,13 +1,11 @@
 'use strict';
-const assert=require('assert'),fs=require('fs'),vm=require('vm');
-const source=fs.readFileSync('wasm/platform/index.js','utf8');
+const assert=require('assert'),loadIndexApp=require('./fixtures/index-app.cjs');
 function make() {
  let resolve;const lookup=new Promise(r=>resolve=r),handlers={},nodes={};
  const node=id=>nodes[id]||(nodes[id]={style:{},showModal(){this.open=true;},close(){this.open=false;}});
  const host={currentGame:2,getAppById:()=>lookup},stops=[];
- const c={api:host,Promise,document:{querySelector:s=>node(s.slice(1)),getElementById:node},Navigation:{push(){},pop(){},switch(){}},Views:{QuitAppDialog:{}},
-  $:s=>({off(){return this;},on(n,fn){handlers[s]=fn;return this;}}),snackbarLog(){},snackbarLogLong(){},stopGame(h){stops.push(h);return Promise.resolve();}};
- vm.createContext(c);vm.runInContext(source.slice(source.indexOf('function quitAppDialog()'),source.indexOf('// Handle layout elements',source.indexOf('function quitAppDialog()'))),c);
+ const c=loadIndexApp({api:host,Promise,document:{querySelector:s=>node(s.slice(1)),getElementById:node},Navigation:{push(){},pop(){},switch(){}},Views:{QuitAppDialog:{}},
+  $:s=>({off(){return this;},on(n,fn){handlers[s]=fn;return this;}}),snackbarLog(){},snackbarLogLong(){},stopGame(h){stops.push(h);return Promise.resolve();}});
  return {c,host,stops,handlers,resolve};
 }
 (async()=>{
