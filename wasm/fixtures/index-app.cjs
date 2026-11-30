@@ -42,8 +42,9 @@ loadIndexApp.into = function loadIndexInto(context, use = []) {
   vm.runInContext(source, context, {filename: 'wasm/platform/index.js'});
   const fresh = {};
   for (const name of use) {
-    assert(name in context, name + ' is not declared by index.js');
-    fresh[name] = context[name];
+    // Reading an undeclared name throws; a declared one (even a `var` without a value) does not.
+    assert.doesNotThrow(() => vm.runInContext(name, context), name + ' is not declared by index.js');
+    fresh[name] = vm.runInContext(name, context);
   }
   for (const name of ['tizen', 'webapis', 'screen', 'addEventListener', 'window']) if (!(name in before)) delete context[name];
   return Object.assign(context, before, fresh);

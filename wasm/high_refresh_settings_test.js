@@ -2,14 +2,7 @@
 // The settings glue for the experimental 120 FPS, from the production index.js functions: choosing and
 // restoring the value, the Experimental notice, and the panel measurement arriving later.
 const assert = require('assert'), fs = require('fs'), vm = require('vm');
-const {createDocument} = require('./fixtures/mini-dom.cjs');
-const index = fs.readFileSync('wasm/platform/index.js', 'utf8');
-const body = name => {
-  const start = index.indexOf('function ' + name + '(');
-  assert(start >= 0, name + ' exists');
-  const next = index.indexOf('\nfunction ', start + 10);
-  return index.slice(start, next < 0 ? index.length : next);
-};
+const {createDocument} = require('./fixtures/mini-dom.cjs'), loadIndexApp = require('./fixtures/index-app.cjs');
 const modules = ['high-refresh.js', 'high-refresh-menu.js'].map(file => fs.readFileSync('wasm/platform/' + file, 'utf8')).join('\n');
 const KEY = 'vibelight.high-refresh.pending';
 
@@ -46,7 +39,7 @@ function page(options = {}) {
     snackbarLog: text => notices.push(text), snackbarLogLong: text => notices.push(text),
     localStorage: {getItem: k => map.has(k) ? map.get(k) : null, setItem: (k, v) => map.set(k, String(v)), removeItem: k => map.delete(k)}});
   vm.runInContext(modules, context);
-  vm.runInContext('var highRefreshStored;\n' + ['saveFramerate', 'restoreFramerate', 'applyHighRefresh'].map(body).join('\n'), context);
+  loadIndexApp.into(context, ['saveFramerate', 'restoreFramerate', 'applyHighRefresh', 'highRefreshStored']);
   if (options.armed) context.HighRefresh.arm(context.localStorage);
   return {document, menu, button, notices, stored, calls, context, map, value: () => data.get('#selectFramerate'),
     rates: () => menu.children.map(item => item.getAttribute('data-value')),
