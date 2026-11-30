@@ -1,5 +1,5 @@
 'use strict';
-const assert = require('assert'), fs = require('fs'), vm = require('vm');
+const assert = require('assert'), loadIndexApp = require('./fixtures/index-app.cjs');
 const timers = new Map();
 let timerId = 0, updates = 0;
 const elements = {};
@@ -7,18 +7,13 @@ function element(id) {
   return elements[id] || (elements[id] = { textContent: '', value: '', disabled: false,
     classList: { toggle() {}, remove() {} }, style: {} });
 }
-const c = { console: { log() {}, error() {}, warn() {} }, Promise, isInGame: false, isDialogOpen: false,
+const c = loadIndexApp({ console: { log() {}, error() {}, warn() {} }, Promise, isInGame: false, isDialogOpen: false,
   setTimeout(fn) { timers.set(++timerId, fn); return timerId; },
   clearTimeout(id) { timers.delete(id); }, document: { getElementById: element },
   hosts: {}, activePolls: {}, updateHostStatusIndicator() { updates++; },
   openUtilityDialog() {}, closeUtilityDialog() {}, saveHosts() {},
-  sendMessage() { return Promise.resolve('ok'); }, navigator: {} };
-c.window = c;
-vm.createContext(c);
-vm.runInContext(fs.readFileSync('wasm/platform/menu-tools.js', 'utf8'), c);
-vm.runInContext(fs.readFileSync('wasm/static/js/utils.js', 'utf8'), c);
-const index = fs.readFileSync('wasm/platform/index.js', 'utf8');
-vm.runInContext(index.slice(index.indexOf('var hostPollScopes ='), index.indexOf('function snackbarLog(')), c);
+  sendMessage() { return Promise.resolve('ok'); }, navigator: {} },
+  ['wasm/platform/menu-tools.js', 'wasm/static/js/utils.js']);
 const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 function deferred() { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; }
 (async () => {
