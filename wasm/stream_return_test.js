@@ -1,7 +1,7 @@
 'use strict';
 // Real menu, host coordinator and lifecycle; synthetic native completion/HTTP.
 const assert=require('assert'),fs=require('fs'),vm=require('vm'),cp=require('child_process');
-const {setup}=require('./fixtures/host-availability.cjs');
+const {setup}=require('./fixtures/host-availability.cjs'),loadIndexApp=require('./fixtures/index-app.cjs');
 const native=fs.readFileSync('wasm/main.cpp','utf8');
 const afterStop=native.slice(native.indexOf('  // Last instance access:'));
 const bridge=afterStop.match(/m_StopComplete\.store\(true[^;]+;\s*MAIN_THREAD_ASYNC_EM_ASM\(\{([\s\S]*?)\n  \}, generation\);/);
@@ -118,9 +118,8 @@ async function run() {
     f=fixture();f.state='on';await f.open();f.requests.length=0;f.exit();await f.flush();
     f.c.ConsoleLibrary.settings();let completed=0;
     if(consumer==='pc-list') {
-      const index=fs.readFileSync('wasm/platform/index.js','utf8');
       f.c.hostPollScopes={};f.c.activePolls={};f.c.updateHostStatusIndicator=()=>{};
-      vm.runInContext(index.slice(index.indexOf('function beginBackgroundPollingOfHost('),index.indexOf('function stopPollingHosts(')),f.c);
+      loadIndexApp.into(f.c,['beginBackgroundPollingOfHost','startPollingHosts','endBackgroundPollingOfHost']);
       f.c.beginBackgroundPollingOfHost(f.host);
     } else {
       f.host._pollCompletionCallbacks=[];f.host._consecutivePollFailures=0;

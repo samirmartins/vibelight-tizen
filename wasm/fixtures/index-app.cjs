@@ -2,14 +2,11 @@
 // The production wasm/platform/index.js loaded whole into a VM with the TV runtime stubbed. A test replaces the
 // collaborators it controls (document, Navigation, timers, host objects...) on the returned context after the load,
 // so it runs the real functions instead of cutting their source text out of the file.
-const fs = require('fs'), vm = require('vm');
+const assert = require('assert'), fs = require('fs'), vm = require('vm');
 const source = fs.readFileSync('wasm/platform/index.js', 'utf8');
 
-// `scripts` are loaded before index.js in page order; `stubs` are visible while loading and applied again afterwards,
-// so a test's collaborator wins over a function of the same name that index.js declares. `build` fills the two
-// placeholders the release build replaces (type and commit), as the build does.
-module.exports = function loadIndexApp(stubs = {}, scripts = [], build = {}) {
-  const context = {
+function loadRuntime() {
+  return {
     console: {log() {}, warn() {}, error() {}}, Promise,
     tizen: {application: {getAppInfo: () => ({id: 'fixture', name: 'fixture', version: '0.0.0'})},
       systeminfo: {getCapability: () => '9.0'}},
@@ -17,6 +14,13 @@ module.exports = function loadIndexApp(stubs = {}, scripts = [], build = {}) {
       isUdPanelSupported: () => false, is8KPanelSupported: () => false}, avinfo: {isHdrTvSupport: () => false}},
     screen: {width: 1920, height: 1080}, addEventListener() {}
   };
+}
+
+// `scripts` are loaded before index.js in page order; `stubs` are visible while loading and applied again afterwards,
+// so a test's collaborator wins over a function of the same name that index.js declares. `build` fills the two
+// placeholders the release build replaces (type and commit), as the build does.
+function loadIndexApp(stubs = {}, scripts = [], build = {}) {
+  const context = loadRuntime();
   context.window = context;
   Object.assign(context, stubs);
   vm.createContext(context);
@@ -26,4 +30,22 @@ module.exports = function loadIndexApp(stubs = {}, scripts = [], build = {}) {
   if (build.commit !== undefined) text = text.replace("'__BUILD_COMMIT__'", JSON.stringify(build.commit));
   vm.runInContext(text, context, {filename: 'wasm/platform/index.js'});
   return Object.assign(context, stubs);
+}
+
+// For a test whose own harness already built a context full of collaborators: run the whole index.js into it, keep
+// everything the harness had set, and take from index.js only the functions the test names in `use`.
+loadIndexApp.into = function loadIndexInto(context, use = []) {
+  const before = Object.assign({}, context), runtime = loadRuntime();
+  // The load needs the whole TV runtime; the harness's own values are restored afterwards.
+  for (const name of ['tizen', 'webapis', 'screen', 'addEventListener']) context[name] = runtime[name];
+  context.window = context;
+  vm.runInContext(source, context, {filename: 'wasm/platform/index.js'});
+  const fresh = {};
+  for (const name of use) {
+    assert(name in context, name + ' is not declared by index.js');
+    fresh[name] = context[name];
+  }
+  for (const name of ['tizen', 'webapis', 'screen', 'addEventListener', 'window']) if (!(name in before)) delete context[name];
+  return Object.assign(context, before, fresh);
 };
+module.exports = loadIndexApp;
