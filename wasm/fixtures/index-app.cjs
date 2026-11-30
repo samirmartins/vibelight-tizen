@@ -6,8 +6,9 @@ const fs = require('fs'), vm = require('vm');
 const source = fs.readFileSync('wasm/platform/index.js', 'utf8');
 
 // `scripts` are loaded before index.js in page order; `stubs` are visible while loading and applied again afterwards,
-// so a test's collaborator wins over a function of the same name that index.js declares.
-module.exports = function loadIndexApp(stubs = {}, scripts = []) {
+// so a test's collaborator wins over a function of the same name that index.js declares. `build` fills the two
+// placeholders the release build replaces (type and commit), as the build does.
+module.exports = function loadIndexApp(stubs = {}, scripts = [], build = {}) {
   const context = {
     console: {log() {}, warn() {}, error() {}}, Promise,
     tizen: {application: {getAppInfo: () => ({id: 'fixture', name: 'fixture', version: '0.0.0'})},
@@ -20,6 +21,9 @@ module.exports = function loadIndexApp(stubs = {}, scripts = []) {
   Object.assign(context, stubs);
   vm.createContext(context);
   for (const script of scripts) vm.runInContext(fs.readFileSync(script, 'utf8'), context, {filename: script});
-  vm.runInContext(source, context, {filename: 'wasm/platform/index.js'});
+  let text = source;
+  if (build.type !== undefined) text = text.replace("'__BUILD_TYPE__'", JSON.stringify(build.type));
+  if (build.commit !== undefined) text = text.replace("'__BUILD_COMMIT__'", JSON.stringify(build.commit));
+  vm.runInContext(text, context, {filename: 'wasm/platform/index.js'});
   return Object.assign(context, stubs);
 };
