@@ -2,7 +2,7 @@
 // Real overlay, focus, session and message dispatch with synthetic DOM, TV
 // volume API, gamepads and native stop. Not a Tizen or real-TV emulator.
 const assert = require('assert'), fs = require('fs'), vm = require('vm');
-const {fixture} = require('./fixtures/stream-overlay.cjs');
+const {fixture} = require('./fixtures/stream-overlay.cjs'), loadIndexApp = require('./fixtures/index-app.cjs');
 // Menu order: Resume, Volume, Statistics, Shortcuts, Type text, Disconnect, End game on the PC.
 const AT = {disconnect: 5, end: 6};
 
@@ -256,12 +256,22 @@ const AT = {disconnect: 5, end: 6};
   const source = fs.readFileSync('wasm/platform/stream-overlay.js', 'utf8');
   assert(!/setInterval/.test(source), 'no interval while streaming');
   assert(!/requestAnimationFrame/.test(source.split('function startFrames')[0]), 'no frame loop before the menu opens');
-  const indexSource = fs.readFileSync('wasm/platform/index.js', 'utf8');
-  const showAppsMode = indexSource.slice(
-    indexSource.indexOf('function showAppsMode()'), indexSource.indexOf('// Show the Apps grid'));
-  assert(showAppsMode.includes('StreamOverlay.close(true)'), 'every menu return closes the overlay');
-  assert(showAppsMode.includes('StreamSession.reset()'), 'every menu return clears a pending stop');
-  assert(showAppsMode.includes('ControllerIdentity.refreshPlayers()'), 'every menu return refreshes the player badge');
+  // Every return to the apps menu (the real showAppsMode) clears a pending stop, closes the overlay and refreshes the badge.
+  {
+    const calls = [], chain = new Proxy(function() {}, {get: (target, name) => name === 'then' ? undefined : chain, apply: () => chain});
+    const app = loadIndexApp({
+      $: () => chain, document: {getElementById: () => ({}), querySelector: () => ({})},
+      StreamSession: {reset() { calls.push('reset'); }}, StreamOverlay: {close(immediately) { calls.push('close:' + immediately); }},
+      ControllerIdentity: {refreshPlayers() { calls.push('players'); }}, SessionDiagnostics: {finish() { calls.push('finish'); }},
+      stopAudioScheduler() {}, startDisplayRefreshEstimator() {}, Controller: {startWatching() {}}, stopPollingHosts() {},
+      Navigation: {start() { calls.push('navigation'); }}
+    });
+    app.isInGame = true;
+    app.showAppsMode();
+    assert.deepStrictEqual(calls.slice(0, 2), ['reset', 'close:true'], 'every menu return clears a pending stop and closes the overlay first');
+    assert(calls.includes('players') && calls.includes('navigation'), 'every menu return refreshes the player badge and restarts navigation');
+    assert.strictEqual(app.isInGame, false);
+  }
 
   // Thin message dispatch: the native signals are the only entry points.
   {
