@@ -3,7 +3,7 @@
 // below, left and right stay in the row, and from the grid up reaches the nearest filter. Only
 // behavior; the fixture gives each control a position like the real layout.
 const assert = require('assert'), fs = require('fs');
-const {fixture} = require('./fixtures/console-library.cjs');
+const {fixture} = require('./fixtures/console-library.cjs'), {load: loadNavigation} = require('./fixtures/navigation-fixture.cjs');
 
 const BOXES = {   // [left, top, width, height]
   libraryPCsBtn: [0, 0, 100, 40], languageBtn: [110, 0, 100, 40], settingsBtn: [220, 0, 100, 40], quitRunningAppBtn: [330, 0, 100, 40],
@@ -115,14 +115,17 @@ async function setup(options = {}) {
 
   // The remote's directions reach these actions (navigation.js is the only place that maps them).
   {
-    const nav = fs.readFileSync('wasm/platform/navigation.js', 'utf8');
-    const block = nav.slice(nav.indexOf('  AppsNav: {'), nav.indexOf('  QuitAppDialog: {'));
+    const calls = [], names = ['navMove', 'acceptNav', 'backAction', 'favorite'];
+    const ConsoleLibrary = Object.fromEntries(names.map(name => [name, (...args) => calls.push([name, ...args])]));
+    const {views} = loadNavigation({ConsoleLibrary});
     for (const direction of ['up', 'down', 'left', 'right']) {
-      assert(block.includes(`${direction}: function() { ConsoleLibrary.navMove('${direction}'); }`), 'AppsNav.' + direction);
+      calls.length = 0; views.AppsNav[direction]();
+      assert.deepStrictEqual(calls, [['navMove', direction]], 'AppsNav.' + direction);
     }
-    assert(block.includes('accept: function() { ConsoleLibrary.acceptNav(); }'), 'OK still presses the focused control');
-    assert(block.includes('back: function() { ConsoleLibrary.backAction(); }'), 'Back unchanged');
-    assert(block.includes('press: function() { ConsoleLibrary.favorite(); }'), 'channel up unchanged');
+    for (const [action, name, label] of [['accept', 'acceptNav', 'OK still presses the focused control'], ['back', 'backAction', 'Back unchanged'], ['press', 'favorite', 'channel up unchanged']]) {
+      calls.length = 0; views.AppsNav[action]();
+      assert.deepStrictEqual(calls, [[name]], label);
+    }
   }
   console.log('library_focus_test: rows follow the screen, left/right stay in the row, grid up reaches the nearest filter, linear fallback PASS');
 })().catch(error => { console.error(error); process.exitCode = 1; });
