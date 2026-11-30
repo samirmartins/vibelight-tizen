@@ -77,6 +77,26 @@ loadIndexApp.restoreDefaults = function restoreDefaults(extra = {}) {
   return {app, switches, stored};
 };
 
+// The real attachListeners (the click and input wiring of the settings and PC list) against stand-ins: returns the
+// handler each "selector event" got, so a test can fire it.
+loadIndexApp.attachListeners = function attachListeners(extra = {}) {
+  const handlers = {}, chain = loadIndexApp.chain();
+  const jq = selector => {
+    const q = new Proxy(function() {}, {get: (target, name) => name === 'on' ? (event, fn) => { handlers[selector + ' ' + event] = fn; return q; } :
+      name === 'then' || typeof name === 'symbol' ? undefined : chain, apply: () => q});
+    return q;
+  };
+  const app = loadIndexApp(Object.assign({
+    $: jq, document: {getElementById: () => chain, querySelector: () => ({style: {}, showModal() {}, close() {}})}, localStorage: {},
+    Navigation: {push() {}, pop() {}, switch() {}}, Views: {NavigationGuideDialog: {}},
+    SessionDiagnostics: chain, DiagnosticView: chain, MenuI18n: chain, ControllerMappingMenu: chain, componentHandler: chain,
+    Controller: chain, LibraryNavigation: chain, WakeHost: chain, GuideHelp: {open() {}},
+    loadHTTPCerts() {}, moduleDidLoad() {}, changeUiModeForWasmLoad() {}, initIpAddressFields() {}, filterUnsupportedResolutions() {}
+  }, extra));
+  app.attachListeners();
+  return {app, handlers};
+};
+
 // The real preference loader answering one saved value: returns the state the named switch was put in.
 loadIndexApp.loadPreference = function loadPreference(key, selector, saved, extra = {}) {
   let state;

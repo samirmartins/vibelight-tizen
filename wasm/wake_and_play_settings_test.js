@@ -3,6 +3,7 @@
 // play, saved at once, shown on load, back to Ask with the other defaults. Production module,
 // markup, navigation list and index.js wiring.
 const assert = require('assert'), fs = require('fs'), vm = require('vm');
+const loadIndexApp = require('./fixtures/index-app.cjs'), {load: loadNavigation} = require('./fixtures/navigation-fixture.cjs');
 const context = vm.createContext({String});
 vm.runInContext(fs.readFileSync('wasm/platform/wake-and-play.js', 'utf8'), context);
 const api = context.WakeAndPlay;
@@ -40,17 +41,30 @@ assert.strictEqual(button.textContent, 'Ask');
 api.show(null, storage); api.cycle(null, storage); api.reset(undefined, storage); // no button: no crash
 
 // The page: one button in the Library section, reachable with the remote, wired at start-up.
-const html = fs.readFileSync('wasm/index.html', 'utf8'), nav = fs.readFileSync('wasm/platform/navigation.js', 'utf8'), index = fs.readFileSync('wasm/platform/index.js', 'utf8');
+const html = fs.readFileSync('wasm/index.html', 'utf8');
 assert.strictEqual(html.split('id="wakePlayPolicyBtn"').length - 1, 1);
 const library = html.slice(html.indexOf('>Library</h2>'), html.indexOf('>Maintenance</h2>'));
 assert(library.includes('id="wakePlayPolicyBtn"'), 'in the Library settings section');
 assert(/<button type="button" id="wakePlayPolicyBtn" class="mdl-button mdl-js-button mdl-js-ripple-effect">Ask<\/button>/.test(html));
 assert(/<label>When the PC is off<\/label>/.test(library));
-const hostList = nav.slice(nav.indexOf('HostSettings: {'), nav.indexOf('removeAllProfilesBtn'));
-assert(hostList.indexOf("'sortAppsListBtn'") < hostList.indexOf("'wakePlayPolicyBtn'"), 'right after the sort option, before the maintenance buttons');
-assert(/\$\('#wakePlayPolicyBtn'\)\.on\('click'/.test(index), 'a press cycles the choice');
-assert(/WakeAndPlay\.show\(/.test(index), 'the stored choice is shown at start-up');
-const reset = index.slice(index.indexOf('function restoreDefaultsSettingsValues('));
-assert(/WakeAndPlay\.reset\(/.test(reset.slice(0, reset.indexOf('\n}\n'))), 'restore defaults resets it');
-assert(/typeof WakeAndPlay !== 'undefined'/.test(index), 'a missing module cannot stop the settings');
+const hostList = loadNavigation().views.HostSettings.view.func();
+assert(hostList.indexOf('sortAppsListBtn') >= 0 && hostList.indexOf('sortAppsListBtn') < hostList.indexOf('wakePlayPolicyBtn') &&
+  hostList.indexOf('wakePlayPolicyBtn') < hostList.indexOf('removeAllProfilesBtn'), 'right after the sort option, before the maintenance buttons');
+{
+  // The real start-up wiring: the stored choice is shown, and a press cycles it.
+  const log = [], button = {id: 'wakePlayPolicyBtn'};
+  const WakeAndPlay = {show(element, storage) { log.push(['show', element, storage]); }, cycle(element, storage) { log.push(['cycle', element, storage]); }};
+  const storage = {};
+  const {handlers} = loadIndexApp.attachListeners({WakeAndPlay, localStorage: storage, document: {getElementById: id => id === 'wakePlayPolicyBtn' ? button : loadIndexApp.chain(), querySelector: () => ({style: {}})}});
+  assert.deepStrictEqual(log, [['show', button, storage]], 'the stored choice is shown at start-up');
+  handlers['#wakePlayPolicyBtn click']();
+  assert.deepStrictEqual(log[1], ['cycle', button, storage], 'a press cycles the choice');
+  // A missing module cannot stop the settings.
+  assert.doesNotThrow(() => loadIndexApp.attachListeners());
+  assert.doesNotThrow(() => loadIndexApp.restoreDefaults());
+  // Restore defaults resets it.
+  const resets = [];
+  loadIndexApp.restoreDefaults({WakeAndPlay: {reset(element, store) { resets.push([element, store]); }}, localStorage: storage, document: {getElementById: () => button, querySelector: () => ({MaterialSwitch: {on() {}, off() {}, disable() {}}})}});
+  assert.deepStrictEqual(resets, [[button, storage]], 'restore defaults resets it');
+}
 console.log('wake_and_play_settings_test: OK');

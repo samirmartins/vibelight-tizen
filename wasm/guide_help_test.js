@@ -29,13 +29,7 @@ for(const blocked of ['isInGame','isDialogOpen','hidden']){
 }
 // The real index.js wires the Guide button to the dialog, and the legacy controls dialog still calls its close owner.
 {
-  const handlers={},chain=loadIndexApp.chain();
-  const jq=selector=>{const q=new Proxy(function(){},{get:(t,name)=>name==='on'?(event,fn)=>{handlers[selector+' '+event]=fn;return q;}:name==='then'||typeof name==='symbol'?undefined:chain,apply:()=>q});return q;};
-  const node=()=>({style:{},showModal(){},close(){}});
-  const app=loadIndexApp({$:jq,document:{getElementById:()=>chain,querySelector:node},Navigation:{push(){},pop(){},switch(){}},Views:{NavigationGuideDialog:{}},
-   GuideHelp:{open(){}},SessionDiagnostics:chain,DiagnosticView:chain,MenuI18n:chain,ControllerMappingMenu:chain,componentHandler:chain,Controller:chain,LibraryNavigation:chain,WakeHost:chain,loadHTTPCerts(){},
-   changeUiModeForWasmLoad(){},moduleDidLoad(){},initIpAddressFields(){},filterUnsupportedResolutions(){},localStorage:{}});
-  app.attachListeners();
+  const {app,handlers}=loadIndexApp.attachListeners();
   assert.strictEqual(handlers['#navigationGuideBtn click'],app.GuideHelp.open,'the Guide button opens the guide dialog');
   let closed=0;
   app.navigationGuideDialog(()=>closed++);
