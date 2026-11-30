@@ -1,18 +1,10 @@
 'use strict';
 // Where profiles are opened and removed: the PC card menu, the library button,
 // deleting PCs and "Remove all profiles". Restore defaults leaves profiles alone.
-const assert = require('assert'), fs = require('fs'), vm = require('vm');
-const index = fs.readFileSync('wasm/platform/index.js', 'utf8');
+const assert = require('assert'), fs = require('fs'), vm = require('vm'), loadIndexApp = require('./fixtures/index-app.cjs');
 const html = fs.readFileSync('wasm/index.html', 'utf8');
 const KEY = 'vibelight.stream-profiles.v1';
 const plain = value => JSON.parse(JSON.stringify(value));
-const from = (start, end) => {
-  const a = index.indexOf(start);
-  assert(a >= 0, 'missing ' + start);
-  const b = end ? index.indexOf(end, a) : index.indexOf('\n}\n', a) + 3;
-  assert(b > a, 'missing end of ' + start);
-  return index.slice(a, b);
-};
 
 // ---- PC card menu and navigation lists
 {
@@ -22,7 +14,7 @@ const from = (start, end) => {
   vm.runInContext(fs.readFileSync('wasm/platform/navigation.js', 'utf8') + '\nglobalThis.Views = Views;', navigation);
   const context = vm.createContext({console, Array, Object, snackbarLogLong() {}, snackbarLog() {}, deleteHostDialog() {}, hostDetailsDialog() {},
     WakeHost: {open() {}}, setTimeout: fn => fn(), openStreamProfileEditor(...args) { context.opened.push(args); }, opened: []});
-  vm.runInContext(from('function hostMenuActions(', '\nfunction hostMenuDialog('), context);
+  loadIndexApp.into(context, ['hostMenuActions']);
   const host = {hostname: 'Fixture PC', serverUid: 'pc-a', clearBoxArt() {}, getAppListWithCacheFlush() {}};
   const actions = context.hostMenuActions(host);
   assert.deepStrictEqual(plain(actions.map(a => [a.id, a.text])), [
@@ -45,7 +37,7 @@ const from = (start, end) => {
   const requests = [];
   const context = vm.createContext({maxSupportedWidth: 2560, StreamProfileMenu: {open: request => requests.push(request)},
     currentStreamSettings: () => ({resolution: '1920:1080'})});
-  vm.runInContext(from('function openStreamProfileEditor('), context);
+  loadIndexApp.into(context, ['openStreamProfileEditor']);
   context.openStreamProfileEditor('game', {serverUid: 'pc-a', hostname: 'Fixture PC'}, {id: 7, title: 'Example Game'});
   context.openStreamProfileEditor('host', {serverUid: 'pc-a', hostname: 'Fixture PC'});
   assert.deepStrictEqual(plain(requests), [
@@ -67,7 +59,7 @@ function dialogs(initial) {
     hosts: {'pc-a': {serverUid: 'pc-a', hostname: 'A'}, 'pc-b': {serverUid: 'pc-b', hostname: 'B'}},
     saveHosts() {}, endBackgroundPollingOfHost() {}, stopPollingHosts() {}, snackbarLog: text => notices.push(text)});
   vm.runInContext(fs.readFileSync('wasm/platform/stream-profiles.js', 'utf8'), context);
-  vm.runInContext(from('function deleteHostDialog(', '\nfunction deleteAllProfilesDialog(') + '\n' + from('function deleteAllProfilesDialog('), context);
+  loadIndexApp.into(context, ['deleteHostDialog', 'deleteAllProfilesDialog']);
   return {context, handlers, notices, overlay, dialog, elements, store, removedContainers,
     profiles: context.StreamProfiles, click: name => handlers.get('#' + name + ':click')()};
 }
@@ -121,10 +113,16 @@ const seed = {version: 1, hosts: {'pc-a': {host: {bitrate: 20}, games: {7: {code
 
 // ---- Restore defaults never touches profiles
 {
-  const restore = from('function restoreDefaultsSettingsValues(');
-  assert(!/StreamProfiles|stream-profiles/.test(restore));
-  const confirm = index.slice(index.indexOf("$('#continueRestoreDefaults')"), index.indexOf("$('#continueRestoreDefaults')") + 1500);
-  assert(!/StreamProfiles/.test(confirm));
+  // The real Restore defaults path (dialog, confirmation, reset) never reads or writes a profile.
+  let touched = 0;
+  const StreamProfiles = new Proxy({}, {get() { touched++; return () => { touched++; }; }});
+  const node = () => ({style: {}, showModal() {}, close() {}, MaterialSwitch: {on() {}, off() {}, disable() {}}});
+  const {app, handlers} = loadIndexApp.attachListeners({StreamProfiles, storeData() {}, snackbarLog() {}, setTimeout() {},
+    document: {querySelector: node, getElementById: () => loadIndexApp.chain()}, Views: {RestoreDefaultsDialog: {}}});
+  touched = 0;
+  app.restoreDefaultsDialog();
+  handlers['#continueRestoreDefaults click']();
+  assert.strictEqual(touched, 0, 'Restore defaults leaves stream profiles alone');
 }
 
 // ---- Library button
