@@ -2,8 +2,6 @@
 const assert=require('assert'),fs=require('fs'),vm=require('vm');
 const f=require('./fixtures/diagnostic-runtime.cjs')();
 f.c.$=()=>({css(){return this;},text(){return this;}});
-f.c.getDisplayTelemetryCompact=()=>{throw Error('duplicate presentation observer');};
-f.c.getAudioTelemetryLine=()=>{throw Error('duplicate audio consumer');};
 vm.runInContext(fs.readFileSync('wasm/platform/messages.js','utf8'),f.c);
 f.d.start();f.d.connected();
 f.c.handleMessage('StatMsg: stale sample');assert.equal(f.frames.size,0);

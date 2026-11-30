@@ -66,7 +66,6 @@ var AppLifecycle = (function() {
       Controller.stopWatching();
       Navigation.stop();
       stopDisplayRefreshEstimator();
-      stopVideoPresentationObserver();
       stopGamepadSnapshot();
       SessionDiagnostics.finish('App hidden');
       stopAudioScheduler(true);

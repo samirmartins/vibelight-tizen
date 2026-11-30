@@ -129,7 +129,9 @@ for (const message of [
   'NoWarningMsg: Connection to PC has been improved.',
   'DecoderError: Synthetic error', 'ProgressMsg: Synthetic progress'
 ]) {
-  const expected = dispatch(oldMessages, message);
+  // The release also stopped the first presentation observer here. That observer had no caller since v4.0.7, so its
+  // stop was a no-op and the call is gone (presentation_telemetry_removed_test); no other effect is exempt.
+  const expected = dispatch(oldMessages, message).filter(event => event[0] !== 'stop video observer');
   if (message === 'streamTerminated: -101') {
     const snackbar = expected.find(event => event[0] === 'snackbar');
     assert.strictEqual(snackbar[1], "Your network connection isn't performing well. Reduce your video bitrate setting or try a faster connection.");

@@ -272,7 +272,7 @@ const AT = {disconnect: 5, end: 6};
       isInGame: true, isDialogOpen: false,
       document: {hidden: false},
       SessionDiagnostics: {finish() {}, sample() {}, note() {}, connected() {},isVisible(){return false;}},
-      stopVideoPresentationObserver() {}, stopAudioScheduler() {},
+      stopAudioScheduler() {},
       snackbarLogLong() {}, warningDialog() {},
       $() { return {css() { return this; }, removeClass() { return this; }, addClass() { return this; }, prop() { return false; }}; },
       showApps() { calls.showApps = (calls.showApps || 0) + 1; },

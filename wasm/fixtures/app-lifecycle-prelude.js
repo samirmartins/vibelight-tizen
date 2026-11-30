@@ -18,7 +18,7 @@ function fixture(options={}) {
  c.api=f.host;c.activePolls={};c.hostPollScopes={};c.hostOpenRequest={};
  c.startupScanTimer=c.repeatTimeout=c.navigationTimeout=0;c.repeatAction=()=>{};
  for(const name of ['stopPollingHosts','startPollingHosts','stopSubnetScanner','stopDisplayRefreshEstimator',
-  'startDisplayRefreshEstimator','stopVideoPresentationObserver','stopGamepadSnapshot']) c[name]=()=>log.push(name);
+  'startDisplayRefreshEstimator','stopGamepadSnapshot']) c[name]=()=>log.push(name);
  c.Controller={stopWatching(){log.push('controller stop');},startWatching(){log.push('controller start');}};
  Object.assign(c.Navigation,{stop(){log.push('nav stop');},start(){log.push('nav start');},switch(){log.push('nav switch');},pop(){log.push('nav pop');}});
  c.WakeHost.cancel=()=>log.push('wake cancel');

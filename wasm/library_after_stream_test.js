@@ -15,7 +15,7 @@ function fixture() {
   f.stopping = false; f.starts = [];
   c.Module = {sessionGeneration: 1, isStreamStopping: () => f.stopping};
   c.document.addEventListener = (name, fn) => { events[name] = fn; };
-  c.SessionDiagnostics = {finish() {}}; c.stopVideoPresentationObserver = () => {}; c.Navigation.switch = () => {};
+  c.SessionDiagnostics = {finish() {}}; c.Navigation.switch = () => {};
   const query = c.$;
   c.$ = value => typeof value === 'string' && value.startsWith('<') ? query(value) : {
     children() { return this; }, show() { return this; }, hide() { return this; }, css() { return this; }, removeClass() { return this; }, prop() { return false; }};

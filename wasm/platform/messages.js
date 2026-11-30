@@ -125,7 +125,6 @@ function handleMessage(msg) {
     // the system overlay before the one return below.
     if (typeof StreamSession !== 'undefined') StreamSession.terminated();
     else if (typeof StreamOverlay !== 'undefined') StreamOverlay.close(true);
-    stopVideoPresentationObserver();
     // Reset the Web Audio scheduler so the next stream starts from a clean clock
     stopAudioScheduler(true);
     // Remove the on-screen overlays

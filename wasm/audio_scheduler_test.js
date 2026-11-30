@@ -62,7 +62,11 @@ const vm = require('vm');
   await new Promise(function(resolve) { setImmediate(resolve); });
   assert(scriptNode && scriptNode.onaudioprocess);
   assert.strictEqual(Atomics.load(control, 3), 2);
-  assert.match(context.getAudioTelemetryLine(), /^Aud: SP q\d+\/\d+ms U0 O0$/);
+  context._audRefreshStats();
+  assert.strictEqual(context._audStats.backend, 'ScriptProcessor');
+  assert(isFinite(context._audStats.depthMs) && isFinite(context._audStats.targetMs) && context._audStats.targetMs > 0);
+  assert.strictEqual(context._audStats.underruns, 0);
+  assert.strictEqual(context._audStats.overruns, 0);
 
   const channelData = [new Float32Array(1024), new Float32Array(1024)];
   const outputBuffer = {

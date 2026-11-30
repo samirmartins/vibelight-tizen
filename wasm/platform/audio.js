@@ -79,7 +79,7 @@ var _audTelemetryMask = 0;
 var _audNoteFallbackDepth = _audIgnoreDepth;
 function _audIgnoreDepth() {}
 function setAudioTelemetryEnabled(consumer, enabled) {
-  var bit = consumer === 'overlay' ? 1 : consumer === 'diagnostics' ? 2 : 0;
+  var bit = consumer === 'diagnostics' ? 1 : 0;
   if (!bit) return;
   var wasEnabled = _audTelemetryMask !== 0;
   _audTelemetryMask = enabled ? (_audTelemetryMask | bit) : (_audTelemetryMask & ~bit);
@@ -154,23 +154,6 @@ function _audRefreshStats() {
   _audStats.driftMs = _audDriftFiltered * 1000;
   _audStats.driftPpm = Atomics.load(_audControl, _AUD_CTL_DRIFT_PPM) | 0;
   _audStats.started = (Atomics.load(_audControl, _AUD_CTL_STARTED) | 0) !== 0;
-}
-
-// Called only while a StatMsg is being painted. With the overlay hidden there
-// are no extra Atomics reads, strings or audio telemetry work.
-function getAudioTelemetryLine() {
-  _audRefreshStats();
-  if (!_audStats) {
-    return 'Aud: --';
-  }
-  var backend = _audStats.backend === 'AudioWorklet' ? 'AW' :
-    (_audStats.backend === 'ScriptProcessor' ? 'SP' :
-      (_audStats.backend === 'waiting' ? 'wait' : 'off'));
-  var depth = isFinite(_audStats.depthMs) ? _audStats.depthMs.toFixed(0) : '--';
-  var target = isFinite(_audStats.targetMs) && _audStats.targetMs > 0
-    ? _audStats.targetMs.toFixed(0) : '--';
-  return 'Aud: ' + backend + ' q' + depth + '/' + target + 'ms U' +
-    (_audStats.underruns >>> 0) + ' O' + (_audStats.overruns >>> 0);
 }
 
 function _audClaimPromise(promise) {

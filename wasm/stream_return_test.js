@@ -13,7 +13,6 @@ function fixture() {
   c.Module={sessionGeneration:1,isStreamStopping:()=>f.stopping};
   c.document.addEventListener=(name,fn)=>{events[name]=fn;};
   c.SessionDiagnostics={finish(){}};
-  c.stopVideoPresentationObserver=()=>{};
   c.Navigation.switch=()=>{};
   const query=c.$;
   c.$=value=>typeof value==='string'&&value.startsWith('<')?query(value):{

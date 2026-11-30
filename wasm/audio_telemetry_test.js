@@ -92,9 +92,7 @@ for(const rate of [44100,48000,96000])for(const channels of [1,2,6,8]) {
   const output=channelsData=>({length:1024,sampleRate:rate,numberOfChannels:channelsData.length,getChannelData:i=>channelsData[i]});
   for(let q=0;q<100;q++) {
     if(q===20)now.c.setAudioTelemetryEnabled('diagnostics',true);
-    if(q===40)now.c.setAudioTelemetryEnabled('overlay',true);
     if(q===60)now.c.setAudioTelemetryEnabled('diagnostics',false);
-    if(q===80)now.c.setAudioTelemetryEnabled('overlay',false);
     prepare(old,now,q);
     if(q===85)old.c._audFallbackStableFrames=now.c._audFallbackStableFrames=rate*60-1024;
     const before=now.calls.depth,countdown=now.c._audFallbackStatsCountdown;
@@ -114,7 +112,6 @@ for(const rate of [44100,48000,96000])for(const channels of [1,2,6,8]) {
     old.c.publishPipelinePosition(position);now.c.publishPipelinePosition(position);
     sameControl(old.control,now.control);
     for(const field of ['_audPipelinePositionS','_audPipelineAtMs','_audDriftEpochOffset','_audDriftEpochInitialized','_audDriftFiltered','_audDriftOutliers','_audLastUnderruns'])assert.strictEqual(now.c[field],old.c[field],field);
-    assert.strictEqual(now.c.getAudioTelemetryLine(),old.c.getAudioTelemetryLine(),'same overlay audio line on demand');
   }
   const a=scheduler(oldAudio),b=scheduler(currentAudio);
   for(const s of [a,b]){s.control[9]=48000;s.control[11]=1;s.c._audDriftEpochInitialized=true;}
@@ -136,13 +133,11 @@ for(const rate of [44100,48000,96000])for(const channels of [1,2,6,8]) {
   vm.runInContext(fs.readFileSync('wasm/platform/diagnostic-history.js','utf8'),c);
   vm.runInContext(fs.readFileSync('wasm/platform/diagnostics.js','utf8'),c);
   c.SessionDiagnostics.start();assert.strictEqual(c._audTelemetryMask,0);
-  c.startVideoPresentationObserver({});assert.strictEqual(c._audTelemetryMask,1);
-  c.SessionDiagnostics.activate();assert.strictEqual(c._audTelemetryMask,3);
-  c.stopVideoPresentationObserver();assert.strictEqual(c._audTelemetryMask,2);
+  c.SessionDiagnostics.activate();assert.strictEqual(c._audTelemetryMask,1);
   c.SessionDiagnostics.finish('Fixture');assert.strictEqual(c._audTelemetryMask,0);
   assert.deepStrictEqual(messages.map(m=>[m.type,m.generation,m.enabled]),[['telemetry',7,true],['telemetry',7,false]]);
-  c.setAudioTelemetryEnabled('invalid',true);c.setAudioTelemetryEnabled('overlay',false);assert.strictEqual(messages.length,2);
+  c.setAudioTelemetryEnabled('invalid',true);c.setAudioTelemetryEnabled('overlay',true);assert.strictEqual(messages.length,2);assert.strictEqual(c._audTelemetryMask,0);
   c._audWorkletNode.port.postMessage=()=>{throw Error('Fixture port closed');};
-  assert.doesNotThrow(()=>c.setAudioTelemetryEnabled('overlay',true),'optional port failure must not break sound');
+  assert.doesNotThrow(()=>c.setAudioTelemetryEnabled('diagnostics',true),'optional port failure must not break sound');
 }
 console.log('audio_telemetry_test: 24 worklet/12 fallback sample-exact cases, OFF min/max idle, ON stats, mixed/stale consumer transitions, unchanged drift/overlay and 23 -> 3 clock loads, each against v3.4.3 and v4.0.6 OK');

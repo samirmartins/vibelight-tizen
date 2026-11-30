@@ -20,7 +20,7 @@ function fixture(){
   document:{hidden:false,body:{classList:{add(){},remove(){}}},createElement:()=>({textContent:''}),getElementById:node,querySelector:selector=>node(selector.slice(1))},
   Navigation:{push(){depth++;},pop(){depth--;},switch(){},change(){}},Views:{WarningDialog:{},Apps:{}},
   ConsoleLibrary:{open(pc){assert.strictEqual(pc,host);assert(!c.isDialogOpen);menus++;return Promise.resolve();}},
-  SessionDiagnostics:{finish(){},note(){}},stopVideoPresentationObserver(){},stopAudioScheduler(){},snackbarLogLong(){},
+  SessionDiagnostics:{finish(){},note(){}},stopAudioScheduler(){},snackbarLogLong(){},
   StreamStartup:{active:()=>false,finish(){},cover(){}},setTimeout(fn){timers.push(fn);},
   $(selector){return {off(){delete handlers[selector];return this;},on(event,fn){handlers[selector]=fn;return this;},css(){return this;},removeClass(){return this;}}}};
  c.window=c;vm.createContext(c);vm.runInContext(notices+'\n'+warning+'\n'+returning+'\n'+fs.readFileSync('wasm/platform/messages.js','utf8'),c);
