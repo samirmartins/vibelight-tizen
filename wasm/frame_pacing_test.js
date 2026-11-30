@@ -1,7 +1,7 @@
 'use strict';
 // Integration uses production RTP/queue code, not the exploratory pacing model.
 const fs = require('fs'), os = require('os'), path = require('path');
-const cp = require('child_process'), assert = require('assert'), loadIndexApp = require('./fixtures/index-app.cjs');
+const cp = require('child_process'), assert = require('assert'), loadIndexApp = require('./fixtures/index-app.cjs'), {load: loadNavigation} = require('./fixtures/navigation-fixture.cjs');
 const root = path.resolve(__dirname, '..');
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'frame-pacing-'));
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
@@ -66,7 +66,9 @@ void connectionSawFrame(uint32_t n){lastSeenFrame=n;}void connectionReceivedComp
   assert(!html.includes('Frame pacing (experimental)'));
   assert.strictEqual((index.match(/const framePacing = /g) || []).length, 1);
   assert.strictEqual((index.match(/framePacing, optimizeGames, rumbleFeedback, mouseEmulation,/g) || []).length, 1);
-  assert(read('wasm/platform/navigation.js').includes("'gameModeBtn',\n      'framePacingBtn'"));
+  const videoSettings = loadNavigation().views.VideoSettings.view.func();
+  assert.strictEqual(videoSettings.indexOf('framePacingBtn'), videoSettings.indexOf('gameModeBtn') + 1, 'the frame pacing switch follows Game Mode in the video settings list');
+  assert(videoSettings.includes('gameModeBtn'));
   const video = read('wasm/wasmplayer.cpp');
   assert(video.includes('template<bool CollectStats, bool Paced>'));
   assert(video.includes('if constexpr (Paced)'));
