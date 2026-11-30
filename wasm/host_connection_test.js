@@ -1,18 +1,14 @@
 'use strict';
-const assert=require('assert'),fs=require('fs'),vm=require('vm');
+const assert=require('assert'),fs=require('fs'),vm=require('vm'),loadIndexApp=require('./fixtures/index-app.cjs');
 const timers=new Map();let timerId=0,saves=0,updates=0;
 const elements={};const element=id=>elements[id]||(elements[id]={value:'',textContent:'',disabled:false,classList:{remove(){}},style:{}});
-const c={Promise,console:{log(){},warn(){},error(){}},navigator:{},isInGame:false,isDialogOpen:false,hosts:{},
+const c=loadIndexApp({Promise,console:{log(){},warn(){},error(){}},navigator:{},isInGame:false,isDialogOpen:false,hosts:{},
   setTimeout(fn){timers.set(++timerId,fn);return timerId;},clearTimeout(id){timers.delete(id);},
   document:{getElementById:element},saveHosts(){saves++;},updateHostStatusIndicator(){updates++;},
-  endBackgroundPollingOfHost(){},beginBackgroundPollingOfHost(){},openUtilityDialog(){},closeUtilityDialog(){}};
+  endBackgroundPollingOfHost(){},beginBackgroundPollingOfHost(){},openUtilityDialog(){},closeUtilityDialog(){}},
+  ['wasm/platform/menu-tools.js','wasm/static/js/utils.js']);
 require('./fixtures/first-answer.cjs').installFirstAnswer(c); // discovery asks every address in one request
-c.window=c;vm.createContext(c);
-vm.runInContext(fs.readFileSync('wasm/platform/menu-tools.js','utf8'),c);
-vm.runInContext(fs.readFileSync('wasm/static/js/utils.js','utf8'),c);
 c.openUtilityDialog=function(){};c.closeUtilityDialog=function(){};
-const index=fs.readFileSync('wasm/platform/index.js','utf8');
-vm.runInContext(index.slice(index.indexOf('function updateMacAddress('),index.indexOf('// Show the Host Menu dialog')),c);
 // Same NvHTTP parser, with a minimal XML query fixture (browser tests use jQuery).
 function xmlQuery(xml,tag='root') { return {
   find(name){return xmlQuery(xml,name);},
