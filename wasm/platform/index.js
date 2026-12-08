@@ -2867,7 +2867,7 @@ function loadSystemInfo() {
     console.log('%c[index.js, loadSystemInfo]', 'color: green;', 'HDR Capable: ' + (isHdrCapable ? 'Yes' : 'No'));
     // Insert the system information into the placeholder
     systemInfoPlaceholder.innerText =
-      'App Version: ' + appInfo.name + ' v' + buildVer + ' · ' + getAppVariant() + '\n' +
+      'App Version: ' + appInfo.name + ' v' + buildVer + '\n' +
       'Build: ' + (typeof BUILD_COMMIT !== 'undefined' && /^[a-f0-9]{7,40}$/.test(BUILD_COMMIT) ? BUILD_COMMIT.slice(0,12) : 'Unavailable') + '\n' +
       'Platform Version: Tizen ' + (platformVer ? platformVer : 'Unknown') + '\n' +
       'TV Model Series: ' + (modelSeries ? modelSeries : 'Unknown') + '\n' +

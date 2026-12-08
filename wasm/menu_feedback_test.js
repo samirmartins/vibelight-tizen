@@ -12,6 +12,8 @@ let owned;c.storeData('cert',{},result=>owned=result);assert.equal(owned.status,
 for(const commit of ['abcdef1234567890','__BUILD_COMMIT__','not-a-commit']){
  const node={};const context=loadIndexApp({console:{log(){},error(){}},document:{getElementById:()=>node},appInfo:{version:'4.0.3',name:'VibeLight'},getAppVariant:()=> 'Normal',platformVer:'9',modelName:'Fixture TV',modelSeries:'Fixture',modelGroup:'Fixture',is4kPanel:true,isHdrCapable:false},[],{type:'development',commit});
  context.loadSystemInfo();
+ assert.strictEqual(node.innerText.split('\n')[0],'App Version: VibeLight v'+context.getBuildVersion('4.0.3'),'system information shows app version without variant suffix');
+ assert(!node.innerText.includes('Normal')&&!node.innerText.includes('·'),'system information does not show Normal');
  assert(node.innerText.includes('Build:'),'production information always identifies the build');
  if(commit==='abcdef1234567890')assert(node.innerText.includes(commit.slice(0,12)));
  else{assert(!node.innerText.includes(commit));assert(node.innerText.includes('Unavailable'));}
