@@ -32,12 +32,14 @@
 @media (max-width: 1000px) { .console-library #game-grid { grid-template-columns: repeat(4,minmax(0,1fr)); } .console-hero { padding: 18px; } .console-button { font-size: 17px; padding: 12px 16px; } .console-card-title { font-size: 16px; } .console-library .console-card img { height: 25vw; } }
 
 /* Per-theme Library layouts (Classic stays untouched above; zero runtime effects or stream rules). */
+html[data-theme]:not([data-theme="classic"]) #main-content:not(.fullscreen) { min-height: calc(100vh - 76px); }
 
 /* Midnight: showcase-rail (compact square cover rail with expanded active tile + open cinematic hero below). */
-html[data-library-layout="showcase-rail"] .console-library #main-content:not(.fullscreen) { display: flex; flex-direction: column; min-height: calc(100vh - 76px); }
+html[data-library-layout="showcase-rail"] .console-library #main-content:not(.fullscreen) { display: flex; flex-direction: column; }
 html[data-library-layout="showcase-rail"] .console-library #console-panel { display: contents; }
 html[data-library-layout="showcase-rail"] .console-library .console-filters { order: 1; margin: 18px 4vw 4px; }
 html[data-library-layout="showcase-rail"] .console-library #game-grid { order: 2; display: flex; flex-wrap: nowrap; align-items: flex-start; overflow-x: auto; overflow-y: hidden; gap: 18px; margin: 4px 0 0; padding: 14px 4vw 16px; min-height: 224px; scrollbar-width: none; }
+html[data-library-layout="showcase-rail"] .console-library #game-grid:empty { display: none; min-height: 0; padding: 0; }
 html[data-library-layout="showcase-rail"] .console-library #game-grid::-webkit-scrollbar { display: none; }
 html[data-library-layout="showcase-rail"] .console-library .console-card { flex: 0 0 156px; width: 156px; height: 156px; border-radius: 22px; }
 html[data-library-layout="showcase-rail"] .console-library .console-card img { height: 156px; max-height: 156px; }
@@ -69,6 +71,7 @@ html[data-library-layout="carousel"] .console-library .console-hero { display: c
 html[data-library-layout="carousel"] .console-library .console-hero-info { order: 1; flex: 0 0 auto; text-align: center; margin: 18px 6vw 6px; }
 html[data-library-layout="carousel"] .console-library #libraryTitle { font-size: clamp(32px, 3vw, 48px); font-weight: 600; color: var(--vl-accent-text); margin: 4px 0 6px; }
 html[data-library-layout="carousel"] .console-library #game-grid { order: 2; display: flex; flex-wrap: nowrap; align-items: center; overflow-x: auto; overflow-y: hidden; gap: 26px; margin: 6px 0 14px; padding: 24px 6vw 24px; scrollbar-width: none; }
+html[data-library-layout="carousel"] .console-library #game-grid:empty { display: none; padding: 0; }
 html[data-library-layout="carousel"] .console-library #game-grid::-webkit-scrollbar { display: none; }
 html[data-library-layout="carousel"] .console-library .console-card { flex: 0 0 276px; width: 276px; height: 276px; border-radius: 16px; }
 html[data-library-layout="carousel"] .console-library .console-card img { height: 276px; max-height: 276px; }

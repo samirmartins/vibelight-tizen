@@ -316,4 +316,36 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   assert.strictEqual(h.lib.selectedId(), 4);
 }
 
+// 8. Edge cases: full-height background, bottom-row Down clamp, empty grid CSS and empty-filter focus escape
+{
+  const libCss = fs.readFileSync('wasm/static/css/console-library.css', 'utf8');
+  assert(libCss.includes('html[data-theme]:not([data-theme="classic"]) #main-content:not(.fullscreen)'), 'full-height modern theme background');
+  assert(libCss.includes('html[data-library-layout="showcase-rail"] .console-library #game-grid:empty'), 'Midnight hides empty rail');
+  assert(libCss.includes('html[data-library-layout="carousel"] .console-library #game-grid:empty'), 'Prism hides empty carousel');
+
+  // Bottom-row Down clamp in Midnight (actions) and Prism (filters)
+  const mid = loadLibraryHarness('midnight', 4, 3);
+  mid.lib.move(0, 1); // -> libraryPlay (bottom row)
+  assert.strictEqual(mid.getFocused(), 'libraryPlay');
+  mid.lib.navMove('down');
+  assert.strictEqual(mid.getView(), 'AppsNav', 'Midnight Down on bottom row does not jump back up to rail');
+  assert.strictEqual(mid.getFocused(), 'libraryPlay');
+
+  const pr = loadLibraryHarness('prism', 4, 3);
+  pr.lib.move(0, 1); // -> libraryPlay
+  pr.lib.navMove('down'); // -> libraryAll (bottom row)
+  assert.strictEqual(pr.getFocused(), 'libraryAll');
+  pr.lib.navMove('down');
+  assert.strictEqual(pr.getView(), 'AppsNav', 'Prism Down on bottom row does not jump back up to carousel');
+  assert.strictEqual(pr.getFocused(), 'libraryAll');
+
+  // Empty filter in Prism: Down from header reaches filters instead of bouncing back to header
+  const emptyPrism = loadLibraryHarness('prism', 0, 3);
+  emptyPrism.sandbox.Navigation.change('AppsNav');
+  emptyPrism.lib.focusNav(0, 'libraryPCsBtn');
+  emptyPrism.lib.navMove('down');
+  assert.strictEqual(emptyPrism.getView(), 'AppsNav');
+  assert.strictEqual(emptyPrism.getFocused(), 'libraryAll', 'empty Prism header Down escapes to filters');
+}
+
 console.log('library_theme_navigation_test: rail, carousel, dashboard-tiles and classic navigation PASS');

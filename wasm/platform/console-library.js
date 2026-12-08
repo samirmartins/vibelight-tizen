@@ -282,17 +282,42 @@ var ConsoleLibrary = (function() {
     var current = names[Math.max(0, Math.min(navIndex, names.length - 1))];
     var group = controlGroup(current);
     var items = stops();
+    var hasCards = !!(el('game-grid') && el('game-grid').children && el('game-grid').children.length);
     if (mode === 'showcase-rail') {
-      if (direction === 'up' && group === 'actions') { Navigation.change(Views.Apps); focusCards(); return; }
-      if (direction === 'down' && group === 'filters') { Navigation.change(Views.Apps); focusCards(); return; }
+      if (direction === 'down' && group === 'actions') return;
+      if (direction === 'up' && group === 'actions') {
+        if (hasCards) { Navigation.change(Views.Apps); focusCards(); }
+        else focusNav(0, pickControlInGroup('filters'));
+        return;
+      }
+      if (direction === 'down' && group === 'filters') {
+        if (hasCards) { Navigation.change(Views.Apps); focusCards(); }
+        else focusNav(0, pickControlInGroup('actions'));
+        return;
+      }
     } else if (mode === 'carousel') {
-      if (direction === 'up' && group === 'actions') { Navigation.change(Views.Apps); focusCards(); return; }
-      if (direction === 'up' && group === 'filters') { focusNav(0, pickControlInGroup('actions')); return; }
+      if (direction === 'down' && group === 'filters') return;
+      if (direction === 'up' && group === 'actions') {
+        if (hasCards) { Navigation.change(Views.Apps); focusCards(); }
+        else focusNav(0, pickControlInGroup('header'));
+        return;
+      }
+      if (direction === 'up' && group === 'filters') {
+        var actionTarget = pickControlInGroup('actions');
+        focusNav(0, controlGroup(actionTarget) === 'actions' ? actionTarget : pickControlInGroup('header'));
+        return;
+      }
       if (direction === 'down' && group === 'actions') { focusNav(0, pickControlInGroup('filters')); return; }
-      if (direction === 'down' && group === 'header') { Navigation.change(Views.Apps); focusCards(); return; }
+      if (direction === 'down' && group === 'header') {
+        if (hasCards) { Navigation.change(Views.Apps); focusCards(); }
+        else focusNav(0, pickControlInGroup('filters'));
+        return;
+      }
     }
     if (!items) {
-      if (direction === 'down') { Navigation.change(Views.Apps); focusCards(); }
+      if (direction === 'down') {
+        if (!isHorizontalLayout() && hasCards) { Navigation.change(Views.Apps); focusCards(); }
+      }
       else if (direction === 'up' && mode === 'showcase-rail' && group === 'filters') focusNav(0, pickControlInGroup('header'));
       else focusNav(direction === 'right' ? 1 : -1);
       return;
@@ -311,7 +336,7 @@ var ConsoleLibrary = (function() {
         var dy = (item.cy - here.cy) * sign;
         if (dy > tolerance && (rowDistance === null || dy < rowDistance)) rowDistance = dy;
       });
-      if (rowDistance === null) { if (direction === 'down') Navigation.change(Views.Apps); return; }
+      if (rowDistance === null) { if (direction === 'down' && !isHorizontalLayout() && hasCards) Navigation.change(Views.Apps); return; }
       items.forEach(function(item) {
         if (Math.abs((item.cy - here.cy) * sign - rowDistance) <= tolerance && closer(item)) target = item;
       });
