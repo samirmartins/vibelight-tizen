@@ -1,0 +1,243 @@
+'use strict';
+// Per-theme Library navigation: showcase-rail (Midnight), dashboard-tiles (Emerald),
+// carousel (Prism) and preserved grid-classic (Classic), plus LibraryNavigation.pageStep.
+const assert = require('assert'), fs = require('fs'), vm = require('vm');
+
+function makeNode(id, tag = 'div') {
+  const attrs = Object.create(null), classes = new Set();
+  const node = {
+    id,
+    tagName: tag.toUpperCase(),
+    textContent: '',
+    hidden: false,
+    disabled: false,
+    tabIndex: -1,
+    style: {},
+    dataset: {},
+    children: [],
+    parentNode: null,
+    scrollCalls: [],
+    classList: {
+      add(c) { classes.add(c); },
+      remove(c) { classes.delete(c); },
+      toggle(c, on) { if (on === undefined) { if (classes.has(c)) classes.delete(c); else classes.add(c); } else if (on) classes.add(c); else classes.delete(c); },
+      contains(c) { return classes.has(c); }
+    },
+    setAttribute(k, v) { attrs[k] = String(v); },
+    getAttribute(k) { return k in attrs ? attrs[k] : null; },
+    appendChild(child) { child.parentNode = node; node.children.push(child); return child; },
+    scrollIntoView(opts) { node.scrollCalls.push(opts); },
+    addEventListener() {},
+    focus() {},
+    click() {}
+  };
+  return node;
+}
+
+function loadLibraryHarness(theme, appCount = 8, columns = 3) {
+  const nodes = Object.create(null);
+  const ids = [
+    'console-panel', 'game-grid', 'libraryHost', 'libraryTitle', 'libraryStatus', 'libraryEmpty',
+    'libraryPCsBtn', 'themeBtn', 'languageBtn', 'settingsBtn', 'quitRunningAppBtn',
+    'libraryWake', 'libraryPlay', 'libraryFavorite', 'libraryProfile',
+    'libraryAll', 'libraryFavorites', 'libraryRecent', 'libraryRefresh'
+  ];
+  ids.forEach(id => { nodes[id] = makeNode(id); });
+  nodes.libraryAll.setAttribute('aria-pressed', 'true');
+  nodes.libraryFavorites.setAttribute('aria-pressed', 'false');
+  nodes.libraryRecent.setAttribute('aria-pressed', 'false');
+  nodes.quitRunningAppBtn.style.display = 'none';
+
+  const docAttrs = Object.create(null);
+  let currentView = 'Apps';
+  let focusedNode = null;
+  const host = {
+    serverUid: 'uid-1',
+    hostname: 'Desktop',
+    online: true,
+    paired: true,
+    currentGame: 0,
+    _authenticatedOnline: true
+  };
+  const apps = [];
+  for (let i = 1; i <= appCount; i++) {
+    apps.push({ id: i, title: 'Game ' + i });
+    const card = makeNode('game-container-' + i);
+    card.dataset.appId = String(i);
+    nodes[card.id] = card;
+    nodes['game-grid'].appendChild(card);
+  }
+
+  const document = {
+    hidden: false,
+    documentElement: {
+      setAttribute(k, v) { docAttrs[k] = String(v); },
+      getAttribute(k) { return k in docAttrs ? docAttrs[k] : null; }
+    },
+    getElementById(id) { return nodes[id] || null; },
+    createElement(tag) { return makeNode('', tag); },
+    addEventListener() {}
+  };
+
+  const sandbox = {
+    console,
+    document,
+    window: { addEventListener() {} },
+    localStorage: {
+      data: {'vibelight.theme.v1': theme},
+      getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; },
+      setItem(k, v) { this.data[k] = String(v); }
+    },
+    setTimeout,
+    clearTimeout,
+    Date,
+    Number,
+    Math,
+    Array,
+    Object,
+    String,
+    isInGame: false,
+    isDialogOpen: false,
+    hosts: { 'uid-1': host },
+    Views: { Apps: 'Apps', AppsNav: 'AppsNav', Hosts: 'Hosts' },
+    Navigation: {
+      change(v) { currentView = v; },
+      isCurrent(v) { return currentView === v; },
+      isRunning() { return true; }
+    },
+    focusElement(el) { focusedNode = typeof el === 'string' ? nodes[el] : el; },
+    getComputedStyle() {
+      return { gridTemplateColumns: Array(columns).fill('200px').join(' ') };
+    }
+  };
+
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync('wasm/platform/themes.js', 'utf8'), sandbox, {filename: 'themes.js'});
+  vm.runInContext(fs.readFileSync('wasm/platform/console-library.js', 'utf8'), sandbox, {filename: 'console-library.js'});
+  vm.runInContext(fs.readFileSync('wasm/platform/library-navigation.js', 'utf8'), sandbox, {filename: 'library-navigation.js'});
+
+  // Seed ConsoleLibrary state directly via open-equivalent or public helpers
+  sandbox.ConsoleLibrary.__testSeed && sandbox.ConsoleLibrary.__testSeed(host, apps, 1);
+
+  return {
+    sandbox,
+    nodes,
+    getView() { return currentView; },
+    getFocused() { return focusedNode ? focusedNode.id : null; },
+    lib: sandbox.ConsoleLibrary,
+    themes: sandbox.VibeLightThemes,
+    libNav: sandbox.LibraryNavigation
+  };
+}
+
+// 1. Midnight (showcase-rail): linear horizontal rail, Up -> filters, Down -> Play, Up from Play -> card, L2/R2 -> +-4
+{
+  const h = loadLibraryHarness('midnight', 8, 3);
+  assert.strictEqual(h.themes.layoutMode(), 'showcase-rail');
+  assert.strictEqual(h.lib.selectedId(), 1);
+
+  // Right moves 1 -> 2 -> 3 -> 4 (no 3-column wrap clamp!)
+  h.lib.move(1, 0);
+  assert.strictEqual(h.lib.selectedId(), 2);
+  h.lib.move(1, 0);
+  h.lib.move(1, 0);
+  assert.strictEqual(h.lib.selectedId(), 4, 'showcase-rail moves continuously past column 3');
+  const lastScroll = h.nodes['game-container-4'].scrollCalls.slice(-1)[0];
+  assert.strictEqual(lastScroll && lastScroll.inline, 'center', 'horizontal rail centers focused card');
+
+  // Down from rail goes directly to primary action (libraryPlay)
+  h.lib.move(0, 1);
+  assert.strictEqual(h.getView(), 'AppsNav');
+  assert.strictEqual(h.getFocused(), 'libraryPlay');
+
+  // Up from libraryPlay returns straight to the rail on game 4
+  h.lib.navMove('up');
+  assert.strictEqual(h.getView(), 'Apps');
+  assert.strictEqual(h.lib.selectedId(), 4);
+
+  // Up from rail goes to active filter (libraryAll)
+  h.lib.move(0, -1);
+  assert.strictEqual(h.getView(), 'AppsNav');
+  assert.strictEqual(h.getFocused(), 'libraryAll');
+
+  // Down from filter returns to rail
+  h.lib.navMove('down');
+  assert.strictEqual(h.getView(), 'Apps');
+
+  // Page step (L2/R2) jumps 4 cards horizontally in showcase-rail
+  h.lib.select(1);
+  h.lib.pageStep(1);
+  assert.strictEqual(h.lib.selectedId(), 5);
+  h.lib.pageStep(-1);
+  assert.strictEqual(h.lib.selectedId(), 1);
+}
+
+// 2. Prism (carousel): linear horizontal carousel, Up -> top header, Down -> dock (libraryPlay), Up from dock -> card
+{
+  const h = loadLibraryHarness('prism', 8, 3);
+  assert.strictEqual(h.themes.layoutMode(), 'carousel');
+
+  h.lib.move(1, 0);
+  h.lib.move(1, 0);
+  h.lib.move(1, 0);
+  assert.strictEqual(h.lib.selectedId(), 4, 'carousel moves continuously past column 3');
+
+  // Up from carousel jumps straight to top header bar (libraryPCsBtn)
+  h.lib.move(0, -1);
+  assert.strictEqual(h.getView(), 'AppsNav');
+  assert.strictEqual(h.getFocused(), 'libraryPCsBtn');
+
+  // Down from header returns straight to carousel on game 4
+  h.lib.navMove('down');
+  assert.strictEqual(h.getView(), 'Apps');
+  assert.strictEqual(h.lib.selectedId(), 4);
+
+  // Down from carousel goes straight to bottom dock (libraryPlay)
+  h.lib.move(0, 1);
+  assert.strictEqual(h.getView(), 'AppsNav');
+  assert.strictEqual(h.getFocused(), 'libraryPlay');
+
+  // Up from dock returns straight to carousel on game 4
+  h.lib.navMove('up');
+  assert.strictEqual(h.getView(), 'Apps');
+  assert.strictEqual(h.lib.selectedId(), 4);
+
+  // Page step jumps 4 cards horizontally
+  h.lib.select(2);
+  h.lib.pageStep(1);
+  assert.strictEqual(h.lib.selectedId(), 6);
+}
+
+// 3. Emerald (dashboard-tiles): 2D grid with preferred column memory across short final row
+{
+  const h = loadLibraryHarness('emerald', 7, 3); // rows: [1,2,3], [4,5,6], [7]
+  assert.strictEqual(h.themes.layoutMode(), 'dashboard-tiles');
+
+  // Move to col 2 (game 3), down -> game 6, down -> game 7 (clamped), up -> back to col 2 (game 6)!
+  h.lib.move(1, 0);
+  h.lib.move(1, 0);
+  assert.strictEqual(h.lib.selectedId(), 3);
+  h.lib.move(0, 1);
+  assert.strictEqual(h.lib.selectedId(), 6);
+  h.lib.move(0, 1);
+  assert.strictEqual(h.lib.selectedId(), 7);
+  h.lib.move(0, -1);
+  assert.strictEqual(h.lib.selectedId(), 6, 'dashboard-tiles preserves preferred column when moving back up');
+
+  // Page step jumps 2 rows vertically (3 * 2 = 6 -> clamped to 7)
+  h.lib.select(1);
+  h.lib.pageStep(1);
+  assert.strictEqual(h.lib.selectedId(), 7);
+}
+
+// 4. Classic (grid-classic): preserves row clamping and 2-row page step
+{
+  const h = loadLibraryHarness('classic', 8, 3);
+  assert.strictEqual(h.themes.layoutMode(), 'grid-classic');
+  h.lib.move(1, 0);
+  h.lib.move(1, 0);
+  h.lib.move(1, 0); // clamped to end of row 0 (game 3)
+  assert.strictEqual(h.lib.selectedId(), 3, 'grid-classic stays clamped to row edge');
+}
+
+console.log('library_theme_navigation_test: rail, carousel, dashboard-tiles and classic navigation PASS');

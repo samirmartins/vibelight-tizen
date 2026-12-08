@@ -49,9 +49,10 @@ var LibraryNavigation = (function() {
   }
   function pageStep(delta) {
     if (isDialogOpen || isInGame || typeof ConsoleLibrary === 'undefined' || !ConsoleLibrary.visible()) return;
-    // One page is two card rows; ConsoleLibrary.move clamps at the list edges.
+    // Jumps 4 cards horizontally in rail/carousel layouts or 2 rows in 2D grid layouts.
     showAppsView();
-    if (typeof ConsoleLibrary.move === 'function') ConsoleLibrary.move(0, delta * 2);
+    if (typeof ConsoleLibrary.pageStep === 'function') ConsoleLibrary.pageStep(delta);
+    else if (typeof ConsoleLibrary.move === 'function') ConsoleLibrary.move(0, delta * 2);
   }
   function showQuickHelp(index) {
     if (isInGame || typeof QuickHelp === 'undefined') return;
