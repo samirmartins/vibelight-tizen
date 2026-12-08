@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="192" height="192" role="img" aria-label="VibeLight">
+  <defs>
+    <linearGradient id="m-midnight-moon" x1="15%" y1="15%" x2="85%" y2="85%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="48%" stop-color="#CBD5E1"/>
+      <stop offset="100%" stop-color="#64748B"/>
+    </linearGradient>
+    <linearGradient id="m-midnight-a1" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+    <linearGradient id="m-midnight-a2" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="100%" stop-color="#BAE6FD"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(-14, 14) scale(1.18)" transform-origin="256 256">
+    <path d="M274 128 A134 134 0 1 0 378 338 A106 106 0 1 1 274 128 Z" fill="url(#m-midnight-moon)"/>
+    <polygon points="248,214 316,254 248,294" fill="#F8FAFC"/>
+    <path d="M294 166 A96 96 0 0 1 364 236" fill="none" stroke="url(#m-midnight-a1)" stroke-width="22" stroke-linecap="round"/>
+    <path d="M312 118 A144 144 0 0 1 412 218" fill="none" stroke="url(#m-midnight-a2)" stroke-width="18" stroke-linecap="round"/>
+  </g>
+</svg>

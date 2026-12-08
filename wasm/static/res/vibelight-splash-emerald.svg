@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 816" width="800" height="816" role="img" aria-label="VibeLight Tizen">
+  <defs>
+    <linearGradient id="s-emerald-moon" x1="15%" y1="15%" x2="85%" y2="85%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="48%" stop-color="#CBD5E1"/>
+      <stop offset="100%" stop-color="#64748B"/>
+    </linearGradient>
+    <linearGradient id="s-emerald-a1" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <linearGradient id="s-emerald-a2" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#22D3EE"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(112, 22) scale(1.12)">
+    <path d="M274 128 A134 134 0 1 0 378 338 A106 106 0 1 1 274 128 Z" fill="url(#s-emerald-moon)"/>
+    <polygon points="248,214 316,254 248,294" fill="#F8FAFC"/>
+    <path d="M294 166 A96 96 0 0 1 364 236" fill="none" stroke="url(#s-emerald-a1)" stroke-width="22" stroke-linecap="round"/>
+    <path d="M312 118 A144 144 0 0 1 412 218" fill="none" stroke="url(#s-emerald-a2)" stroke-width="18" stroke-linecap="round"/>
+  </g>
+  <text x="400" y="655" text-anchor="middle" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="112" font-weight="700" letter-spacing="4" fill="#F8FAFC">Vibe<tspan fill="#34D399" font-weight="400">Light</tspan></text>
+  <text x="400" y="732" text-anchor="middle" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="38" font-weight="600" letter-spacing="22" fill="#94A3B8">TIZEN</text>
+</svg>

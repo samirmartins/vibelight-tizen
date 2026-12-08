@@ -11,6 +11,18 @@ var VibeLightThemes = (function() {
     emerald: 'Emerald',
     prism: 'Prism'
   };
+  var BRAND_MARKS = {
+    classic: 'static/res/vibelight-mark.png',
+    midnight: 'static/res/vibelight-mark-midnight.svg',
+    emerald: 'static/res/vibelight-mark-emerald.svg',
+    prism: 'static/res/vibelight-mark-prism.svg'
+  };
+  var BRAND_SPLASHES = {
+    classic: 'static/res/vibelight-splash.png',
+    midnight: 'static/res/vibelight-splash-midnight.svg',
+    emerald: 'static/res/vibelight-splash-emerald.svg',
+    prism: 'static/res/vibelight-splash-prism.svg'
+  };
 
   var defaultDoc = typeof document !== 'undefined' ? document : null;
   var defaultStore = null;
@@ -94,6 +106,16 @@ var VibeLightThemes = (function() {
 
     var settingsBtn = d.getElementById('themeSettingsBtn');
     if (settingsBtn) settingsBtn.textContent = text;
+
+    var headerLogo = d.getElementById('header-logo');
+    if (headerLogo && typeof headerLogo.setAttribute === 'function') {
+      headerLogo.setAttribute('src', BRAND_MARKS[theme] || BRAND_MARKS.classic);
+    }
+
+    var splashLogo = d.getElementById('wasmSpinnerLogo');
+    if (splashLogo && typeof splashLogo.setAttribute === 'function') {
+      splashLogo.setAttribute('src', BRAND_SPLASHES[theme] || BRAND_SPLASHES.classic);
+    }
 
     for (var i = 0; i < THEMES.length; i++) {
       var item = d.getElementById('theme-' + THEMES[i]);

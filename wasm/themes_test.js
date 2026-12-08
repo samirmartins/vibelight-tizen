@@ -28,6 +28,7 @@ function makeDoc() {
     };
   }
   ['themeControl', 'themeMenu', 'themeName', 'themeSwatch', 'themeBtn', 'themeSettingsBtn', 'settings-list',
+    'header-logo', 'wasmSpinnerLogo',
     'theme-classic', 'theme-midnight', 'theme-emerald', 'theme-prism'].forEach(id => {
     nodes[id] = makeNode(id);
   });
@@ -145,12 +146,16 @@ function loadThemes(options = {}) {
   if (document.listeners.DOMContentLoaded) document.listeners.DOMContentLoaded();
   assert.strictEqual(document.nodes.themeName.textContent, 'Midnight');
   assert.strictEqual(document.nodes.themeSettingsBtn.textContent, 'Midnight');
+  assert.strictEqual(document.nodes['header-logo'].getAttribute('src'), 'static/res/vibelight-mark-midnight.svg');
+  assert.strictEqual(document.nodes.wasmSpinnerLogo.getAttribute('src'), 'static/res/vibelight-splash-midnight.svg');
   assert.strictEqual(document.nodes['theme-midnight'].getAttribute('aria-checked'), 'true');
   assert.strictEqual(document.nodes['theme-classic'].getAttribute('aria-checked'), 'false');
 
   assert.strictEqual(api.choose('emerald'), 'emerald');
   assert.strictEqual(localStorage.data[api.KEY], 'emerald');
   assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'emerald');
+  assert.strictEqual(document.nodes['header-logo'].getAttribute('src'), 'static/res/vibelight-mark-emerald.svg');
+  assert.strictEqual(document.nodes.wasmSpinnerLogo.getAttribute('src'), 'static/res/vibelight-splash-emerald.svg');
   assert.strictEqual(document.nodes.themeName.textContent, 'Emerald');
   assert.strictEqual(document.nodes.themeSwatch.getAttribute('data-theme-swatch'), 'emerald');
   assert.strictEqual(document.nodes.themeSettingsBtn.textContent, 'Emerald');
@@ -165,8 +170,12 @@ function loadThemes(options = {}) {
 
   assert.strictEqual(api.cycle(), 'prism');
   assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'prism');
+  assert.strictEqual(document.nodes['header-logo'].getAttribute('src'), 'static/res/vibelight-mark-prism.svg');
+  assert.strictEqual(document.nodes.wasmSpinnerLogo.getAttribute('src'), 'static/res/vibelight-splash-prism.svg');
   assert.strictEqual(api.cycle(), 'classic');
   assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'classic');
+  assert.strictEqual(document.nodes['header-logo'].getAttribute('src'), 'static/res/vibelight-mark.png');
+  assert.strictEqual(document.nodes.wasmSpinnerLogo.getAttribute('src'), 'static/res/vibelight-splash.png');
   assert.strictEqual(api.cycle(), 'midnight');
   assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'midnight');
   assert.strictEqual(api.cycle(), 'emerald');
