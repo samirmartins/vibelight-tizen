@@ -6,6 +6,7 @@
 .console-library #header-title { font-size: 26px; letter-spacing: 1px; text-shadow: none; }
 .console-toolbar-button { color: #fff; background: #363f51; border: 0; border-radius: 8px; padding: 12px 20px; margin: 0 8px; font: inherit; font-size: 20px; cursor: pointer; }
 .console-hero { display: flex; align-items: center; justify-content: space-between; gap: 28px; padding: 24px 28px; border: 1px solid #465169; background: #252e3e; border-radius: 14px; }
+.console-hero-art { display: none; }
 .console-hero-info { flex: 1; min-width: 0; }
 #libraryHost { color: #8edbe8; font-size: 18px; }
 #libraryTitle { font-size: clamp(24px, 2.6vw, 42px); font-weight: 500; line-height: 1.2; margin: 8px 0 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -38,6 +38,7 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   const nodes = Object.create(null);
   const ids = [
     'console-panel', 'game-grid', 'libraryHost', 'libraryTitle', 'libraryStatus', 'libraryEmpty',
+    'libraryHeroArt',
     'libraryPCsBtn', 'themeBtn', 'languageBtn', 'settingsBtn', 'quitRunningAppBtn',
     'libraryWake', 'libraryPlay', 'libraryFavorite', 'libraryProfile',
     'libraryAll', 'libraryFavorites', 'libraryRecent', 'libraryRefresh'
@@ -64,6 +65,14 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
     apps.push({ id: i, title: 'Game ' + i });
     const card = makeNode('game-container-' + i);
     card.dataset.appId = String(i);
+    if (i <= 2) {
+      const img = makeNode('', 'img');
+      img.src = 'data:image/png;base64,COVER_' + i;
+      img.getAttribute = k => (k === 'src' ? img.src : null);
+      card.querySelector = sel => (sel === 'img' ? img : null);
+    } else {
+      card.querySelector = () => null;
+    }
     nodes[card.id] = card;
     nodes['game-grid'].appendChild(card);
   }
@@ -238,6 +247,23 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   h.lib.move(1, 0);
   h.lib.move(1, 0); // clamped to end of row 0 (game 3)
   assert.strictEqual(h.lib.selectedId(), 3, 'grid-classic stays clamped to row edge');
+}
+
+// 5. Focused game hero artwork sync (#libraryHeroArt in index.html + updateSelection)
+{
+  const indexHtml = fs.readFileSync('wasm/index.html', 'utf8');
+  assert(indexHtml.includes('id="libraryHeroArt"'), 'index.html declares #libraryHeroArt');
+
+  const h = loadLibraryHarness('midnight', 4, 3);
+  assert.strictEqual(h.nodes.libraryHeroArt.getAttribute('src'), 'data:image/png;base64,COVER_1');
+  assert.strictEqual(h.nodes.libraryHeroArt.hidden, false);
+
+  h.lib.move(1, 0);
+  assert.strictEqual(h.nodes.libraryHeroArt.getAttribute('src'), 'data:image/png;base64,COVER_2');
+  assert.strictEqual(h.nodes.libraryHeroArt.hidden, false);
+
+  h.lib.move(1, 0); // game 3 has no cover
+  assert.strictEqual(h.nodes.libraryHeroArt.hidden, true);
 }
 
 console.log('library_theme_navigation_test: rail, carousel, dashboard-tiles and classic navigation PASS');

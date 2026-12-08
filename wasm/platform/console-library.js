@@ -353,6 +353,18 @@ var ConsoleLibrary = (function() {
     }
     if (card && !card.classList.contains('hovered')) card.classList.toggle('hovered', true);
     if (card && card.tabIndex !== 0) card.tabIndex = 0;
+    var heroArt = el('libraryHeroArt');
+    if (heroArt) {
+      var coverImg = card && typeof card.querySelector === 'function' ? card.querySelector('img') : null;
+      var coverSrc = (coverImg && (coverImg.getAttribute && coverImg.getAttribute('src') || coverImg.src)) || (app ? cachedCover(app) : '') || '';
+      if (coverSrc) {
+        if (typeof heroArt.setAttribute === 'function') heroArt.setAttribute('src', coverSrc);
+        else heroArt.src = coverSrc;
+        heroArt.hidden = false;
+      } else {
+        heroArt.hidden = true;
+      }
+    }
   }
   function select(appId) {
     if (!active || isInGame || !id(appId) || id(appId) === selected) return;
