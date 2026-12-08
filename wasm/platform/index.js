@@ -2667,11 +2667,11 @@ function saveGameMode() {
     console.log('%c[index.js, saveGameMode]', 'color: green;', 'Saving game mode state: ' + chosenGameMode);
     storeData('gameMode', chosenGameMode, null);
 
-    // Warning for Tizen 9.0 platform when enabling game mode
-    if (parseFloat(platformVer) === 9.0 && chosenGameMode) {
+    // Warning for Tizen 9.0 and newer when enabling game mode
+    if (parseFloat(platformVer) >= 9.0 && chosenGameMode) {
       // Show the Warning dialog and push the view
       setTimeout(() => {
-        // Show a warning message when enabling game mode on Tizen 9.0 platform
+        // Show a warning message when enabling game mode on Tizen 9.0 and newer
         warningDialog('Compatibility Warning',
           'Game Mode (Ultra Low Latency) is not compatible with Tizen ' + platformVer + ' due to platform changes introduced by Samsung. Enabling this option may result in video freezing on the first rendered frame, black screen, unstable performance, and other streaming issues.<br><br>' +
           'For more information about this incompatibility, including available workarounds and potential limitations, please refer to the <b>Known Issues &amp; Limitations</b> page on the Wiki.'

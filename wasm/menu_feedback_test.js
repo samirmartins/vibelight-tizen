@@ -18,4 +18,14 @@ for(const commit of ['abcdef1234567890','__BUILD_COMMIT__','not-a-commit']){
  if(commit==='abcdef1234567890')assert(node.innerText.includes(commit.slice(0,12)));
  else{assert(!node.innerText.includes(commit));assert(node.innerText.includes('Unavailable'));}
 }
-console.log('menu_feedback_test: preference failure episodes, callback ownership and valid/missing build metadata PASS');
+for(const [ver,expectWarn] of [['8.0',false],['9.0',true],['10.0',true]]){
+ const warnings=[];
+ const gm=loadIndexApp({console:{log(){},error(){}},platformVer:ver,storeData(){},snackbarLogLong(){},
+  warningDialog:(title,msg)=>warnings.push([title,msg]),
+  setTimeout:fn=>{fn();return 1;},
+  $:sel=>({parent:()=>({hasClass:cls=>sel==='#gameModeSwitch'&&cls==='is-checked'})})});
+ gm.saveGameMode();
+ assert.strictEqual(warnings.length,expectWarn?1:0,'Tizen '+ver+' game mode warning');
+ if(expectWarn)assert.strictEqual(warnings[0][0],'Compatibility Warning');
+}
+console.log('menu_feedback_test: preference failure episodes, callback ownership, build metadata and Tizen >= 9.0 game mode warning PASS');
