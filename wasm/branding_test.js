@@ -8,6 +8,10 @@ for (const file of ['docs/images/vibelight-code-mark.svg', 'docs/images/vibeligh
 }
 const iconSvg = fs.readFileSync('docs/images/vibelight-icon.svg', 'utf8');
 assert(iconSvg.includes('<polygon') && iconSvg.includes('#38BDF8'), 'Lunar Titanium TV icon vector source is present');
+assert(iconSvg.includes('>VIBELIGHT<'), 'TV launcher icon includes VIBELIGHT wordmark below mark');
+for (const markFile of ['docs/images/vibelight-code-mark.svg', 'wasm/static/res/vibelight-mark-midnight.svg', 'wasm/static/res/vibelight-mark-emerald.svg', 'wasm/static/res/vibelight-mark-prism.svg']) {
+  assert(!fs.readFileSync(markFile, 'utf8').includes('VIBELIGHT'), 'header marks stay symbol-only: ' + markFile);
+}
 assert(html.indexOf('static/css/vibelight.css') > html.indexOf('static/css/controller-mapping.css'));
 assert(!html.includes('>Moonlight') && !html.includes('Reload Moonlight'));
 assert(html.includes('data-name="moonlight-tizen"'), 'internal identity is unchanged');
