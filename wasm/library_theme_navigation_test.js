@@ -206,7 +206,13 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   assert.strictEqual(h.getView(), 'AppsNav');
   assert.strictEqual(h.getFocused(), 'libraryPlay');
 
-  // Up from dock returns straight to carousel on game 4
+  // Down from actions dock reaches filter pills, Up returns to actions dock, Up again returns to carousel
+  h.lib.navMove('down');
+  assert.strictEqual(h.getView(), 'AppsNav');
+  assert.strictEqual(h.getFocused(), 'libraryAll');
+  h.lib.navMove('up');
+  assert.strictEqual(h.getView(), 'AppsNav');
+  assert.strictEqual(h.getFocused(), 'libraryPlay');
   h.lib.navMove('up');
   assert.strictEqual(h.getView(), 'Apps');
   assert.strictEqual(h.lib.selectedId(), 4);
@@ -289,11 +295,11 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   assert.strictEqual(h.nodes['console-panel'].style.display, 'block');
   assert.strictEqual(h.lib.selectedId(), 4, 'selected game preserved across theme switch');
 
-  // Switch to prism (horizontal carousel -> flex + centered scroll, panel block)
+  // Switch to prism (horizontal carousel -> flex + centered scroll, panel contents for floating title + bottom dock)
   h.nodes['game-container-4'].scrollCalls.length = 0;
   h.themes.choose('prism');
   assert.strictEqual(h.nodes['game-grid'].style.display, 'flex');
-  assert.strictEqual(h.nodes['console-panel'].style.display, 'block');
+  assert.strictEqual(h.nodes['console-panel'].style.display, 'contents');
   assert.strictEqual(h.lib.selectedId(), 4);
   const scrollAfterPrism = h.nodes['game-container-4'].scrollCalls.slice(-1)[0];
   assert.strictEqual(scrollAfterPrism && scrollAfterPrism.inline, 'center', 'switches into carousel re-center selected card');

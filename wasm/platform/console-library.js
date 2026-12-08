@@ -206,7 +206,7 @@ var ConsoleLibrary = (function() {
     var grid = el('game-grid');
     if (grid && grid.style) grid.style.display = isHorizontalLayout() ? 'flex' : 'grid';
     var panel = el('console-panel');
-    if (panel && panel.style) panel.style.display = layoutMode() === 'showcase-rail' ? 'contents' : 'block';
+    if (panel && panel.style) panel.style.display = isHorizontalLayout() ? 'contents' : 'block';
   }
   function onThemeLayoutChange() {
     if (!active || isInGame) return;
@@ -286,7 +286,9 @@ var ConsoleLibrary = (function() {
       if (direction === 'up' && group === 'actions') { Navigation.change(Views.Apps); focusCards(); return; }
       if (direction === 'down' && group === 'filters') { Navigation.change(Views.Apps); focusCards(); return; }
     } else if (mode === 'carousel') {
-      if (direction === 'up' && (group === 'actions' || group === 'filters')) { Navigation.change(Views.Apps); focusCards(); return; }
+      if (direction === 'up' && group === 'actions') { Navigation.change(Views.Apps); focusCards(); return; }
+      if (direction === 'up' && group === 'filters') { focusNav(0, pickControlInGroup('actions')); return; }
+      if (direction === 'down' && group === 'actions') { focusNav(0, pickControlInGroup('filters')); return; }
       if (direction === 'down' && group === 'header') { Navigation.change(Views.Apps); focusCards(); return; }
     }
     if (!items) {
