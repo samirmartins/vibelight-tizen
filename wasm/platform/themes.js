@@ -145,6 +145,9 @@ var VibeLightThemes = (function() {
       d.documentElement.setAttribute('data-library-layout', LAYOUT_MODES[theme]);
     }
     sync(theme, d);
+    if (typeof ConsoleLibrary !== 'undefined' && ConsoleLibrary && typeof ConsoleLibrary.onThemeLayoutChange === 'function') {
+      ConsoleLibrary.onThemeLayoutChange(LAYOUT_MODES[theme]);
+    }
     return theme;
   }
 

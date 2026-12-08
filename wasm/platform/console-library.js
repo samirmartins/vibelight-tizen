@@ -206,6 +206,18 @@ var ConsoleLibrary = (function() {
     var grid = el('game-grid');
     if (grid && grid.style) grid.style.display = isHorizontalLayout() ? 'flex' : 'grid';
   }
+  function onThemeLayoutChange() {
+    if (!active || isInGame) return;
+    preferredCol = null;
+    syncGridDisplay();
+    updateSelection();
+    var card = el('game-container-' + selected);
+    if (card && card.parentNode === el('game-grid') && typeof card.scrollIntoView === 'function') {
+      card.scrollIntoView(isHorizontalLayout()
+        ? { inline: 'center', block: 'nearest', behavior: 'auto' }
+        : { block: 'nearest', behavior: 'auto' });
+    }
+  }
   function pickControlInGroup(group, fallback) {
     var names = controls();
     if (group === 'filters') {
@@ -831,6 +843,7 @@ var ConsoleLibrary = (function() {
     pause: pause, resume: resume,
     open: open, ready: ready, hide: hide, suspend: suspend, visible: function() { return active; },
     move: move, pageStep: pageStep, select: select, selectedId: function() { return selected; },
+    onThemeLayoutChange: onThemeLayoutChange,
     focusCards: focusCards, focusNav: focusNav, navMove: navMove,
     __testSeed: function(pc, list, initialId) { host = pc; apps = list; selected = initialId || (list[0] ? list[0].id : 0); active = true; preferredCol = null; updateSelection(); },
     acceptNav: function() { var names = controls(); if (names.length) el(names[Math.max(0,Math.min(navIndex,names.length-1))]).click(); },

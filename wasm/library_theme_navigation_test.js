@@ -277,4 +277,29 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   assert(!/#(?:performance-stats|connection-warnings|wasm_module|listener)\b|\.fullscreen\b(?!\))/.test(libCss), 'stream surfaces untouched');
 }
 
+// 7. Live theme layout switching preserves selected game, updates display (flex <-> grid) and scrolls cleanly
+{
+  const h = loadLibraryHarness('midnight', 6, 3);
+  h.lib.select(4);
+  assert.strictEqual(h.lib.selectedId(), 4);
+
+  // Switch to emerald (2D dashboard-tiles -> grid)
+  h.themes.choose('emerald');
+  assert.strictEqual(h.nodes['game-grid'].style.display, 'grid');
+  assert.strictEqual(h.lib.selectedId(), 4, 'selected game preserved across theme switch');
+
+  // Switch to prism (horizontal carousel -> flex + centered scroll)
+  h.nodes['game-container-4'].scrollCalls.length = 0;
+  h.themes.choose('prism');
+  assert.strictEqual(h.nodes['game-grid'].style.display, 'flex');
+  assert.strictEqual(h.lib.selectedId(), 4);
+  const scrollAfterPrism = h.nodes['game-container-4'].scrollCalls.slice(-1)[0];
+  assert.strictEqual(scrollAfterPrism && scrollAfterPrism.inline, 'center', 'switches into carousel re-center selected card');
+
+  // Switch to classic (grid-classic -> grid)
+  h.themes.choose('classic');
+  assert.strictEqual(h.nodes['game-grid'].style.display, 'grid');
+  assert.strictEqual(h.lib.selectedId(), 4);
+}
+
 console.log('library_theme_navigation_test: rail, carousel, dashboard-tiles and classic navigation PASS');
