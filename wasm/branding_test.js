@@ -1,11 +1,13 @@
 'use strict';
 const fs = require('fs'), assert = require('assert');
 const html = fs.readFileSync('wasm/index.html', 'utf8');
-for (const file of ['docs/images/vibelight-code-mark.svg', 'docs/images/vibelight-code-logo.svg']) {
+for (const file of ['docs/images/vibelight-code-mark.svg', 'docs/images/vibelight-code-logo.svg', 'docs/images/vibelight-readme-logo.svg', 'docs/images/vibelight-readme-logo-light.svg']) {
   const svg = fs.readFileSync(file, 'utf8');
-  assert(!/<mask\b|\bmask=|<rect\b/.test(svg), 'approved logo has no cutout or badge background');
-  assert(svg.includes('&lt;/&gt;'), 'Code label is retained');
+  assert(!/<mask\b|\bmask=|<rect\b/.test(svg), 'transparent vector logo has no cutout or badge background');
+  assert(svg.includes('<polygon') && svg.includes('<path'), 'Lunar Titanium mark geometry is present');
 }
+const iconSvg = fs.readFileSync('docs/images/vibelight-icon.svg', 'utf8');
+assert(iconSvg.includes('<polygon') && iconSvg.includes('#38BDF8'), 'Lunar Titanium TV icon vector source is present');
 assert(html.indexOf('static/css/vibelight.css') > html.indexOf('static/css/controller-mapping.css'));
 assert(!html.includes('>Moonlight') && !html.includes('Reload Moonlight'));
 assert(html.includes('data-name="moonlight-tizen"'), 'internal identity is unchanged');

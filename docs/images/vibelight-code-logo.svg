@@ -1,7 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="256" viewBox="0 0 760 256">
-<title>VibeLight Tizen</title>
-<g><g transform="translate(20 20) scale(.75)"><circle cx="128" cy="128" r="128" fill="#565c64"/><circle cx="128" cy="128" r="96" fill="white"/><path d="M137.66 132H224V124H137.66L198.71 62.95 193.05 57.29 132 118.34V32H124V118.34L62.95 57.29 57.29 62.95 118.34 124H32V132H118.34L57.29 193.05 62.95 198.71 124 137.66V224H132V137.66L193.05 198.71 198.71 193.05Z" fill="#565c64"/></g></g>
-<text x="173" y="207" fill="#c8cbd2" font-family="monospace" font-size="29" font-weight="600">&lt;/&gt;</text>
-<text x="280" y="141" fill="#f2f2f4" font-family="Arial, sans-serif" font-size="66" font-weight="600">VibeLight</text>
-<text x="284" y="186" fill="#b9bbc2" font-family="Arial, sans-serif" font-size="22" letter-spacing="8">TIZEN</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 816" width="800" height="816" role="img" aria-label="VibeLight Tizen">
+  <defs>
+    <linearGradient id="ltr-moon" x1="15%" y1="15%" x2="85%" y2="85%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="48%" stop-color="#CBD5E1"/>
+      <stop offset="100%" stop-color="#64748B"/>
+    </linearGradient>
+    <linearGradient id="ltr-arc1" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#94A3B8"/>
+      <stop offset="100%" stop-color="#E2E8F0"/>
+    </linearGradient>
+    <linearGradient id="ltr-arc2" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#7DD3FC"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(112, 22) scale(1.12)">
+    <path d="M274 128 A134 134 0 1 0 378 338 A106 106 0 1 1 274 128 Z" fill="url(#ltr-moon)"/>
+    <polygon points="248,214 316,254 248,294" fill="#F8FAFC"/>
+    <path d="M294 166 A96 96 0 0 1 364 236" fill="none" stroke="url(#ltr-arc1)" stroke-width="22" stroke-linecap="round"/>
+    <path d="M312 118 A144 144 0 0 1 412 218" fill="none" stroke="url(#ltr-arc2)" stroke-width="18" stroke-linecap="round"/>
+  </g>
+  <text x="400" y="655" text-anchor="middle" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="112" font-weight="700" letter-spacing="4" fill="#F8FAFC">Vibe<tspan fill="#38BDF8" font-weight="400">Light</tspan></text>
+  <text x="400" y="732" text-anchor="middle" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="38" font-weight="600" letter-spacing="22" fill="#94A3B8">TIZEN</text>
 </svg>
