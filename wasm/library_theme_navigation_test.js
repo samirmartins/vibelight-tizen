@@ -266,4 +266,15 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   assert.strictEqual(h.nodes.libraryHeroArt.hidden, true);
 }
 
+// 6. Per-theme CSS layout contract in console-library.css (classic untouched, zero runtime effects, zero stream rules)
+{
+  const libCss = fs.readFileSync('wasm/static/css/console-library.css', 'utf8');
+  assert(libCss.includes('html[data-library-layout="showcase-rail"]'), 'Midnight showcase-rail layout defined');
+  assert(libCss.includes('html[data-library-layout="dashboard-tiles"]'), 'Emerald dashboard-tiles layout defined');
+  assert(libCss.includes('html[data-library-layout="carousel"]'), 'Prism carousel layout defined');
+  assert(!libCss.includes('grid-classic'), 'Classic grid-classic needs no overrides');
+  assert(!/(?:backdrop-filter|will-change|filter\s*:|transition\s*:)/.test(libCss), 'no heavy runtime effects in library layouts');
+  assert(!/#(?:performance-stats|connection-warnings|wasm_module|listener)\b|\.fullscreen\b(?!\))/.test(libCss), 'stream surfaces untouched');
+}
+
 console.log('library_theme_navigation_test: rail, carousel, dashboard-tiles and classic navigation PASS');

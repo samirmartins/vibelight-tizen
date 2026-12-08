@@ -202,6 +202,10 @@ var ConsoleLibrary = (function() {
     var mode = layoutMode();
     return mode === 'showcase-rail' || mode === 'carousel';
   }
+  function syncGridDisplay() {
+    var grid = el('game-grid');
+    if (grid && grid.style) grid.style.display = isHorizontalLayout() ? 'flex' : 'grid';
+  }
   function pickControlInGroup(group, fallback) {
     var names = controls();
     if (group === 'filters') {
@@ -807,7 +811,7 @@ var ConsoleLibrary = (function() {
     selected = r.focus || id(pc.currentGame) || r.recent[0] || 0;
     save(); bind();
     showAppsMode(); decorate();
-    el('game-grid').style.display = 'grid'; $('#wasmSpinner').hide();
+    syncGridDisplay(); $('#wasmSpinner').hide();
     // refresh() owns the single initial render/cache pass and its cancellation.
     status('Checking PC...');
     var opening = refresh();
