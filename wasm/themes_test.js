@@ -119,16 +119,24 @@ function loadThemes(options = {}) {
   assert.strictEqual(api.shortLabel('emerald'), 'Emerald');
   assert.strictEqual(api.shortLabel('prism'), 'Prism');
   assert.strictEqual(api.shortLabel('bogus'), 'Midnight');
+
+  assert.strictEqual(api.layoutMode('classic'), 'grid-classic');
+  assert.strictEqual(api.layoutMode('midnight'), 'showcase-rail');
+  assert.strictEqual(api.layoutMode('emerald'), 'dashboard-tiles');
+  assert.strictEqual(api.layoutMode('prism'), 'carousel');
+  assert.strictEqual(api.layoutMode('bogus'), 'showcase-rail');
 }
 
 // 2. Immediate flash-free application at script load time (saved, empty, corrupt or blocked storage).
 {
   const saved = loadThemes({localStorage: makeStore({'vibelight.theme.v1': 'classic'})});
   assert.strictEqual(saved.document.documentElement.getAttribute('data-theme'), 'classic');
+  assert.strictEqual(saved.document.documentElement.getAttribute('data-library-layout'), 'grid-classic');
   assert.strictEqual(saved.api.current(), 'classic');
 
   const empty = loadThemes({localStorage: makeStore()});
   assert.strictEqual(empty.document.documentElement.getAttribute('data-theme'), 'midnight');
+  assert.strictEqual(empty.document.documentElement.getAttribute('data-library-layout'), 'showcase-rail');
   assert.strictEqual(empty.api.current(), 'midnight');
 
   const corrupt = loadThemes({localStorage: makeStore({'vibelight.theme.v1': '__proto__'})});

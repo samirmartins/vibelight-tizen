@@ -11,6 +11,12 @@ var VibeLightThemes = (function() {
     emerald: 'Emerald',
     prism: 'Prism'
   };
+  var LAYOUT_MODES = {
+    classic: 'grid-classic',
+    midnight: 'showcase-rail',
+    emerald: 'dashboard-tiles',
+    prism: 'carousel'
+  };
   var BRAND_MARKS = {
     classic: 'static/res/vibelight-mark.png',
     midnight: 'static/res/vibelight-mark-midnight.svg',
@@ -43,6 +49,11 @@ var VibeLightThemes = (function() {
 
   function shortLabel(value) {
     return label(value);
+  }
+
+  function layoutMode(value) {
+    var theme = valid(value) ? value : (arguments.length === 0 ? activeTheme : DEFAULT);
+    return LAYOUT_MODES[theme] || LAYOUT_MODES[DEFAULT];
   }
 
   function translate(value) {
@@ -131,6 +142,7 @@ var VibeLightThemes = (function() {
     var theme = valid(value) ? value : DEFAULT;
     if (d && d.documentElement && typeof d.documentElement.setAttribute === 'function') {
       d.documentElement.setAttribute('data-theme', theme);
+      d.documentElement.setAttribute('data-library-layout', LAYOUT_MODES[theme]);
     }
     sync(theme, d);
     return theme;
@@ -293,6 +305,7 @@ var VibeLightThemes = (function() {
     valid: valid,
     label: label,
     shortLabel: shortLabel,
+    layoutMode: layoutMode,
     nextTheme: nextTheme,
     current: current,
     apply: apply,
