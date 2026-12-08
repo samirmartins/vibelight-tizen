@@ -213,15 +213,20 @@ function loadThemes(options = {}) {
 
   navStack[0].down();
   assert.strictEqual(focused[focused.length - 1], 'theme-emerald');
+  assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'emerald', 'moving down previews emerald live');
+  assert.strictEqual(localStorage.data[api.KEY], undefined, 'live preview does not persist until accepted');
   navStack[0].down();
   assert.strictEqual(focused[focused.length - 1], 'theme-prism');
+  assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'prism', 'moving down previews prism live');
   navStack[0].up();
   assert.strictEqual(focused[focused.length - 1], 'theme-emerald');
+  assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'emerald', 'moving up previews emerald live');
   navStack[0].accept();
 
   assert.strictEqual(api.isOpen(), false);
   assert.strictEqual(document.nodes.themeMenu.hidden, true);
   assert.strictEqual(document.nodes.themeBtn.getAttribute('aria-expanded'), 'false');
+  assert.strictEqual(document.nodes['theme-emerald'].classList.contains('hovered'), false, 'closing clears hovered class');
   assert.strictEqual(context.isDialogOpen, false);
   assert.strictEqual(navStack.length, 0);
   assert.strictEqual(api.current(), 'emerald');
@@ -230,11 +235,16 @@ function loadThemes(options = {}) {
 
   api.openSettings();
   assert.strictEqual(api.isOpen(), true);
+  assert.strictEqual(document.nodes.themeMenu.classList.contains('theme-menu-centered'), true, 'settings opener centers theme menu');
   assert.strictEqual(focused[focused.length - 1], 'theme-emerald', 'opens focused on the active theme');
   navStack[0].down();
+  assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'prism', 'previews prism before cancel');
   navStack[0].back();
   assert.strictEqual(api.isOpen(), false);
+  assert.strictEqual(document.nodes.themeMenu.classList.contains('theme-menu-centered'), false, 'centered class cleared on close');
+  assert.strictEqual(document.nodes['theme-prism'].classList.contains('hovered'), false, 'cancel clears hovered class');
   assert.strictEqual(api.current(), 'emerald', 'back keeps previous theme');
+  assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'emerald', 'back restores previewed root attribute');
   assert.strictEqual(focused[focused.length - 1], 'themeSettingsBtn', 'focus returns to settings button');
 
   context.isInGame = true;

@@ -19,6 +19,7 @@ var VibeLightThemes = (function() {
   var opened = false;
   var selected = 0;
   var returnFocus = 'themeBtn';
+  var savedBeforeOpen = null;
 
   function valid(value) {
     return typeof value === 'string' && THEMES.indexOf(value) !== -1;
@@ -140,6 +141,14 @@ var VibeLightThemes = (function() {
     return sync(activeTheme, arguments.length > 0 ? doc : defaultDoc);
   }
 
+  function clearHover() {
+    if (!defaultDoc || typeof defaultDoc.getElementById !== 'function') return;
+    for (var i = 0; i < THEMES.length; i++) {
+      var node = defaultDoc.getElementById('theme-' + THEMES[i]);
+      if (node && node.classList) node.classList.remove('hovered');
+    }
+  }
+
   function focusChoice(delta) {
     selected = (selected + delta + THEMES.length) % THEMES.length;
     if (defaultDoc && typeof defaultDoc.getElementById === 'function') {
@@ -148,6 +157,7 @@ var VibeLightThemes = (function() {
         if (node && node.classList) node.classList.toggle('hovered', selected === i);
       }
     }
+    apply(THEMES[selected], defaultDoc);
     if (typeof focusElement === 'function') focusElement('theme-' + THEMES[selected]);
   }
 
@@ -157,20 +167,27 @@ var VibeLightThemes = (function() {
     var settingsButton = defaultDoc.getElementById('themeSettingsBtn');
     if ((!control || !control.contains(event.target)) &&
         !(settingsButton && settingsButton.contains(event.target))) {
-      close();
+      close(false);
     }
   }
 
-  function close() {
+  function close(committed) {
     if (!opened) return;
     opened = false;
+    var restore = committed === true ? null : savedBeforeOpen;
+    savedBeforeOpen = null;
     if (typeof isDialogOpen !== 'undefined') isDialogOpen = false;
+    clearHover();
+    if (restore) apply(restore, defaultDoc);
     if (defaultDoc) {
       if (typeof defaultDoc.removeEventListener === 'function') {
         defaultDoc.removeEventListener('click', outside, true);
       }
       var menu = defaultDoc.getElementById('themeMenu');
-      if (menu) menu.hidden = true;
+      if (menu) {
+        menu.hidden = true;
+        if (menu.classList) menu.classList.remove('theme-menu-centered');
+      }
       var btn = defaultDoc.getElementById('themeBtn');
       if (btn && typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', 'false');
     }
@@ -179,7 +196,7 @@ var VibeLightThemes = (function() {
   }
 
   function open(opener) {
-    if (opened) { close(); return; }
+    if (opened) { close(false); return; }
     if ((typeof isInGame !== 'undefined' && isInGame) ||
         (typeof isDialogOpen !== 'undefined' && isDialogOpen)) return;
     if (!defaultDoc || typeof defaultDoc.getElementById !== 'function') return;
@@ -207,9 +224,11 @@ var VibeLightThemes = (function() {
       defaultDoc.addEventListener('click', outside, true);
     }
     opened = true;
+    savedBeforeOpen = activeTheme;
     if (typeof isDialogOpen !== 'undefined') isDialogOpen = true;
     selected = THEMES.indexOf(activeTheme);
     if (selected < 0) selected = 0;
+    if (menu.classList) menu.classList.toggle('theme-menu-centered', fromSettings);
     menu.hidden = false;
     var btn = defaultDoc.getElementById('themeBtn');
     if (btn && typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', 'true');
@@ -220,11 +239,11 @@ var VibeLightThemes = (function() {
         leave: function() {},
         up: function() { focusChoice(-1); },
         down: function() { focusChoice(1); },
-        left: close,
+        left: function() { close(false); },
         right: function() {},
-        back: close,
+        back: function() { close(false); },
         press: function() {},
-        accept: function() { choose(THEMES[selected]); close(); },
+        accept: function() { choose(THEMES[selected]); close(true); },
         switch: function() { focusChoice(0); }
       });
     } else {
@@ -239,7 +258,7 @@ var VibeLightThemes = (function() {
       if (btn) btn.onclick = function() { open('themeBtn'); };
       THEMES.forEach(function(id) {
         var item = defaultDoc.getElementById('theme-' + id);
-        if (item) item.onclick = function() { choose(id); close(); };
+        if (item) item.onclick = function() { choose(id); close(true); };
       });
       sync(activeTheme, defaultDoc);
     });

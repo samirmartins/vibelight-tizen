@@ -126,4 +126,11 @@ for (const id of THEMES) {
   assert(contrast(t['--vl-focus'], t['--vl-bg']) >= 7, id + ' focus ring on page');
   assert(contrast(t['--vl-focus'], t['--vl-surface-color']) >= 7, id + ' focus ring on surface');
 }
+// Cohesive coverage of danger cards, snackbar/tooltip, privacy banner, controller mapping dialog and legible Midnight badge.
+assert(rules.some(r => r.selectors.some(s => s.includes('.settings-danger'))), 'danger settings keep distinct warning styling');
+assert(rules.some(r => r.selectors.some(s => s.includes('.mdl-snackbar'))), 'snackbar follows the active theme');
+assert(rules.some(r => r.selectors.some(s => s.includes('.mdl-tooltip'))), 'tooltip follows the active theme');
+assert(rules.some(r => r.selectors.some(s => s.includes('.settings-privacy'))), 'privacy notice follows the active theme');
+assert(rules.some(r => r.selectors.some(s => s.includes('#controllerMappingDialog'))), 'controller mapping dialog follows the active theme');
+assert(contrast('#ffffff', blocks.midnight['--vl-badge']) >= 7 && blocks.midnight['--vl-badge'] !== blocks.midnight['--vl-header-color'], 'Midnight card badge stands out on dark covers');
 console.log('theme_styles_test: three modern themes, color-only rules, classic and stream surfaces untouched, contrast PASS');
