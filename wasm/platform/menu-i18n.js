@@ -112,6 +112,7 @@ var MenuI18n = (function() {
     try { localStorage.setItem(key, locale); } catch (e) { /* Session-only fallback. */ }
     prepareProgress(); updateButton(); refresh();
     if (typeof ControllerIdentity !== 'undefined') ControllerIdentity.refreshPlayers();
+    if (typeof VibeLightThemes !== 'undefined' && typeof VibeLightThemes.refreshLabels === 'function') VibeLightThemes.refreshLabels();
     close();
   }
   function focusChoice(delta) {
@@ -149,6 +150,7 @@ var MenuI18n = (function() {
     running = true;
     refresh();
     if (typeof ControllerIdentity !== 'undefined') ControllerIdentity.refreshPlayers();
+    if (typeof VibeLightThemes !== 'undefined' && typeof VibeLightThemes.refreshLabels === 'function') VibeLightThemes.refreshLabels();
     if (!observer) observer = new MutationObserver(function(records) {
       // Observe menu text only; no polling, animation frame, or stream hooks.
       records.forEach(function(record) {

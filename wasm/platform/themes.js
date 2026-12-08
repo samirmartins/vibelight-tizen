@@ -1,0 +1,268 @@
+// Menu-only visual themes. Applies the saved theme attribute at parse time so the TV
+// never flashes unthemed surfaces on load. No timers, animations, jQuery or gameplay work.
+var VibeLightThemes = (function() {
+  'use strict';
+  var KEY = 'vibelight.theme.v1';
+  var DEFAULT = 'midnight';
+  var THEMES = ['classic', 'midnight', 'emerald', 'prism'];
+  var LABELS = {
+    classic: 'Classic',
+    midnight: 'Midnight',
+    emerald: 'Emerald',
+    prism: 'Prism'
+  };
+
+  var defaultDoc = typeof document !== 'undefined' ? document : null;
+  var defaultStore = null;
+  try { defaultStore = typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) {}
+
+  var opened = false;
+  var selected = 0;
+  var returnFocus = 'themeBtn';
+
+  function valid(value) {
+    return typeof value === 'string' && THEMES.indexOf(value) !== -1;
+  }
+
+  function label(value) {
+    return LABELS[valid(value) ? value : DEFAULT];
+  }
+
+  function shortLabel(value) {
+    return label(value);
+  }
+
+  function translate(value) {
+    if (typeof MenuI18n !== 'undefined' && MenuI18n && typeof MenuI18n.text === 'function') {
+      return MenuI18n.text(value);
+    }
+    return value;
+  }
+
+  function readSaved(storage) {
+    try {
+      var value = storage && storage.getItem(KEY);
+      return valid(value) ? value : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeSaved(storage, value) {
+    if (!valid(value) || !storage) return false;
+    try {
+      storage.setItem(KEY, value);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  var activeTheme = readSaved(defaultStore) || DEFAULT;
+
+  function current(storage) {
+    if (arguments.length > 0 && storage !== defaultStore) {
+      return readSaved(storage) || DEFAULT;
+    }
+    return activeTheme;
+  }
+
+  function nextTheme(value) {
+    var index = THEMES.indexOf(valid(value) ? value : activeTheme);
+    return THEMES[(index + 1) % THEMES.length];
+  }
+
+  function sync(value, doc) {
+    var d = arguments.length > 1 ? doc : defaultDoc;
+    var theme = valid(value) ? value : activeTheme;
+    if (!d || typeof d.getElementById !== 'function') return theme;
+
+    var text = translate(label(theme));
+    var nameNode = d.getElementById('themeName');
+    if (nameNode) nameNode.textContent = text;
+
+    var swatchNode = d.getElementById('themeSwatch');
+    if (swatchNode && typeof swatchNode.setAttribute === 'function') {
+      swatchNode.setAttribute('data-theme-swatch', theme);
+    }
+
+    var toolbarBtn = d.getElementById('themeBtn');
+    if (toolbarBtn && typeof toolbarBtn.setAttribute === 'function') {
+      toolbarBtn.setAttribute('aria-label', translate('Theme') + ': ' + text);
+    }
+
+    var settingsBtn = d.getElementById('themeSettingsBtn');
+    if (settingsBtn) settingsBtn.textContent = text;
+
+    for (var i = 0; i < THEMES.length; i++) {
+      var item = d.getElementById('theme-' + THEMES[i]);
+      if (item && typeof item.setAttribute === 'function') {
+        item.setAttribute('aria-checked', String(THEMES[i] === theme));
+      }
+    }
+    return theme;
+  }
+
+  function apply(value, doc) {
+    var d = arguments.length > 1 ? doc : defaultDoc;
+    var theme = valid(value) ? value : DEFAULT;
+    if (d && d.documentElement && typeof d.documentElement.setAttribute === 'function') {
+      d.documentElement.setAttribute('data-theme', theme);
+    }
+    sync(theme, d);
+    return theme;
+  }
+
+  function choose(value, storage, doc) {
+    var useDefaultStore = arguments.length < 2 || storage === defaultStore;
+    var store = arguments.length > 1 ? storage : defaultStore;
+    var d = arguments.length > 2 ? doc : defaultDoc;
+    if (!valid(value)) return useDefaultStore ? activeTheme : current(store);
+    if (useDefaultStore) activeTheme = value;
+    writeSaved(store, value);
+    return apply(value, d);
+  }
+
+  function cycle(storage, doc) {
+    var base = arguments.length > 0 && storage !== defaultStore ? current(storage) : activeTheme;
+    if (arguments.length > 1) return choose(nextTheme(base), storage, doc);
+    if (arguments.length > 0) return choose(nextTheme(base), storage);
+    return choose(nextTheme(base));
+  }
+
+  function reset(storage, doc) {
+    if (arguments.length > 1) return choose(DEFAULT, storage, doc);
+    if (arguments.length > 0) return choose(DEFAULT, storage);
+    return choose(DEFAULT);
+  }
+
+  function refreshLabels(doc) {
+    return sync(activeTheme, arguments.length > 0 ? doc : defaultDoc);
+  }
+
+  function focusChoice(delta) {
+    selected = (selected + delta + THEMES.length) % THEMES.length;
+    if (defaultDoc && typeof defaultDoc.getElementById === 'function') {
+      for (var i = 0; i < THEMES.length; i++) {
+        var node = defaultDoc.getElementById('theme-' + THEMES[i]);
+        if (node && node.classList) node.classList.toggle('hovered', selected === i);
+      }
+    }
+    if (typeof focusElement === 'function') focusElement('theme-' + THEMES[selected]);
+  }
+
+  function outside(event) {
+    if (!defaultDoc || typeof defaultDoc.getElementById !== 'function') return;
+    var control = defaultDoc.getElementById('themeControl');
+    var settingsButton = defaultDoc.getElementById('themeSettingsBtn');
+    if ((!control || !control.contains(event.target)) &&
+        !(settingsButton && settingsButton.contains(event.target))) {
+      close();
+    }
+  }
+
+  function close() {
+    if (!opened) return;
+    opened = false;
+    if (typeof isDialogOpen !== 'undefined') isDialogOpen = false;
+    if (defaultDoc) {
+      if (typeof defaultDoc.removeEventListener === 'function') {
+        defaultDoc.removeEventListener('click', outside, true);
+      }
+      var menu = defaultDoc.getElementById('themeMenu');
+      if (menu) menu.hidden = true;
+      var btn = defaultDoc.getElementById('themeBtn');
+      if (btn && typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', 'false');
+    }
+    if (typeof Navigation !== 'undefined' && typeof Navigation.pop === 'function') Navigation.pop();
+    if (typeof focusElement === 'function') focusElement(returnFocus);
+  }
+
+  function open(opener) {
+    if (opened) { close(); return; }
+    if ((typeof isInGame !== 'undefined' && isInGame) ||
+        (typeof isDialogOpen !== 'undefined' && isDialogOpen)) return;
+    if (!defaultDoc || typeof defaultDoc.getElementById !== 'function') return;
+    var menu = defaultDoc.getElementById('themeMenu');
+    if (!menu) return;
+
+    var fromSettings = opener === 'themeSettingsBtn';
+    returnFocus = fromSettings ? 'themeSettingsBtn' : 'themeBtn';
+    if (!fromSettings && typeof Navigation !== 'undefined' && typeof Views !== 'undefined') {
+      var settingsList = defaultDoc.getElementById('settings-list');
+      var inSettings = settingsList && typeof settingsList.getClientRects === 'function' && settingsList.getClientRects().length > 0;
+      var parent = (typeof ConsoleLibrary !== 'undefined' && ConsoleLibrary.visible()) ? Views.AppsNav :
+        inSettings ? Views.SettingsNav : Views.HostsNav;
+      if (parent && typeof Navigation.change === 'function') {
+        Navigation.change(parent);
+        if (parent === Views.AppsNav && typeof ConsoleLibrary.focusNav === 'function') {
+          ConsoleLibrary.focusNav(0, 'themeBtn');
+        } else if (parent.view && typeof parent.view.func === 'function') {
+          parent.view.index = Array.prototype.indexOf.call(parent.view.func(), 'themeBtn');
+        }
+      }
+    }
+
+    if (typeof defaultDoc.addEventListener === 'function') {
+      defaultDoc.addEventListener('click', outside, true);
+    }
+    opened = true;
+    if (typeof isDialogOpen !== 'undefined') isDialogOpen = true;
+    selected = THEMES.indexOf(activeTheme);
+    if (selected < 0) selected = 0;
+    menu.hidden = false;
+    var btn = defaultDoc.getElementById('themeBtn');
+    if (btn && typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', 'true');
+
+    if (typeof Navigation !== 'undefined' && typeof Navigation.push === 'function') {
+      Navigation.push({
+        enter: function() { focusChoice(0); },
+        leave: function() {},
+        up: function() { focusChoice(-1); },
+        down: function() { focusChoice(1); },
+        left: close,
+        right: function() {},
+        back: close,
+        press: function() {},
+        accept: function() { choose(THEMES[selected]); close(); },
+        switch: function() { focusChoice(0); }
+      });
+    } else {
+      focusChoice(0);
+    }
+  }
+
+  apply(activeTheme, defaultDoc);
+  if (defaultDoc && typeof defaultDoc.addEventListener === 'function') {
+    defaultDoc.addEventListener('DOMContentLoaded', function() {
+      var btn = defaultDoc.getElementById('themeBtn');
+      if (btn) btn.onclick = function() { open('themeBtn'); };
+      THEMES.forEach(function(id) {
+        var item = defaultDoc.getElementById('theme-' + id);
+        if (item) item.onclick = function() { choose(id); close(); };
+      });
+      sync(activeTheme, defaultDoc);
+    });
+  }
+
+  return {
+    KEY: KEY,
+    DEFAULT: DEFAULT,
+    THEMES: THEMES.slice(),
+    valid: valid,
+    label: label,
+    shortLabel: shortLabel,
+    nextTheme: nextTheme,
+    current: current,
+    apply: apply,
+    sync: sync,
+    refreshLabels: refreshLabels,
+    choose: choose,
+    cycle: cycle,
+    reset: reset,
+    open: open,
+    openSettings: function() { open('themeSettingsBtn'); },
+    close: close,
+    isOpen: function() { return opened; }
+  };
+})();

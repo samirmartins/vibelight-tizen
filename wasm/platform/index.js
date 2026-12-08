@@ -87,6 +87,7 @@ function attachListeners() {
   $('#diagnosticsReportBtn').on('click', SessionDiagnostics.show);
   $('#diagnosticsHistoryBtn').on('click', DiagnosticView.history);
   $('#languageSettingsBtn').on('click', function(){MenuI18n.openSettings();});
+  $('#themeSettingsBtn').on('click', function(){if (typeof VibeLightThemes !== 'undefined') VibeLightThemes.openSettings();});
   $('#navigationGuideBtn').on('click', GuideHelp.open);
   $('#restartAppBtn').on('click', restartAppDialog);
 
@@ -2728,6 +2729,7 @@ function restoreDefaultsSettingsValues() {
   storeData('sortAppsList', defaultSortAppsList, null);
 
   if (typeof WakeAndPlay !== 'undefined') WakeAndPlay.reset(document.getElementById('wakePlayPolicyBtn'), localStorage);
+  if (typeof VibeLightThemes !== 'undefined') VibeLightThemes.reset();
 
   // Matches DEFAULT_SOPS in moonlight-android: let the host pick game settings
   // that suit the stream.

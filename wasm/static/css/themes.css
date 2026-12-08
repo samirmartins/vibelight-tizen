@@ -1,0 +1,201 @@
+/* Menu themes: Midnight, Emerald and Prism modernized for a TV 10-foot view.
+   Colors, gradients, corner radius and glow only: no box geometry, no images, no animation, no filter.
+   The classic theme has no rules here. Nothing paints html or body (the video plane shows through them during a
+   stream) and the page ambient lives on #main-content only while it is not fullscreen. Stream surfaces
+   (overlay, warnings, startup panel) are never styled here. */
+
+/* ---- Midnight: ambient glass, cobalt pulse ---- */
+html[data-theme="midnight"] {
+  --vl-bg: #060a14;
+  --vl-ambient: radial-gradient(1200px 520px at 50% -8%, rgba(46, 98, 206, .34), rgba(46, 98, 206, 0) 70%), radial-gradient(700px 360px at 88% 0%, rgba(255, 176, 64, .07), rgba(255, 176, 64, 0) 70%);
+  --vl-header-color: #0a1124;
+  --vl-header-image: linear-gradient(180deg, #0f1a38, #0a1124);
+  --vl-header-size: auto;
+  --vl-header-position: 0 0;
+  --vl-header-repeat: repeat;
+  --vl-header-line: inset 0 -1px 0 rgba(120, 170, 255, .22);
+  --vl-surface-color: #101b36;
+  --vl-surface-image: linear-gradient(165deg, rgba(24, 42, 82, .92), rgba(11, 19, 38, .96));
+  --vl-hero-image: linear-gradient(165deg, rgba(24, 42, 82, .92), rgba(11, 19, 38, .96));
+  --vl-hero-size: auto;
+  --vl-hero-position: 0 0;
+  --vl-hero-repeat: repeat;
+  --vl-control: #14213f;
+  --vl-control-hover: #1d3160;
+  --vl-border: #2a3d6e;
+  --vl-glint: inset 0 1px 0 rgba(165, 208, 255, .22);
+  --vl-text: #eef4ff;
+  --vl-text-dim: #a9b9d6;
+  --vl-accent-text: #7fb5ff;
+  --vl-primary-color: #0058c7;
+  --vl-primary-image: linear-gradient(180deg, #0070f3, #0047ab);
+  --vl-primary-border: #4da3ff;
+  --vl-selected-color: #0a4fb5;
+  --vl-selected-image: linear-gradient(180deg, #0a58c4, #08378a);
+  --vl-selected-border: #4da3ff;
+  --vl-focus: #ffffff;
+  --vl-halo: 0 0 22px rgba(56, 152, 255, .55);
+  --vl-dialog: #0d1630;
+  --vl-dialog-shadow: inset 0 1px 0 rgba(165, 208, 255, .22), 0 0 0 1px rgba(77, 163, 255, .35), 0 18px 60px rgba(0, 0, 0, .7), 0 0 28px rgba(0, 112, 243, .35);
+  --vl-menu: #0f1a38;
+  --vl-badge: #0a1124;
+  --vl-switch: #0070f3;
+  --vl-radius-card: 16px;
+  --vl-radius-control: 12px;
+  --vl-radius-pill: 999px;
+}
+
+/* ---- Emerald: carbon and bright green tiles ---- */
+html[data-theme="emerald"] {
+  --vl-bg: #0b0d0c;
+  --vl-ambient: radial-gradient(1100px 480px at 20% -10%, rgba(16, 124, 16, .30), rgba(16, 124, 16, 0) 70%);
+  --vl-header-color: #0d100e;
+  --vl-header-image: linear-gradient(180deg, #131715, #0d100e);
+  --vl-header-size: auto;
+  --vl-header-position: 0 0;
+  --vl-header-repeat: repeat;
+  --vl-header-line: inset 0 -2px 0 rgba(71, 230, 92, .55);
+  --vl-surface-color: #151a17;
+  --vl-surface-image: linear-gradient(180deg, #181e1b, #121614);
+  --vl-hero-image: linear-gradient(180deg, #47e65c, #107c10), linear-gradient(180deg, #181e1b, #121614);
+  --vl-hero-size: 6px 100%, auto;
+  --vl-hero-position: left top, 0 0;
+  --vl-hero-repeat: no-repeat;
+  --vl-control: #1a201d;
+  --vl-control-hover: #25302a;
+  --vl-border: #2c3731;
+  --vl-glint: inset 0 1px 0 rgba(92, 255, 118, .16);
+  --vl-text: #f3f7f4;
+  --vl-text-dim: #9fb2a6;
+  --vl-accent-text: #6ee27f;
+  --vl-primary-color: #148a1a;
+  --vl-primary-image: linear-gradient(180deg, #169b1e, #107c10);
+  --vl-primary-border: #47e65c;
+  --vl-selected-color: #11801a;
+  --vl-selected-image: linear-gradient(180deg, #14891a, #0d6a0f);
+  --vl-selected-border: #47e65c;
+  --vl-focus: #5cff70;
+  --vl-halo: 0 8px 24px rgba(16, 124, 16, .45);
+  --vl-dialog: #101412;
+  --vl-dialog-shadow: inset 0 3px 0 #47e65c, 0 0 0 1px rgba(71, 230, 92, .30), 0 18px 60px rgba(0, 0, 0, .75), 0 0 22px rgba(16, 124, 16, .35);
+  --vl-menu: #131815;
+  --vl-badge: #0b4d0f;
+  --vl-switch: #169b1e;
+  --vl-radius-card: 8px;
+  --vl-radius-control: 6px;
+  --vl-radius-pill: 6px;
+}
+
+/* ---- Prism: dual neon slate ---- */
+html[data-theme="prism"] {
+  --vl-bg: #111319;
+  --vl-ambient: radial-gradient(760px 420px at 0% -6%, rgba(0, 212, 245, .20), rgba(0, 212, 245, 0) 70%), radial-gradient(760px 420px at 100% -6%, rgba(255, 59, 78, .20), rgba(255, 59, 78, 0) 70%);
+  --vl-header-color: #12151c;
+  --vl-header-image: linear-gradient(90deg, #00d4f5, #ff3b4e), linear-gradient(180deg, #181c25, #12151c);
+  --vl-header-size: 100% 2px, auto;
+  --vl-header-position: left bottom, 0 0;
+  --vl-header-repeat: no-repeat;
+  --vl-header-line: none;
+  --vl-surface-color: #1c212c;
+  --vl-surface-image: linear-gradient(180deg, #212634, #191d27);
+  --vl-hero-image: linear-gradient(90deg, #00d4f5, #ff3b4e), linear-gradient(180deg, #212634, #191d27);
+  --vl-hero-size: 100% 3px, auto;
+  --vl-hero-position: left top, 0 0;
+  --vl-hero-repeat: no-repeat;
+  --vl-control: #232938;
+  --vl-control-hover: #2e3547;
+  --vl-border: #343c50;
+  --vl-glint: inset 0 1px 0 rgba(255, 255, 255, .07);
+  --vl-text: #f5f7fb;
+  --vl-text-dim: #a7b0c4;
+  --vl-accent-text: #5fe3f7;
+  --vl-primary-color: #f0132f;
+  --vl-primary-image: linear-gradient(180deg, #ff4757, #e60023);
+  --vl-primary-border: #ff7a86;
+  --vl-selected-color: #006d84;
+  --vl-selected-image: linear-gradient(180deg, #00829c, #005b6f);
+  --vl-selected-border: #00e1ff;
+  --vl-focus: #00e1ff;
+  --vl-halo: 0 6px 20px rgba(0, 225, 255, .38);
+  --vl-dialog: #151922;
+  --vl-dialog-shadow: inset 0 2px 0 rgba(0, 225, 255, .9), 0 0 0 1px rgba(0, 225, 255, .28), 0 18px 60px rgba(0, 0, 0, .7), 0 0 26px rgba(255, 59, 78, .22);
+  --vl-menu: #181c26;
+  --vl-badge: #c1122a;
+  --vl-switch: #ff3b4e;
+  --vl-radius-card: 14px;
+  --vl-radius-control: 12px;
+  --vl-radius-pill: 999px;
+}
+
+/* ---- Page: ambient light only while the menu owns the screen ---- */
+html[data-theme]:not([data-theme="classic"]) #main-content:not(.fullscreen) { background-color: var(--vl-bg); background-image: var(--vl-ambient); color: var(--vl-text); }
+
+/* ---- Header (inline colors written by the menu code must not hide the theme) ---- */
+html[data-theme]:not([data-theme="classic"]) #main-header, html[data-theme]:not([data-theme="classic"]) .console-library #main-header { background-color: var(--vl-header-color) !important; background-image: var(--vl-header-image) !important; background-size: var(--vl-header-size) !important; background-position: var(--vl-header-position) !important; background-repeat: var(--vl-header-repeat) !important; box-shadow: var(--vl-header-line) !important; }
+html[data-theme]:not([data-theme="classic"]) #header-title { color: var(--vl-text); }
+html[data-theme]:not([data-theme="classic"]) #controllerPlayers { color: var(--vl-text-dim); }
+html[data-theme]:not([data-theme="classic"]) #settingsBtn, html[data-theme]:not([data-theme="classic"]) #restoreDefaultsBtn, html[data-theme]:not([data-theme="classic"]) #quitRunningAppBtn, html[data-theme]:not([data-theme="classic"]) #goBackBtn { background-color: var(--vl-control); border-radius: var(--vl-radius-control); box-shadow: var(--vl-glint); }
+html[data-theme]:not([data-theme="classic"]) #settingsBtn:hover, html[data-theme]:not([data-theme="classic"]) #settingsBtn:focus, html[data-theme]:not([data-theme="classic"]) #restoreDefaultsBtn:hover, html[data-theme]:not([data-theme="classic"]) #restoreDefaultsBtn:focus, html[data-theme]:not([data-theme="classic"]) #quitRunningAppBtn:hover, html[data-theme]:not([data-theme="classic"]) #quitRunningAppBtn:focus, html[data-theme]:not([data-theme="classic"]) #goBackBtn:hover, html[data-theme]:not([data-theme="classic"]) #goBackBtn:focus, html[data-theme]:not([data-theme="classic"]) #settingsBtn.hovered, html[data-theme]:not([data-theme="classic"]) #quitRunningAppBtn.hovered, html[data-theme]:not([data-theme="classic"]) #goBackBtn.hovered, html[data-theme]:not([data-theme="classic"]) #restoreDefaultsBtn.hovered { background-color: var(--vl-control-hover); box-shadow: var(--vl-halo); outline-color: var(--vl-focus); }
+
+/* ---- Toolbar, language and theme selectors ---- */
+html[data-theme]:not([data-theme="classic"]) .console-toolbar-button { color: var(--vl-text); background-color: var(--vl-control); border-radius: var(--vl-radius-pill); box-shadow: var(--vl-glint); }
+html[data-theme]:not([data-theme="classic"]) #languageMenu, html[data-theme]:not([data-theme="classic"]) #themeMenu { background-color: var(--vl-menu); color: var(--vl-text); border-color: var(--vl-border); border-radius: var(--vl-radius-card); }
+html[data-theme]:not([data-theme="classic"]) #languageMenu button, html[data-theme]:not([data-theme="classic"]) #themeMenu button { border-radius: var(--vl-radius-control); }
+html[data-theme]:not([data-theme="classic"]) #languageMenu button:hover, html[data-theme]:not([data-theme="classic"]) #languageMenu button:focus, html[data-theme]:not([data-theme="classic"]) #languageMenu button.hovered, html[data-theme]:not([data-theme="classic"]) #themeMenu button:hover, html[data-theme]:not([data-theme="classic"]) #themeMenu button:focus, html[data-theme]:not([data-theme="classic"]) #themeMenu button.hovered { background-color: var(--vl-control-hover); outline-color: var(--vl-focus); }
+html[data-theme] #themeSwatch[data-theme-swatch="classic"] { background-image: linear-gradient(135deg, #006b83, #63e3f4); }
+html[data-theme] #themeSwatch[data-theme-swatch="midnight"] { background-image: linear-gradient(135deg, #0047ab, #ffffff); }
+html[data-theme] #themeSwatch[data-theme-swatch="emerald"] { background-image: linear-gradient(135deg, #107c10, #5cff70); }
+html[data-theme] #themeSwatch[data-theme-swatch="prism"] { background-image: linear-gradient(135deg, #00d4f5, #ff3b4e); }
+
+/* ---- Library ---- */
+html[data-theme]:not([data-theme="classic"]) .console-hero { background-color: var(--vl-surface-color); background-image: var(--vl-hero-image); background-size: var(--vl-hero-size); background-position: var(--vl-hero-position); background-repeat: var(--vl-hero-repeat); border-color: var(--vl-border); border-radius: var(--vl-radius-card); box-shadow: var(--vl-glint); }
+html[data-theme]:not([data-theme="classic"]) #libraryHost { color: var(--vl-accent-text); }
+html[data-theme]:not([data-theme="classic"]) #libraryTitle { color: var(--vl-text); }
+html[data-theme]:not([data-theme="classic"]) #libraryStatus, html[data-theme]:not([data-theme="classic"]) #libraryEmpty { color: var(--vl-text-dim); }
+html[data-theme]:not([data-theme="classic"]) .console-button { color: var(--vl-text); background-color: var(--vl-control); border-color: var(--vl-border); border-radius: var(--vl-radius-control); box-shadow: var(--vl-glint); }
+html[data-theme]:not([data-theme="classic"]) .console-filters .console-button { border-radius: var(--vl-radius-pill); }
+html[data-theme]:not([data-theme="classic"]) .console-button-primary { background-color: var(--vl-primary-color); background-image: var(--vl-primary-image); border-color: var(--vl-primary-border); }
+html[data-theme]:not([data-theme="classic"]) .console-filters .console-button[aria-pressed="true"] { background-color: var(--vl-selected-color); background-image: var(--vl-selected-image); border-color: var(--vl-selected-border); }
+html[data-theme]:not([data-theme="classic"]) .console-button:focus, html[data-theme]:not([data-theme="classic"]) .console-button.hovered, html[data-theme]:not([data-theme="classic"]) .console-toolbar-button:focus, html[data-theme]:not([data-theme="classic"]) .console-toolbar-button.hovered { outline-color: var(--vl-focus); box-shadow: var(--vl-halo); }
+html[data-theme]:not([data-theme="classic"]) .console-library .console-card { color: var(--vl-text); background-color: var(--vl-surface-color); background-image: var(--vl-surface-image); border-color: var(--vl-border); border-radius: var(--vl-radius-card); box-shadow: var(--vl-glint); }
+html[data-theme]:not([data-theme="classic"]) .console-library .console-card.hovered, html[data-theme]:not([data-theme="classic"]) .console-library .console-card:focus { border-color: var(--vl-focus); outline-color: var(--vl-focus); box-shadow: var(--vl-halo); }
+html[data-theme]:not([data-theme="classic"]) .console-card-badge { color: #ffffff; background-color: var(--vl-badge); border-radius: var(--vl-radius-control); }
+
+/* ---- PCs ---- */
+html[data-theme]:not([data-theme="classic"]) #host-grid .mdl-card { border-radius: var(--vl-radius-card); }
+html[data-theme]:not([data-theme="classic"]) #host-grid .mdl-card.hovered, html[data-theme]:not([data-theme="classic"]) #host-grid .mdl-card:hover, html[data-theme]:not([data-theme="classic"]) #host-grid .mdl-card:focus, html[data-theme]:not([data-theme="classic"]) #host-grid .mdl-card:active { border-radius: var(--vl-radius-card); outline-color: var(--vl-focus); box-shadow: var(--vl-halo); }
+html[data-theme]:not([data-theme="classic"]) #host-grid .host-cell-inactive.hovered, html[data-theme]:not([data-theme="classic"]) #host-grid .host-cell-inactive:hover, html[data-theme]:not([data-theme="classic"]) #host-grid .host-cell-inactive:focus, html[data-theme]:not([data-theme="classic"]) #host-grid .host-cell-inactive:active { outline-color: #f44336; }
+html[data-theme]:not([data-theme="classic"]) .host-add-container > .mdl-card__title, html[data-theme]:not([data-theme="classic"]) .host-container > .mdl-card__title, html[data-theme]:not([data-theme="classic"]) .host-scan-container > .mdl-card__title { background-color: var(--vl-surface-color); }
+html[data-theme]:not([data-theme="classic"]) .host-menu.hovered, html[data-theme]:not([data-theme="classic"]) .host-menu:hover, html[data-theme]:not([data-theme="classic"]) .host-menu:focus, html[data-theme]:not([data-theme="classic"]) .host-menu:active { background-color: var(--vl-selected-color); }
+
+/* ---- Settings ---- */
+html[data-theme]:not([data-theme="classic"]) #settings-left-pane { border-color: var(--vl-border); }
+html[data-theme]:not([data-theme="classic"]) .settings-category { color: var(--vl-text-dim); border-radius: var(--vl-radius-control); }
+html[data-theme]:not([data-theme="classic"]) .settings-category.hovered, html[data-theme]:not([data-theme="classic"]) .settings-category:hover, html[data-theme]:not([data-theme="classic"]) .settings-category:focus { background-color: var(--vl-control-hover); border-color: var(--vl-focus); outline-color: var(--vl-focus); box-shadow: var(--vl-halo); }
+html[data-theme]:not([data-theme="classic"]) .settings-category.selected { color: var(--vl-text); background-color: var(--vl-selected-color); background-image: var(--vl-selected-image); border-color: var(--vl-selected-border); }
+html[data-theme]:not([data-theme="classic"]) .settings-section-title { color: var(--vl-accent-text); }
+html[data-theme]:not([data-theme="classic"]) .setting-option { background-color: var(--vl-surface-color); background-image: var(--vl-surface-image); border-color: var(--vl-border); border-radius: var(--vl-radius-control); box-shadow: var(--vl-glint); }
+html[data-theme]:not([data-theme="classic"]) .setting-option:focus-within { background-color: var(--vl-control-hover); outline-color: var(--vl-focus); box-shadow: var(--vl-halo); }
+html[data-theme]:not([data-theme="classic"]) .settings-options .setting-option > label { color: var(--vl-text); }
+html[data-theme]:not([data-theme="classic"]) .settings-options .setting-option > .mdl-list__item-text-body { color: var(--vl-text-dim); }
+html[data-theme]:not([data-theme="classic"]) .setting-option button { color: var(--vl-text); background-color: var(--vl-control); border-color: var(--vl-border); border-radius: var(--vl-radius-control); }
+html[data-theme]:not([data-theme="classic"]) #videoResolutionMenu > #selectResolution, html[data-theme]:not([data-theme="classic"]) #videoFramerateMenu > #selectFramerate, html[data-theme]:not([data-theme="classic"]) #videoBitrateMenu > #selectBitrate, html[data-theme]:not([data-theme="classic"]) #audioConfigMenu > #selectAudio, html[data-theme]:not([data-theme="classic"]) #audioJitterMenu > #selectAudioJitter, html[data-theme]:not([data-theme="classic"]) #videoCodecMenu > #selectCodec { color: var(--vl-text); background-color: var(--vl-control); }
+html[data-theme]:not([data-theme="classic"]) .setting-option button:hover, html[data-theme]:not([data-theme="classic"]) .setting-option button:focus, html[data-theme]:not([data-theme="classic"]) .setting-option button.hovered { background-color: var(--vl-control-hover) !important; box-shadow: var(--vl-halo) !important; outline-color: var(--vl-focus); }
+html[data-theme]:not([data-theme="classic"]) .setting-option .mdl-switch:hover, html[data-theme]:not([data-theme="classic"]) .setting-option .mdl-switch:focus, html[data-theme]:not([data-theme="classic"]) .setting-option .mdl-switch.is-focused { box-shadow: var(--vl-halo) !important; }
+html[data-theme]:not([data-theme="classic"]) .mdl-switch.is-checked .mdl-switch__track { background-color: var(--vl-switch); }
+html[data-theme]:not([data-theme="classic"]) .mdl-menu__outline, html[data-theme]:not([data-theme="classic"]) .videoBitrateMenu, html[data-theme]:not([data-theme="classic"]) .audioJitterMenu { background-color: var(--vl-menu); }
+html[data-theme]:not([data-theme="classic"]) #settings-list .mdl-menu { border-color: var(--vl-border); border-radius: var(--vl-radius-card); }
+html[data-theme]:not([data-theme="classic"]) .mdl-menu__item { color: var(--vl-text); }
+html[data-theme]:not([data-theme="classic"]) .mdl-menu__item.hovered, html[data-theme]:not([data-theme="classic"]) .mdl-menu__item:hover, html[data-theme]:not([data-theme="classic"]) .mdl-menu__item:focus { background-color: var(--vl-control-hover); }
+html[data-theme]:not([data-theme="classic"]) #bitrateLowestValue, html[data-theme]:not([data-theme="classic"]) #bitrateHighestValue, html[data-theme]:not([data-theme="classic"]) #jitterLowestValue, html[data-theme]:not([data-theme="classic"]) #jitterHighestValue { color: var(--vl-text); }
+html[data-theme]:not([data-theme="classic"]) .diagnosis-button { color: var(--vl-text); background-color: var(--vl-control); border-color: var(--vl-border); border-radius: var(--vl-radius-control); }
+html[data-theme]:not([data-theme="classic"]) .diagnosis-button:focus, html[data-theme]:not([data-theme="classic"]) .diagnosis-button.hovered { outline-color: var(--vl-focus); box-shadow: var(--vl-halo); }
+
+/* ---- Dialogs and popups (buttons need !important: the base rules use it) ---- */
+html[data-theme]:not([data-theme="classic"]) .mdl-dialog, html[data-theme]:not([data-theme="classic"]) .large-dialog, html[data-theme]:not([data-theme="classic"]) .utility-dialog, html[data-theme]:not([data-theme="classic"]) .guide-help-dialog, html[data-theme]:not([data-theme="classic"]) .quick-help-panel, html[data-theme]:not([data-theme="classic"]) #streamProfileDialog { color: var(--vl-text); background-color: var(--vl-dialog); border-color: var(--vl-border); border-radius: var(--vl-radius-card); box-shadow: var(--vl-dialog-shadow); }
+html[data-theme]:not([data-theme="classic"]) .mdl-dialog__content { color: var(--vl-text); }
+html[data-theme]:not([data-theme="classic"]) .mdl-dialog .mdl-button, html[data-theme]:not([data-theme="classic"]) .mdl-dialog__actions button, html[data-theme]:not([data-theme="classic"]) .utility-actions button, html[data-theme]:not([data-theme="classic"]) .guide-help-actions button { color: var(--vl-text); background-color: var(--vl-control) !important; border-color: var(--vl-border); border-radius: var(--vl-radius-control); }
+html[data-theme]:not([data-theme="classic"]) #continueAddHost:not([disabled]), html[data-theme]:not([data-theme="classic"]) #continueDeleteHost, html[data-theme]:not([data-theme="classic"]) #continueRestoreDefaults, html[data-theme]:not([data-theme="classic"]) #continueQuitApp, html[data-theme]:not([data-theme="classic"]) #continueRestartApp, html[data-theme]:not([data-theme="classic"]) #continueExitApp { background-color: var(--vl-primary-color) !important; background-image: var(--vl-primary-image); border-color: var(--vl-primary-border); }
+html[data-theme]:not([data-theme="classic"]) .mdl-dialog .mdl-button:hover, html[data-theme]:not([data-theme="classic"]) .mdl-dialog .mdl-button:focus, html[data-theme]:not([data-theme="classic"]) .mdl-dialog .mdl-button.hovered, html[data-theme]:not([data-theme="classic"]) .mdl-dialog__actions button:hover, html[data-theme]:not([data-theme="classic"]) .mdl-dialog__actions button:focus, html[data-theme]:not([data-theme="classic"]) .utility-dialog button:focus, html[data-theme]:not([data-theme="classic"]) .utility-dialog .hovered, html[data-theme]:not([data-theme="classic"]) .guide-help-actions button:focus, html[data-theme]:not([data-theme="classic"]) .guide-help-actions button.hovered { background-color: var(--vl-control-hover) !important; box-shadow: var(--vl-halo) !important; outline-color: var(--vl-focus); }
+html[data-theme]:not([data-theme="classic"]) .mdl-textfield__input, html[data-theme]:not([data-theme="classic"]) #ipAddressTextInput, html[data-theme]:not([data-theme="classic"]) .ip-address-select-field, html[data-theme]:not([data-theme="classic"]) .utility-input { color: var(--vl-text); background-color: var(--vl-control); border-color: var(--vl-border); }
+html[data-theme]:not([data-theme="classic"]) .quick-help-key, html[data-theme]:not([data-theme="classic"]) .select-option-field-floating-label .mdl-textfield__label { color: var(--vl-accent-text); }

@@ -754,4 +754,11 @@ var MenuTranslations = [
   ["○ Start the game", "○ Iniciar o jogo", "○ Iniciar el juego"],
   ["The PC did not respond in 2 minutes. Check that it is on the network by cable and that Wake-on-LAN is enabled.", "O PC não respondeu em 2 minutos. Confira se ele está na rede por cabo e se o Wake-on-LAN está ativado.", "El PC no respondió en 2 minutos. Comprueba que esté en la red por cable y que Wake-on-LAN esté activado."],
   ["PC online", "PC online", "PC conectado"],
+  ["Theme", "Tema", "Tema"],
+  ["Theme: {0}", "Tema: {0}", "Tema: {0}"],
+  ["Visual style for menus and library.", "Estilo visual dos menus e da biblioteca.", "Estilo visual de los menús y de la biblioteca."],
+  ["Classic", "Clássico", "Clásico"],
+  ["Midnight", "Meia-noite", "Medianoche"],
+  ["Emerald", "Esmeralda", "Esmeralda"],
+  ["Prism", "Prisma", "Prisma"],
 ];

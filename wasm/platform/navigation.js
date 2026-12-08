@@ -512,7 +512,7 @@ const Views = {
     },
   },
   HostsNav: {
-    view: new ListView(() => document.getElementById('libraryHomeBtn').style.display === 'none' ? ['languageBtn','settingsBtn'] : ['libraryHomeBtn','languageBtn','settingsBtn']),
+    view: new ListView(() => document.getElementById('libraryHomeBtn').style.display === 'none' ? ['themeBtn','languageBtn','settingsBtn'] : ['libraryHomeBtn','themeBtn','languageBtn','settingsBtn']),
     up: function() {},
     down: function() {
       // Navigate to the Hosts view
@@ -832,6 +832,7 @@ const Views = {
   SettingsNav: {
     view: new ListView(() => [
       'goBackBtn',
+      'themeBtn',
       'languageBtn'
     ]),
     up: function() {},
@@ -1297,7 +1298,7 @@ const Views = {
   },
   AboutSettings: {
     view: new ListView(() => [
-      'languageSettingsBtn', 'interfaceSoundsBtn',
+      'languageSettingsBtn', 'themeSettingsBtn', 'interfaceSoundsBtn',
       'systemInfoBtn',
       'navigationGuideBtn',
       'restartAppBtn', 'restoreDefaultsBtn'
@@ -1666,6 +1667,7 @@ const Navigation = (function() {
     function stop() {
       closeActiveVisibleMenu();
       if (typeof MenuI18n !== 'undefined') MenuI18n.stop();
+      if (typeof VibeLightThemes !== 'undefined') VibeLightThemes.close();
       if (typeof InterfaceSounds !== 'undefined' && typeof InterfaceSounds.stop === 'function') InterfaceSounds.stop();
       if (typeof LibraryNavigation !== 'undefined') LibraryNavigation.reset();
       if (running) {

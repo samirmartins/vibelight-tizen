@@ -6,7 +6,7 @@ const assert = require('assert'), fs = require('fs');
 const {fixture} = require('./fixtures/console-library.cjs'), {load: loadNavigation} = require('./fixtures/navigation-fixture.cjs');
 
 const BOXES = {   // [left, top, width, height]
-  libraryPCsBtn: [0, 0, 100, 40], languageBtn: [110, 0, 100, 40], settingsBtn: [220, 0, 100, 40], quitRunningAppBtn: [330, 0, 100, 40],
+  libraryPCsBtn: [0, 0, 100, 40], themeBtn: [110, 0, 100, 40], languageBtn: [220, 0, 100, 40], settingsBtn: [330, 0, 100, 40], quitRunningAppBtn: [440, 0, 100, 40],
   libraryWake: [800, 100, 100, 40], libraryPlay: [910, 100, 100, 40], libraryFavorite: [1020, 100, 100, 40], libraryProfile: [1130, 100, 100, 40],
   libraryAll: [0, 200, 100, 40], libraryFavorites: [110, 200, 100, 40], libraryRecent: [220, 200, 100, 40], libraryRefresh: [1100, 200, 100, 40]
 };
