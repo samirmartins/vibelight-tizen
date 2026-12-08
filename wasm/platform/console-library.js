@@ -205,6 +205,8 @@ var ConsoleLibrary = (function() {
   function syncGridDisplay() {
     var grid = el('game-grid');
     if (grid && grid.style) grid.style.display = isHorizontalLayout() ? 'flex' : 'grid';
+    var panel = el('console-panel');
+    if (panel && panel.style) panel.style.display = layoutMode() === 'showcase-rail' ? 'contents' : 'block';
   }
   function onThemeLayoutChange() {
     if (!active || isInGame) return;

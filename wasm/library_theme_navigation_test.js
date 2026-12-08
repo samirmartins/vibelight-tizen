@@ -283,22 +283,30 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   h.lib.select(4);
   assert.strictEqual(h.lib.selectedId(), 4);
 
-  // Switch to emerald (2D dashboard-tiles -> grid)
+  // Switch to emerald (2D dashboard-tiles -> grid, panel block)
   h.themes.choose('emerald');
   assert.strictEqual(h.nodes['game-grid'].style.display, 'grid');
+  assert.strictEqual(h.nodes['console-panel'].style.display, 'block');
   assert.strictEqual(h.lib.selectedId(), 4, 'selected game preserved across theme switch');
 
-  // Switch to prism (horizontal carousel -> flex + centered scroll)
+  // Switch to prism (horizontal carousel -> flex + centered scroll, panel block)
   h.nodes['game-container-4'].scrollCalls.length = 0;
   h.themes.choose('prism');
   assert.strictEqual(h.nodes['game-grid'].style.display, 'flex');
+  assert.strictEqual(h.nodes['console-panel'].style.display, 'block');
   assert.strictEqual(h.lib.selectedId(), 4);
   const scrollAfterPrism = h.nodes['game-container-4'].scrollCalls.slice(-1)[0];
   assert.strictEqual(scrollAfterPrism && scrollAfterPrism.inline, 'center', 'switches into carousel re-center selected card');
 
-  // Switch to classic (grid-classic -> grid)
+  // Switch to midnight (showcase-rail -> flex, panel contents so filters sit above rail and hero below)
+  h.themes.choose('midnight');
+  assert.strictEqual(h.nodes['game-grid'].style.display, 'flex');
+  assert.strictEqual(h.nodes['console-panel'].style.display, 'contents');
+
+  // Switch to classic (grid-classic -> grid, panel block)
   h.themes.choose('classic');
   assert.strictEqual(h.nodes['game-grid'].style.display, 'grid');
+  assert.strictEqual(h.nodes['console-panel'].style.display, 'block');
   assert.strictEqual(h.lib.selectedId(), 4);
 }
 
