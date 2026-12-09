@@ -96,8 +96,8 @@
           "id": "choose-package",
           "title": "Single package (v5.0.0+)",
           "text": [
-            "Starting in v5.0.0, VibeLight ships a single WGT package (VibeLight-v{{published}}-samirmartins.wgt). The separate ForceGM variant has been discontinued to keep updates simpler.",
-            "If you previously installed Normal or ForceGM, you can update directly to this single package over the same installation without losing pairing or preferences, as long as your author certificate stays compatible."
+            "VibeLight ships as a single WGT package (VibeLight-v{{published}}-samirmartins.wgt) for Samsung TVs (Tizen 5.5+).",
+            "You can update directly over an existing installation without losing pairing or preferences, as long as your author certificate stays compatible."
           ],
           "cards": [
             {
@@ -153,7 +153,7 @@
           "text": [
             "Reuse your signing profile and author certificate. Avoid uninstalling the app or regenerating your certificate. Review any installer prompt that proposes removing the existing app."
           ],
-          "callout": "Uninstalling can erase pairing, preferences and local records. Updating over an existing Normal or ForceGM install keeps your data when the signing certificate stays compatible.",
+          "callout": "Uninstalling can erase pairing, preferences and local records. Updating over an existing installation keeps your data when the signing certificate stays compatible.",
           "links": [
             {
               "text": "Samsung: signing and updates",
@@ -435,7 +435,7 @@
             "Ultra-low video latency selects a player mode that disables TV image enhancements to reduce delay. It remains off by default.",
             "Some TVs and system versions may be unstable (including black screens or freezing on Tizen 9.0+). Enabling it on Tizen 9.0 and newer displays a Compatibility Warning."
           ],
-          "keywords": "lag latency game mode forcegm pacing h264",
+          "keywords": "lag latency game mode pacing h264",
           "links": [
             {
               "href": "#choose-package",

@@ -38,7 +38,7 @@ for(const code of codes){
  }
  if(previous)assert.deepStrictEqual(ids,previous,'all languages cover the same topics');previous=ids;
  const rawJson=fs.readFileSync(path.join(root,'docs/_source',code+'.json'),'utf8');
- assert(!/Normal (?:or|ou|o) ForceGM\?/.test(rawJson),'no dual-variant ForceGM choice in '+code);
+ assert(!/forcegm/i.test(rawJson),'no ForceGM mentions in '+code);
  const file=path.join(root,'docs',code==='en'?'index.html':code+'/index.html');
  const html=fs.readFileSync(file,'utf8');
  assert(html.includes('lang="'+(code==='pt-br'?'pt-BR':code)+'"'));

@@ -96,8 +96,8 @@
           "id": "choose-package",
           "title": "Pacote único (v5.0.0+)",
           "text": [
-            "A partir da v5.0.0, o VibeLight é distribuído em um único pacote WGT (VibeLight-v{{published}}-samirmartins.wgt). A variante separada ForceGM foi descontinuada para simplificar instalações e atualizações.",
-            "Quem já tinha Normal ou ForceGM instalados pode atualizar diretamente para este pacote único sobre a mesma instalação sem perder pareamentos ou preferências, desde que o certificado de autor permaneça compatível."
+            "O VibeLight é distribuído em um único pacote WGT (VibeLight-v{{published}}-samirmartins.wgt) para TVs Samsung (Tizen 5.5+).",
+            "Você pode atualizar diretamente sobre uma instalação existente sem perder pareamentos ou preferências, desde que o certificado de autor permaneça compatível."
           ],
           "cards": [
             {
@@ -153,7 +153,7 @@
           "text": [
             "Reutilize o perfil de assinatura e o certificado de autor. Evite desinstalar o app ou regenerar o certificado. Leia qualquer aviso do instalador que proponha remover o aplicativo existente."
           ],
-          "callout": "Desinstalar pode apagar pareamentos, preferências e registros locais. Atualizar sobre uma instalação anterior (Normal ou ForceGM) preserva seus dados quando a assinatura permanece compatível.",
+          "callout": "Desinstalar pode apagar pareamentos, preferências e registros locais. Atualizar sobre uma instalação existente preserva seus dados quando a assinatura permanece compatível.",
           "links": [
             {
               "text": "Samsung: assinatura e atualização",
@@ -435,7 +435,7 @@
             "Latência ultrabaixa seleciona um modo do player que desativa melhorias de imagem da TV para reduzir atraso. Continua desligada por padrão.",
             "Algumas TVs e versões do sistema podem apresentar instabilidade (incluindo tela preta ou congelamento no Tizen 9.0+). Ativá-la no Tizen 9.0 ou superior exibe um Aviso de Compatibilidade."
           ],
-          "keywords": "lag latency game mode forcegm pacing h264",
+          "keywords": "lag latency game mode pacing h264",
           "links": [
             {
               "href": "#choose-package",
