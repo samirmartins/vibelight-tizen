@@ -474,8 +474,10 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   assert(cardRule && !cardRule[1].includes('background-image') && !cardRule[1].includes('box-shadow'), 'idle console-card avoids per-card gradient and box-shadow repaints');
   // Sticky header stays pinned; Emerald scrolls #game-grid internally so filters stay fixed in place with no extra background
   assert(/\.console-library #main-header\s*\{[^}]*position:\s*sticky;[^}]*top:\s*0;/.test(libCss), 'library header is sticky at top: 0');
+  assert(/dashboard-tiles.*body\.console-library\s*\{[^}]*height:\s*100vh;[^}]*overflow:\s*hidden;/.test(libCss), 'Emerald locks body viewport in library mode so outer document never scrolls header/filters');
   assert(/dashboard-tiles.*#main-content:not\(\.fullscreen\)\s*\{[^}]*overflow:\s*hidden;/.test(libCss), 'Emerald locks main-content viewport so header, sidebar and filters stay fixed');
-  assert(/dashboard-tiles.*#game-grid\s*\{[^}]*overflow-y:\s*auto;/.test(libCss), 'Emerald scrolls #game-grid internally beneath fixed filter row');
+  assert(/dashboard-tiles.*#game-grid\s*\{[^}]*grid-auto-rows:\s*max-content;[^}]*overflow-y:\s*auto;/.test(libCss), 'Emerald keeps full-height card rows and scrolls #game-grid internally beneath fixed filter row');
+  assert(/dashboard-tiles.*\.console-card img\s*\{[^}]*flex-shrink:\s*0;/.test(libCss), 'Emerald card images never shrink vertically inside scrolling grid');
   assert(!/dashboard-tiles.*console-filters[^}]*background/.test(libCss) && !/dashboard-tiles.*console-filters[^}]*position:\s*sticky/.test(libCss), 'Emerald filter row stays in place without extra background or sticky offset');
 }
 
