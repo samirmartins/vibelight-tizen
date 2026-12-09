@@ -87,6 +87,7 @@ function attachListeners() {
   $('#diagnosticsReportBtn').on('click', SessionDiagnostics.show);
   $('#diagnosticsHistoryBtn').on('click', DiagnosticView.history);
   $('#languageSettingsBtn').on('click', function(){MenuI18n.openSettings();});
+  $('#layoutSettingsBtn').on('click', function(){if (typeof VibeLightThemes !== 'undefined') VibeLightThemes.openLayoutSettings();});
   $('#themeSettingsBtn').on('click', function(){if (typeof VibeLightThemes !== 'undefined') VibeLightThemes.openSettings();});
   $('#navigationGuideBtn').on('click', GuideHelp.open);
   $('#restartAppBtn').on('click', restartAppDialog);

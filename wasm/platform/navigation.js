@@ -1298,7 +1298,7 @@ const Views = {
   },
   AboutSettings: {
     view: new ListView(() => [
-      'languageSettingsBtn', 'themeSettingsBtn', 'interfaceSoundsBtn',
+      'languageSettingsBtn', 'layoutSettingsBtn', 'themeSettingsBtn', 'interfaceSoundsBtn',
       'systemInfoBtn',
       'navigationGuideBtn',
       'restartAppBtn', 'restoreDefaultsBtn'

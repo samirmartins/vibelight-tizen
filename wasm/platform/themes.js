@@ -44,7 +44,9 @@ var VibeLightThemes = (function() {
   try { defaultStore = typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) {}
 
   var opened = false;
-  var selected = 0;
+  var activeCol = 0;
+  var selectedLayout = 0;
+  var selectedTheme = 0;
   var returnFocus = 'themeBtn';
   var savedBeforeOpen = null;
 
@@ -141,14 +143,18 @@ var VibeLightThemes = (function() {
     return THEMES[(index + 1) % THEMES.length];
   }
 
-  function sync(value, doc) {
+  function sync(value, doc, layoutValue) {
     var d = arguments.length > 1 ? doc : defaultDoc;
     var theme = valid(value) ? value : activeTheme;
+    var layout = validLayout(layoutValue) ? layoutValue : activeLayout;
     if (!d || typeof d.getElementById !== 'function') return theme;
 
-    var text = translate(label(theme));
+    var appearanceText = translate('Appearance');
+    var colorText = translate(label(theme));
+    var layoutText = translate(layoutLabel(layout));
+
     var nameNode = d.getElementById('themeName');
-    if (nameNode) nameNode.textContent = text;
+    if (nameNode) nameNode.textContent = appearanceText;
 
     var swatchNode = d.getElementById('themeSwatch');
     if (swatchNode && typeof swatchNode.setAttribute === 'function') {
@@ -157,11 +163,14 @@ var VibeLightThemes = (function() {
 
     var toolbarBtn = d.getElementById('themeBtn');
     if (toolbarBtn && typeof toolbarBtn.setAttribute === 'function') {
-      toolbarBtn.setAttribute('aria-label', translate('Theme') + ': ' + text);
+      toolbarBtn.setAttribute('aria-label', appearanceText + ': ' + layoutText + ' · ' + colorText);
     }
 
+    var layoutSettingsBtn = d.getElementById('layoutSettingsBtn');
+    if (layoutSettingsBtn) layoutSettingsBtn.textContent = layoutText;
+
     var settingsBtn = d.getElementById('themeSettingsBtn');
-    if (settingsBtn) settingsBtn.textContent = text;
+    if (settingsBtn) settingsBtn.textContent = colorText;
 
     var headerLogo = d.getElementById('header-logo');
     if (headerLogo && typeof headerLogo.setAttribute === 'function') {
@@ -173,10 +182,16 @@ var VibeLightThemes = (function() {
       splashLogo.setAttribute('src', BRAND_SPLASHES[theme] || BRAND_SPLASHES.classic);
     }
 
-    for (var i = 0; i < THEMES.length; i++) {
-      var item = d.getElementById('theme-' + THEMES[i]);
+    for (var i = 0; i < LAYOUTS.length; i++) {
+      var lItem = d.getElementById('layout-' + LAYOUTS[i]);
+      if (lItem && typeof lItem.setAttribute === 'function') {
+        lItem.setAttribute('aria-checked', String(LAYOUTS[i] === layout));
+      }
+    }
+    for (var j = 0; j < THEMES.length; j++) {
+      var item = d.getElementById('theme-' + THEMES[j]);
       if (item && typeof item.setAttribute === 'function') {
-        item.setAttribute('aria-checked', String(THEMES[i] === theme));
+        item.setAttribute('aria-checked', String(THEMES[j] === theme));
       }
     }
     return theme;
@@ -190,7 +205,7 @@ var VibeLightThemes = (function() {
       d.documentElement.setAttribute('data-theme', resolvedTheme);
       d.documentElement.setAttribute('data-library-layout', resolvedLayout);
     }
-    sync(resolvedTheme, d);
+    sync(resolvedTheme, d, resolvedLayout);
     if (typeof ConsoleLibrary !== 'undefined' && ConsoleLibrary && typeof ConsoleLibrary.onThemeLayoutChange === 'function') {
       ConsoleLibrary.onThemeLayoutChange(resolvedLayout);
     }
@@ -253,35 +268,51 @@ var VibeLightThemes = (function() {
   }
 
   function refreshLabels(doc) {
-    return sync(activeTheme, arguments.length > 0 ? doc : defaultDoc);
+    return sync(activeTheme, arguments.length > 0 ? doc : defaultDoc, activeLayout);
   }
 
   function clearHover() {
     if (!defaultDoc || typeof defaultDoc.getElementById !== 'function') return;
-    for (var i = 0; i < THEMES.length; i++) {
-      var node = defaultDoc.getElementById('theme-' + THEMES[i]);
+    for (var i = 0; i < LAYOUTS.length; i++) {
+      var lNode = defaultDoc.getElementById('layout-' + LAYOUTS[i]);
+      if (lNode && lNode.classList) lNode.classList.remove('hovered');
+    }
+    for (var j = 0; j < THEMES.length; j++) {
+      var node = defaultDoc.getElementById('theme-' + THEMES[j]);
       if (node && node.classList) node.classList.remove('hovered');
     }
   }
 
   function focusChoice(delta) {
-    selected = (selected + delta + THEMES.length) % THEMES.length;
-    if (defaultDoc && typeof defaultDoc.getElementById === 'function') {
-      for (var i = 0; i < THEMES.length; i++) {
-        var node = defaultDoc.getElementById('theme-' + THEMES[i]);
-        if (node && node.classList) node.classList.toggle('hovered', selected === i);
-      }
+    if (activeCol === 0) {
+      selectedLayout = (selectedLayout + delta + LAYOUTS.length) % LAYOUTS.length;
+    } else {
+      selectedTheme = (selectedTheme + delta + THEMES.length) % THEMES.length;
     }
-    apply(THEMES[selected], defaultDoc);
-    if (typeof focusElement === 'function') focusElement('theme-' + THEMES[selected]);
+    clearHover();
+    var targetId = activeCol === 0 ? 'layout-' + LAYOUTS[selectedLayout] : 'theme-' + THEMES[selectedTheme];
+    if (defaultDoc && typeof defaultDoc.getElementById === 'function') {
+      var activeNode = defaultDoc.getElementById(targetId);
+      if (activeNode && activeNode.classList) activeNode.classList.add('hovered');
+    }
+    applyAppearance(LAYOUTS[selectedLayout], THEMES[selectedTheme], defaultDoc);
+    if (typeof focusElement === 'function') focusElement(targetId);
+  }
+
+  function switchCol(col) {
+    if (activeCol === col) return;
+    activeCol = col;
+    focusChoice(0);
   }
 
   function outside(event) {
     if (!defaultDoc || typeof defaultDoc.getElementById !== 'function') return;
     var control = defaultDoc.getElementById('themeControl');
     var settingsButton = defaultDoc.getElementById('themeSettingsBtn');
+    var layoutButton = defaultDoc.getElementById('layoutSettingsBtn');
     if ((!control || !control.contains(event.target)) &&
-        !(settingsButton && settingsButton.contains(event.target))) {
+        !(settingsButton && settingsButton.contains(event.target)) &&
+        !(layoutButton && layoutButton.contains(event.target))) {
       close(false);
     }
   }
@@ -293,7 +324,7 @@ var VibeLightThemes = (function() {
     savedBeforeOpen = null;
     if (typeof isDialogOpen !== 'undefined') isDialogOpen = false;
     clearHover();
-    if (restore) apply(restore, defaultDoc);
+    if (restore) applyAppearance(restore.layout, restore.theme, defaultDoc);
     if (defaultDoc) {
       if (typeof defaultDoc.removeEventListener === 'function') {
         defaultDoc.removeEventListener('click', outside, true);
@@ -318,8 +349,10 @@ var VibeLightThemes = (function() {
     var menu = defaultDoc.getElementById('themeMenu');
     if (!menu) return;
 
-    var fromSettings = opener === 'themeSettingsBtn';
-    returnFocus = fromSettings ? 'themeSettingsBtn' : 'themeBtn';
+    var fromColorSettings = opener === 'themeSettingsBtn';
+    var fromLayoutSettings = opener === 'layoutSettingsBtn';
+    var fromSettings = fromColorSettings || fromLayoutSettings;
+    returnFocus = fromColorSettings ? 'themeSettingsBtn' : (fromLayoutSettings ? 'layoutSettingsBtn' : 'themeBtn');
     if (!fromSettings && typeof Navigation !== 'undefined' && typeof Views !== 'undefined') {
       var settingsList = defaultDoc.getElementById('settings-list');
       var inSettings = settingsList && typeof settingsList.getClientRects === 'function' && settingsList.getClientRects().length > 0;
@@ -339,10 +372,13 @@ var VibeLightThemes = (function() {
       defaultDoc.addEventListener('click', outside, true);
     }
     opened = true;
-    savedBeforeOpen = activeTheme;
+    savedBeforeOpen = {layout: activeLayout, theme: activeTheme};
     if (typeof isDialogOpen !== 'undefined') isDialogOpen = true;
-    selected = THEMES.indexOf(activeTheme);
-    if (selected < 0) selected = 0;
+    activeCol = fromColorSettings ? 1 : 0;
+    selectedLayout = LAYOUTS.indexOf(activeLayout);
+    if (selectedLayout < 0) selectedLayout = 0;
+    selectedTheme = THEMES.indexOf(activeTheme);
+    if (selectedTheme < 0) selectedTheme = 0;
     if (menu.classList) menu.classList.toggle('theme-menu-centered', fromSettings);
     menu.hidden = false;
     var btn = defaultDoc.getElementById('themeBtn');
@@ -354,11 +390,15 @@ var VibeLightThemes = (function() {
         leave: function() {},
         up: function() { focusChoice(-1); },
         down: function() { focusChoice(1); },
-        left: function() { close(false); },
-        right: function() {},
+        left: function() { switchCol(0); },
+        right: function() { switchCol(1); },
         back: function() { close(false); },
         press: function() {},
-        accept: function() { choose(THEMES[selected]); close(true); },
+        accept: function() {
+          chooseLayout(LAYOUTS[selectedLayout]);
+          choose(THEMES[selectedTheme]);
+          close(true);
+        },
         switch: function() { focusChoice(0); }
       });
     } else {
@@ -366,16 +406,30 @@ var VibeLightThemes = (function() {
     }
   }
 
-  apply(activeTheme, defaultDoc);
+  applyAppearance(activeLayout, activeTheme, defaultDoc);
   if (defaultDoc && typeof defaultDoc.addEventListener === 'function') {
     defaultDoc.addEventListener('DOMContentLoaded', function() {
       var btn = defaultDoc.getElementById('themeBtn');
       if (btn) btn.onclick = function() { open('themeBtn'); };
+      LAYOUTS.forEach(function(id) {
+        var item = defaultDoc.getElementById('layout-' + id);
+        if (item) item.onclick = function() {
+          chooseLayout(id);
+          selectedLayout = LAYOUTS.indexOf(id);
+          if (savedBeforeOpen) savedBeforeOpen.layout = id;
+          applyAppearance(activeLayout, THEMES[selectedTheme], defaultDoc);
+        };
+      });
       THEMES.forEach(function(id) {
         var item = defaultDoc.getElementById('theme-' + id);
-        if (item) item.onclick = function() { choose(id); close(true); };
+        if (item) item.onclick = function() {
+          choose(id);
+          selectedTheme = THEMES.indexOf(id);
+          if (savedBeforeOpen) savedBeforeOpen.theme = id;
+          applyAppearance(LAYOUTS[selectedLayout], activeTheme, defaultDoc);
+        };
       });
-      sync(activeTheme, defaultDoc);
+      sync(activeTheme, defaultDoc, activeLayout);
     });
   }
 
@@ -406,6 +460,7 @@ var VibeLightThemes = (function() {
     reset: reset,
     open: open,
     openSettings: function() { open('themeSettingsBtn'); },
+    openLayoutSettings: function() { open('layoutSettingsBtn'); },
     close: close,
     isOpen: function() { return opened; }
   };
