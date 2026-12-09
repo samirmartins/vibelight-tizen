@@ -104,4 +104,10 @@ assert(shortcutLabels.length>0,'shortcut list found');
 assert.deepStrictEqual(captures.shortcuts,shortcutLabels,'outdated shortcut pictures: recapture them and update build-tools/guide-captures.json');
 for(const [file,hash] of Object.entries(captures.sha256))
  assert.strictEqual(require('crypto').createHash('sha256').update(fs.readFileSync(path.join(root,file))).digest('hex'),hash,file+' changed without updating build-tools/guide-captures.json');
+
+// Website uses the Midnight palette (no legacy mint/slate tokens) with accessible contrast.
+const guideCss=read('docs/assets/guide.css');
+assert(guideCss.includes('--bg:#060a14') && guideCss.includes('--surface:#101b36'), 'guide.css uses Midnight background and surface tokens');
+assert(!guideCss.includes('#9af2d4') && !guideCss.includes('#0c1119'), 'legacy mint/slate palette removed from guide.css');
+assert(read('build-tools/build-docs.cjs').includes('content="#060a14"'), 'build-docs.cjs emits Midnight theme-color');
 console.log('docs-test: three-language parity, accent-aware answer search, excerpts, stable routes, locale links, release version '+metadata.published+' across documents and '+links.checked+' Markdown links PASS');
