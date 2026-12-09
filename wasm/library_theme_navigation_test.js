@@ -152,7 +152,7 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   h.lib.move(1, 0);
   assert.strictEqual(h.lib.selectedId(), 4, 'showcase-rail moves continuously past column 3');
   const lastScroll = h.nodes['game-container-4'].scrollCalls.slice(-1)[0];
-  assert.strictEqual(lastScroll && lastScroll.inline, 'center', 'horizontal rail centers focused card');
+  assert.strictEqual(lastScroll && lastScroll.inline, 'nearest', 'horizontal rail uses inline nearest to avoid forced scroll repaints');
 
   // Down from rail goes directly to primary action (libraryPlay)
   h.lib.move(0, 1);
@@ -265,10 +265,12 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   assert.strictEqual(h.nodes.libraryHeroArt.hidden, false);
 
   h.lib.move(1, 0);
+  h.lib.flushHeroArt();
   assert.strictEqual(h.nodes.libraryHeroArt.getAttribute('src'), 'data:image/png;base64,COVER_2');
   assert.strictEqual(h.nodes.libraryHeroArt.hidden, false);
 
   h.lib.move(1, 0); // game 3 has no cover
+  h.lib.flushHeroArt();
   assert.strictEqual(h.nodes.libraryHeroArt.hidden, true);
 }
 
@@ -302,7 +304,7 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   assert.strictEqual(h.nodes['console-panel'].style.display, 'contents');
   assert.strictEqual(h.lib.selectedId(), 4);
   const scrollAfterPrism = h.nodes['game-container-4'].scrollCalls.slice(-1)[0];
-  assert.strictEqual(scrollAfterPrism && scrollAfterPrism.inline, 'center', 'switches into carousel re-center selected card');
+  assert.strictEqual(scrollAfterPrism && scrollAfterPrism.inline, 'nearest', 'switches into carousel use inline nearest');
 
   // Switch to midnight (showcase-rail -> flex, panel contents so filters sit above rail and hero below)
   h.themes.choose('midnight');
@@ -457,6 +459,19 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   em.lib.move(1, 0);
   em.lib.move(0, 1);
   assert.strictEqual(styleCalls, 1, 'column count is computed once and cached across D-pad moves: ' + styleCalls);
+  // Rapid game-to-game moves debounce heroArt decoding so intermediate cards never stall D-pad
+  const rapid = loadLibraryHarness('midnight', 4, 3);
+  let srcWrites = 0;
+  const origSet = rapid.nodes.libraryHeroArt.setAttribute;
+  rapid.nodes.libraryHeroArt.setAttribute = (k, v) => { if (k === 'src') srcWrites++; origSet(k, v); };
+  rapid.lib.move(1, 0); // game 2 (debounced)
+  assert.strictEqual(srcWrites, 0, 'heroArt src update is debounced during rapid game-to-game moves');
+  rapid.lib.flushHeroArt();
+  assert.strictEqual(srcWrites, 1, 'heroArt updates cleanly once movement settles');
+
+  // Idle .console-card rule in themes.css uses solid background (no per-card gradient or shadow repaint)
+  const cardRule = themeCss.match(/\.console-library \.console-card\s*\{([^}]*)\}/);
+  assert(cardRule && !cardRule[1].includes('background-image') && !cardRule[1].includes('box-shadow'), 'idle console-card avoids per-card gradient and box-shadow repaints');
 }
 
 console.log('library_theme_navigation_test: rail, carousel, dashboard-tiles and classic navigation PASS');

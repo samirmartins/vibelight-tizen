@@ -160,6 +160,7 @@ var ConsoleLibrary = (function() {
     if (!preserveLaunch && typeof startGame === 'function' && startGame.pending) startGame.pending.cancel();
     cancel(); active = false;
     clearTimeout(launchTimer); launchTimer = 0; launchPending = false;
+    clearTimeout(heroArtTimer); heroArtTimer = 0;
     document.body.classList.remove('console-library');
     el('console-panel').style.display = 'none';
     el('libraryPCsBtn').style.display = 'none';
@@ -174,6 +175,7 @@ var ConsoleLibrary = (function() {
   function pause() {
     cancel();
     clearTimeout(launchTimer); launchTimer = 0; launchPending = false;
+    clearTimeout(heroArtTimer); heroArtTimer = 0;
   }
   function resume() {
     if (document.hidden) return;
@@ -191,6 +193,7 @@ var ConsoleLibrary = (function() {
   var preferredCol = null;
   var cachedColumns = null;
   var lastHeroArtSrc = '';
+  var heroArtTimer = 0;
   if (typeof window !== 'undefined' && window && typeof window.addEventListener === 'function') {
     window.addEventListener('resize', function() { cachedColumns = null; });
   }
@@ -228,10 +231,11 @@ var ConsoleLibrary = (function() {
     cachedColumns = null;
     syncGridDisplay(explicitMode);
     updateSelection();
+    syncHeroArtNow();
     var card = el('game-container-' + selected);
     if (card && card.parentNode === el('game-grid') && typeof card.scrollIntoView === 'function') {
       card.scrollIntoView(isHorizontalLayout(explicitMode)
-        ? { inline: 'center', block: 'nearest', behavior: 'auto' }
+        ? { inline: 'nearest', block: 'nearest', behavior: 'auto' }
         : { block: 'nearest', behavior: 'auto' });
     }
   }
@@ -401,22 +405,70 @@ var ConsoleLibrary = (function() {
   }
   function picked() { return apps.find(function(app) { return app.id === selected; }); }
   function hostReady() { return host.online && (!host.ppkstr || host._authenticatedOnline === true); }
-  function updateSelection() {
+  function syncHeroArtNow() {
+    clearTimeout(heroArtTimer); heroArtTimer = 0;
+    var heroArt = el('libraryHeroArt');
+    if (!heroArt) return;
+    var modeNow = layoutMode();
+    var showHeroArt = modeNow === 'showcase-rail' || modeNow === 'dashboard-tiles';
+    if (!showHeroArt) {
+      if (!heroArt.hidden) heroArt.hidden = true;
+      return;
+    }
+    var app = picked();
+    var card = el('game-container-' + selected);
+    if (card && card.parentNode !== el('game-grid')) card = null;
+    var coverImg = card && typeof card.querySelector === 'function' ? card.querySelector('img') : null;
+    var coverSrc = (coverImg && (coverImg.getAttribute && coverImg.getAttribute('src') || coverImg.src)) || (app ? cachedCover(app) : '') || '';
+    if (coverSrc) {
+      if (coverSrc !== lastHeroArtSrc) {
+        lastHeroArtSrc = coverSrc;
+        if (typeof heroArt.setAttribute === 'function') heroArt.setAttribute('src', coverSrc);
+        else heroArt.src = coverSrc;
+      }
+      if (heroArt.hidden) heroArt.hidden = false;
+    } else if (!heroArt.hidden) {
+      heroArt.hidden = true;
+    }
+  }
+  function scheduleHeroArt() {
+    clearTimeout(heroArtTimer);
+    var modeNow = layoutMode();
+    if (modeNow !== 'showcase-rail' && modeNow !== 'dashboard-tiles') {
+      var heroArt = el('libraryHeroArt');
+      if (heroArt && !heroArt.hidden) heroArt.hidden = true;
+      return;
+    }
+    heroArtTimer = setTimeout(syncHeroArtNow, 75);
+  }
+  function setTextIfChanged(node, text) {
+    if (node && node.textContent !== text) node.textContent = text;
+  }
+  function updateSelection(deferArt) {
     var app = picked(), r = record();
-    el('libraryTitle').setAttribute('data-i18n-skip', String(!!app));
-    el('libraryTitle').textContent = app ? app.title : 'Your library';
-    el('libraryPlay').textContent = app && Number(host.currentGame) === app.id ? 'Resume' : 'Play';
+    var titleEl = el('libraryTitle');
+    titleEl.setAttribute('data-i18n-skip', String(!!app));
+    setTextIfChanged(titleEl, app ? app.title : 'Your library');
+    var playEl = el('libraryPlay');
+    setTextIfChanged(playEl, app && Number(host.currentGame) === app.id ? 'Resume' : 'Play');
     // Availability is advisory. Play never wakes a PC or waits for a probe.
-    el('libraryPlay').disabled = !app;
-    el('libraryWake').disabled = !!wakeScope;
-    el('libraryFavorite').disabled = !app || busy;
-    el('libraryFavorite').textContent = app && r.favorites.indexOf(app.id) !== -1 ? '★ Favorite' : '☆ Favorite';
-    el('libraryFavorite').setAttribute('aria-pressed', !!app && r.favorites.indexOf(app.id) !== -1);
-    el('libraryProfile').disabled = !app || busy;
-    el('libraryProfile').textContent = app && typeof StreamProfiles !== 'undefined' &&
-      StreamProfiles.hasGame(String(host.serverUid), app.id) ? 'Profile ●' : 'Profile';
-    el('libraryRefresh').disabled = false;
-    el('quitRunningAppBtn').style.display = host.online && Number(host.currentGame) > 0 ? '' : 'none';
+    var playDisabled = !app;
+    if (playEl.disabled !== playDisabled) playEl.disabled = playDisabled;
+    var wakeEl = el('libraryWake');
+    if (wakeEl.disabled !== !!wakeScope) wakeEl.disabled = !!wakeScope;
+    var favEl = el('libraryFavorite');
+    var favDisabled = !app || busy;
+    if (favEl.disabled !== favDisabled) favEl.disabled = favDisabled;
+    var isFav = !!app && r.favorites.indexOf(app.id) !== -1;
+    setTextIfChanged(favEl, isFav ? '★ Favorite' : '☆ Favorite');
+    favEl.setAttribute('aria-pressed', isFav);
+    var profEl = el('libraryProfile');
+    if (profEl.disabled !== favDisabled) profEl.disabled = favDisabled;
+    setTextIfChanged(profEl, app && typeof StreamProfiles !== 'undefined' &&
+      StreamProfiles.hasGame(String(host.serverUid), app.id) ? 'Profile ●' : 'Profile');
+    if (el('libraryRefresh').disabled) el('libraryRefresh').disabled = false;
+    var quitDisplay = host.online && Number(host.currentGame) > 0 ? '' : 'none';
+    if (el('quitRunningAppBtn').style.display !== quitDisplay) el('quitRunningAppBtn').style.display = quitDisplay;
     var card = el('game-container-' + selected);
     if (card && card.parentNode !== el('game-grid')) card = null;
     if (selectedCard !== card) {
@@ -425,31 +477,12 @@ var ConsoleLibrary = (function() {
     }
     if (card && !card.classList.contains('hovered')) card.classList.toggle('hovered', true);
     if (card && card.tabIndex !== 0) card.tabIndex = 0;
-    var heroArt = el('libraryHeroArt');
-    if (heroArt) {
-      var modeNow = layoutMode();
-      var showHeroArt = modeNow === 'showcase-rail' || modeNow === 'dashboard-tiles';
-      if (!showHeroArt) {
-        if (!heroArt.hidden) heroArt.hidden = true;
-      } else {
-        var coverImg = card && typeof card.querySelector === 'function' ? card.querySelector('img') : null;
-        var coverSrc = (coverImg && (coverImg.getAttribute && coverImg.getAttribute('src') || coverImg.src)) || (app ? cachedCover(app) : '') || '';
-        if (coverSrc) {
-          if (coverSrc !== lastHeroArtSrc) {
-            lastHeroArtSrc = coverSrc;
-            if (typeof heroArt.setAttribute === 'function') heroArt.setAttribute('src', coverSrc);
-            else heroArt.src = coverSrc;
-          }
-          if (heroArt.hidden) heroArt.hidden = false;
-        } else if (!heroArt.hidden) {
-          heroArt.hidden = true;
-        }
-      }
-    }
+    if (deferArt) scheduleHeroArt();
+    else syncHeroArtNow();
   }
-  function select(appId) {
+  function select(appId, deferArt) {
     if (!active || isInGame || !id(appId) || id(appId) === selected) return;
-    selected = id(appId); record().focus = selected; saveFocus(); updateSelection();
+    selected = id(appId); record().focus = selected; saveFocus(); updateSelection(!!deferArt);
   }
   function list() {
     var r = record(), descending = el('sortAppsListSwitch').checked;
@@ -614,7 +647,7 @@ var ConsoleLibrary = (function() {
     if (typeof card.scrollIntoView === 'function') {
       if (isHorizontalLayout()) {
         if (!(typeof grid.clientWidth === 'number' && grid.clientWidth > 0 && typeof grid.scrollWidth === 'number' && grid.scrollWidth <= grid.clientWidth)) {
-          card.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'auto' });
+          card.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'auto' });
         }
       } else {
         card.scrollIntoView({ block: 'nearest', behavior: 'auto' });
@@ -640,7 +673,7 @@ var ConsoleLibrary = (function() {
       } else {
         nextIndex = Math.max(0, Math.min(cards.length - 1, index + dx));
       }
-      select(cards[nextIndex].dataset.appId); focusCards();
+      select(cards[nextIndex].dataset.appId, true); focusCards();
       return;
     }
     var columns = gridColumns(grid);
@@ -652,7 +685,7 @@ var ConsoleLibrary = (function() {
         var rowEnd = Math.min(cards.length - 1, rowStart + columns - 1);
         var nextTile = Math.max(rowStart, Math.min(rowEnd, index + dx));
         preferredCol = nextTile % columns;
-        select(cards[nextTile].dataset.appId); focusCards();
+        select(cards[nextTile].dataset.appId, true); focusCards();
         return;
       }
       if (dy !== 0) {
@@ -661,13 +694,13 @@ var ConsoleLibrary = (function() {
         var maxRow = Math.floor((cards.length - 1) / columns);
         targetRow = Math.max(0, Math.min(maxRow, targetRow));
         var dest = Math.min(cards.length - 1, targetRow * columns + Math.min(columns - 1, preferredCol));
-        select(cards[dest].dataset.appId); focusCards();
+        select(cards[dest].dataset.appId, true); focusCards();
         return;
       }
     }
     if (dy < 0 && index < columns) { navFromGrid(cards[index]); return; }
     var target = dy ? Math.max(0,Math.min(cards.length-1,index+dy*columns)) : Math.max(Math.floor(index/columns)*columns,Math.min(cards.length-1,Math.floor(index/columns)*columns+columns-1,index+dx));
-    select(cards[target].dataset.appId); focusCards();
+    select(cards[target].dataset.appId, true); focusCards();
   }
   function pageStep(delta) {
     if (isHorizontalLayout()) move(delta * 4, 0);
@@ -900,6 +933,7 @@ var ConsoleLibrary = (function() {
     if (!pc || isDialogOpen || document.hidden) return Promise.resolve();
     cancel(); stopPollingHosts(); stopSubnetScanner();
     clearTimeout(launchTimer); launchTimer = 0; launchPending = false;
+    clearTimeout(heroArtTimer); heroArtTimer = 0;
     host = pc; api = pc; active = true; busy = checking = false;
     prefs.preferred = String(pc.serverUid); filter = 'all';
     var r = record(); apps = cleanApps(pc._memCachedApplist || r.apps);
@@ -926,7 +960,7 @@ var ConsoleLibrary = (function() {
     pause: pause, resume: resume,
     open: open, ready: ready, hide: hide, suspend: suspend, visible: function() { return active; },
     move: move, pageStep: pageStep, select: select, selectedId: function() { return selected; },
-    onThemeLayoutChange: onThemeLayoutChange,
+    onThemeLayoutChange: onThemeLayoutChange, flushHeroArt: syncHeroArtNow,
     focusCards: focusCards, focusNav: focusNav, navMove: navMove,
     __testSeed: function(pc, list, initialId) { host = pc; apps = list; selected = initialId || (list[0] ? list[0].id : 0); active = true; preferredCol = null; updateSelection(); },
     acceptNav: function() { var names = controls(); if (names.length) el(names[Math.max(0,Math.min(navIndex,names.length-1))]).click(); },
