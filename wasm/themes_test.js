@@ -99,7 +99,7 @@ function loadThemes(options = {}) {
   const {api} = loadThemes();
   assert.strictEqual(api.KEY, 'vibelight.theme.v1');
   assert.strictEqual(api.DEFAULT, 'midnight');
-  assert.deepStrictEqual(Array.from(api.THEMES), ['classic', 'midnight', 'emerald', 'prism']);
+  assert.deepStrictEqual(Array.from(api.THEMES), ['midnight', 'emerald', 'prism', 'classic']);
 
   for (const id of ['classic', 'midnight', 'emerald', 'prism']) {
     assert.strictEqual(api.valid(id), true, id + ' must be valid');
@@ -276,9 +276,11 @@ function loadThemes(options = {}) {
   assert.strictEqual(html.split('id="themeBtn"').length - 1, 1, 'one themeBtn in header');
   assert.strictEqual(html.split('id="themeMenu"').length - 1, 1, 'one themeMenu in header');
   assert.strictEqual(html.split('id="themeSettingsBtn"').length - 1, 1, 'one themeSettingsBtn in settings');
-  for (const id of ['classic', 'midnight', 'emerald', 'prism']) {
+  for (const id of ['midnight', 'emerald', 'prism', 'classic']) {
     assert(html.includes('id="theme-' + id + '"'), 'theme radio option ' + id + ' in markup');
   }
+  const menuOrder = [...html.matchAll(/id="theme-(midnight|emerald|prism|classic)"/g)].map(m => m[1]);
+  assert.deepStrictEqual(menuOrder, ['midnight', 'emerald', 'prism', 'classic'], 'Classic is last in #themeMenu');
   const about = html.slice(html.indexOf('id="aboutSettings"'), html.indexOf('Information and help'));
   assert(about.indexOf('id="languageSettingsBtn"') > 0 &&
     about.indexOf('id="languageSettingsBtn"') < about.indexOf('id="themeSettingsBtn"') &&

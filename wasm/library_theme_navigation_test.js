@@ -346,6 +346,27 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   emptyPrism.lib.navMove('down');
   assert.strictEqual(emptyPrism.getView(), 'AppsNav');
   assert.strictEqual(emptyPrism.getFocused(), 'libraryAll', 'empty Prism header Down escapes to filters');
+  // Live preview (apply WITHOUT choose/persisting) must sync grid/panel display in ALL directions
+  const prevFromMid = loadLibraryHarness('midnight', 6, 3);
+  prevFromMid.themes.apply('classic');
+  assert.strictEqual(prevFromMid.nodes['game-grid'].style.display, 'grid', 'previewing classic from midnight switches to grid immediately');
+  assert.strictEqual(prevFromMid.nodes['console-panel'].style.display, 'block', 'previewing classic from midnight switches panel to block');
+  prevFromMid.themes.apply('emerald');
+  assert.strictEqual(prevFromMid.nodes['game-grid'].style.display, 'grid', 'previewing emerald from midnight uses grid');
+  prevFromMid.themes.apply('prism');
+  assert.strictEqual(prevFromMid.nodes['game-grid'].style.display, 'flex', 'previewing prism uses flex');
+  assert.strictEqual(prevFromMid.nodes['console-panel'].style.display, 'contents', 'previewing prism uses contents');
+  prevFromMid.themes.apply('midnight');
+  assert.strictEqual(prevFromMid.nodes['game-grid'].style.display, 'flex', 'rollback to midnight restores flex');
+  assert.strictEqual(prevFromMid.nodes['console-panel'].style.display, 'contents', 'rollback to midnight restores contents');
+
+  const prevFromClassic = loadLibraryHarness('classic', 6, 3);
+  prevFromClassic.themes.apply('midnight');
+  assert.strictEqual(prevFromClassic.nodes['game-grid'].style.display, 'flex', 'previewing midnight from classic switches to flex immediately');
+  assert.strictEqual(prevFromClassic.nodes['console-panel'].style.display, 'contents', 'previewing midnight from classic switches panel to contents');
+  prevFromClassic.themes.apply('classic');
+  assert.strictEqual(prevFromClassic.nodes['game-grid'].style.display, 'grid', 'rollback to classic restores grid');
+  assert.strictEqual(prevFromClassic.nodes['console-panel'].style.display, 'block', 'rollback to classic restores block');
 }
 
 console.log('library_theme_navigation_test: rail, carousel, dashboard-tiles and classic navigation PASS');

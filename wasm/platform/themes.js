@@ -4,7 +4,7 @@ var VibeLightThemes = (function() {
   'use strict';
   var KEY = 'vibelight.theme.v1';
   var DEFAULT = 'midnight';
-  var THEMES = ['classic', 'midnight', 'emerald', 'prism'];
+  var THEMES = ['midnight', 'emerald', 'prism', 'classic'];
   var LABELS = {
     classic: 'Classic',
     midnight: 'Midnight',

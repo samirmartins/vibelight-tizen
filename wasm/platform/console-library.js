@@ -190,32 +190,35 @@ var ConsoleLibrary = (function() {
   var FILTER_CONTROLS = ['libraryAll', 'libraryFavorites', 'libraryRecent', 'libraryRefresh'];
   var preferredCol = null;
 
-  function layoutMode() {
+  function layoutMode(explicitMode) {
+    if (explicitMode) return explicitMode;
+    var attr = document && document.documentElement && typeof document.documentElement.getAttribute === 'function'
+      ? document.documentElement.getAttribute('data-library-layout') : null;
+    if (attr) return attr;
     if (typeof VibeLightThemes !== 'undefined' && VibeLightThemes && typeof VibeLightThemes.layoutMode === 'function') {
       return VibeLightThemes.layoutMode();
     }
-    var attr = document && document.documentElement && typeof document.documentElement.getAttribute === 'function'
-      ? document.documentElement.getAttribute('data-library-layout') : null;
-    return attr || 'grid-classic';
+    return 'grid-classic';
   }
-  function isHorizontalLayout() {
-    var mode = layoutMode();
+  function isHorizontalLayout(explicitMode) {
+    var mode = layoutMode(explicitMode);
     return mode === 'showcase-rail' || mode === 'carousel';
   }
-  function syncGridDisplay() {
+  function syncGridDisplay(explicitMode) {
+    var horiz = isHorizontalLayout(explicitMode);
     var grid = el('game-grid');
-    if (grid && grid.style) grid.style.display = isHorizontalLayout() ? 'flex' : 'grid';
+    if (grid && grid.style) grid.style.display = horiz ? 'flex' : 'grid';
     var panel = el('console-panel');
-    if (panel && panel.style) panel.style.display = isHorizontalLayout() ? 'contents' : 'block';
+    if (panel && panel.style) panel.style.display = horiz ? 'contents' : 'block';
   }
-  function onThemeLayoutChange() {
+  function onThemeLayoutChange(explicitMode) {
     if (!active || isInGame) return;
     preferredCol = null;
-    syncGridDisplay();
+    syncGridDisplay(explicitMode);
     updateSelection();
     var card = el('game-container-' + selected);
     if (card && card.parentNode === el('game-grid') && typeof card.scrollIntoView === 'function') {
-      card.scrollIntoView(isHorizontalLayout()
+      card.scrollIntoView(isHorizontalLayout(explicitMode)
         ? { inline: 'center', block: 'nearest', behavior: 'auto' }
         : { block: 'nearest', behavior: 'auto' });
     }
