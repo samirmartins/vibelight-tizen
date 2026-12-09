@@ -6,7 +6,7 @@ This is the Markdown installation reference. The illustrated guide is online in
 [English](https://samirmartins.github.io/vibelight-tizen/?lang=en#install),
 [Português (Brasil)](https://samirmartins.github.io/vibelight-tizen/pt-br/?lang=pt-br#install)
 and [Español](https://samirmartins.github.io/vibelight-tizen/es/?lang=es#install).
-It covers [v4.0.8](https://github.com/samirmartins/vibelight-tizen/releases/tag/v4.0.8).
+It covers [v5.0.0](https://github.com/samirmartins/vibelight-tizen/releases/tag/v5.0.0).
 
 ## Apps2Samsung (recommended)
 
@@ -15,19 +15,18 @@ It covers [v4.0.8](https://github.com/samirmartins/vibelight-tizen/releases/tag/
 3. Download [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung/releases/latest), open it, and select the TV or enter its IP address.
 4. Select your downloaded `.wgt` and follow the signing/installation prompts. The option's name varies by Apps2Samsung version. Sign in to Samsung if requested.
 
-Choose the build that suits your TV:
-
-- **Normal:** does not request TV panel Game Mode. Recommended, with the TV's [picture processing](TV-PICTURE-SETTINGS.md) turned off.
-- **ForceGM:** requests TV panel Game Mode; support depends on the TV and firmware.
+Starting in v5.0.0, VibeLight ships a single release package (`VibeLight-v5.0.0-samirmartins.wgt`).
+The separate ForceGM variant has been discontinued. For the lowest latency, turn off the TV's
+[picture processing](TV-PICTURE-SETTINGS.md) or enable Game Mode directly on the TV.
 
 The in-app **Ultra-low video latency** setting (called **Game Mode** in v4.0.2)
-controls the decoder and is separate from ForceGM's panel request. It defaults
-to **OFF**, including with ForceGM. It can be unstable on some TVs/system
-versions; leave it off on the previously tested Tizen 9 configuration.
+controls the decoder and defaults to **OFF**. It can be unstable on some TVs/system
+versions (a compatibility warning is shown on Tizen 9.0+); leave it off on the
+previously tested Tizen 9 configuration.
 
 ### Updates
 
-Normal and ForceGM share the same application identity. Updates preserve settings
+Updates from previous Normal or ForceGM releases share the same application identity. Updates preserve settings
 and pairing only when the author certificate remains compatible and the installer
 does not uninstall the app. Reuse your Apps2Samsung signing profile and existing
 author certificate. Review automatic recovery after a certificate/install error:

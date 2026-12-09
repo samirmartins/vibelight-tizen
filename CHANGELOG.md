@@ -7,6 +7,47 @@ the history of [brightcraft/moonlight-tizen](https://github.com/brightcraft/moon
 kept here so the trail back is not lost. The version numbering restarts at v2.0.0 for
 that reason: the two lines are separate and should never be read as one.
 
+## v5.0.0
+
+Released 2026-12-08. Changes since v4.0.8. See the
+[release notes](RELEASE_NOTES.md) for the concise summary.
+
+### Added
+
+- Four configurable menu themes (**Midnight** default, **Emerald**, **Prism** and **Classic** last)
+  with live preview in the header selector and *Settings → General and about → Preferences → Theme*,
+  rollback on Back, persistence in `localStorage` and full EN / PT-BR / ES translations.
+- Distinct console-style Library layouts and D-pad/gamepad navigation per theme:
+  - **Midnight (`showcase-rail`):** horizontal square cover rail at the top with infinite wrapping
+    when overflowing and a spacious lower hero showcase with focused game artwork.
+  - **Emerald (`dashboard-tiles`):** 2-panel split dashboard with a sticky left spotlight sidebar
+    (artwork + stacked actions) and a 3-column tile grid with column memory and pinned header.
+  - **Prism (`carousel`):** centered horizontal square-art carousel with infinite wrapping, floating
+    title above and borderless bottom action/filter dock.
+  - **Classic (`grid-classic`):** preserves the v4.0.8 6-column library grid and classic colors.
+- **Lunar Titanium** visual identity: new vector and PNG TV launcher icon with the `VIBELIGHT`
+  wordmark, plus theme-adaptive header mark and startup splash accents.
+- Cohesive theming for the in-game menu (`#streamOverlayPanel`), stream startup panel
+  (`#streamStartupPanel`), controller mapping dialog, profile popup, diagnostics, danger rows,
+  privacy notices, snackbars, tooltips and IP inputs.
+- Midnight-themed trilingual visual guide website (`docs/`), refreshed `v5.0.0` screenshots
+  (including a 4-theme showcase) and updated README interface animation.
+
+### Changed
+
+- Discontinued the separate ForceGM package variant; v5.0.0 ships a single `.wgt` build that updates
+  seamlessly over previous Normal or ForceGM installations with a compatible author certificate.
+- Removed the trailing `· Normal` variant suffix from *General and about → System information*.
+- Expanded the *Ultra-low video latency* compatibility warning check from `=== 9.0` to `>= 9.0` so
+  Tizen 9.0 and newer releases display the warning consistently.
+- Optimized game-to-game D-pad responsiveness by removing focus size reflows, replacing blurred focus
+  halos and multi-radial page gradients with zero-blur rings and lightweight linear gradients,
+  using `inline: 'nearest'` scrolling, caching 2D grid column counts and debouncing hero artwork
+  updates during rapid navigation.
+- Kept `#main-header` pinned (`position: sticky`) while scrolling in Emerald and other Library views.
+- Native WASM, streaming transport, EMSS video plane, audio pipeline, gamepad publication and the
+  9-line performance overlay (`wasm/frozen-sources.json`) remain untouched.
+
 ## v4.0.8
 
 Released 2026-11-29. Changes since v4.0.7. See the

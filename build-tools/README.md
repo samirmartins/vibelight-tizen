@@ -96,35 +96,23 @@ node wasm/embind_string_test.js --artifact /path/to/moonlight-wasm.js
 python3 build-tools/verify-embind-wgt.py /path/to/candidate.wgt
 ```
 
-## ForceGM
+## Single release package (ForceGM discontinued in v5.0.0)
 
-Same code as Normal; ForceGM only adds the panel Game Mode request to `config.xml`:
-
-```xml
-<tizen:metadata key="http://samsung.com/tv/metadata/use.game.mode" value="true"/>
-```
-
-```bash
-docker build --ulimit nofile=1024:524288 --build-arg FORCE_GAME_MODE=1 \
-  -f build-tools/Dockerfile.package -t moonlight-wgt-forcegm .
-```
-
-It is independent of the in-app **Ultra-low video latency** switch, which defaults
-off (also with ForceGM) and can be unstable on some TVs. Both variants share IDs;
-updating without losing settings also needs a compatible author identity.
+Starting in v5.0.0, releases ship only the standard `VibeLight-v<version>-samirmartins.wgt` package.
+The optional `FORCE_GAME_MODE=1` build argument remains documented for historical reference only;
+normal release builds do not inject `use.game.mode` into `config.xml`.
 
 ## Widget checks
 
 ```bash
 python3 build-tools/verify-widgets.py \
   VibeLight-v<version>-samirmartins.wgt \
-  VibeLight-v<version>-samirmartins-ForceGM.wgt \
   --author-cert /path/to/public-author.der
 ```
 
-Checks version/IDs, public author identity, ForceGM metadata and variant payload
-equality. It does not replace signature coverage checks, a privacy review or a
-TV installation test.
+Checks version/IDs, public author identity and absence of ForceGM metadata (an optional second
+ForceGM archive path can still be passed for legacy comparisons). It does not replace signature
+coverage checks, a privacy review or a TV installation test.
 
 ## Release signing
 
@@ -138,8 +126,8 @@ Info shows Build: Unavailable.
 
 ## Documentation
 
-[CHANGELOG.md](../CHANGELOG.md#v408) and [RELEASE_NOTES.md](../RELEASE_NOTES.md)
-describe v4.0.8. The online [visual guide](https://samirmartins.github.io/vibelight-tizen/)
+[CHANGELOG.md](../CHANGELOG.md#v500) and [RELEASE_NOTES.md](../RELEASE_NOTES.md)
+describe v5.0.0. The online [visual guide](https://samirmartins.github.io/vibelight-tizen/)
 covers the same release. Keep published changelog sections intact. `metadata.published` in
 `build-docs.cjs` is the single published version: `docs-test.cjs` requires
 README, INSTALLATION, this section, RELEASE_NOTES, the CHANGELOG and the site to

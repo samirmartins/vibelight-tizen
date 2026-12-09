@@ -63,7 +63,10 @@ function checkRelease(published,docs){
  assert(docs['INSTALLATION.md'].includes('It covers [v'+published+']('+tag+').'),'INSTALLATION.md covers the published release');
  const tools=docs['build-tools/README.md'];
  assert(tools.includes('(../CHANGELOG.md#'+anchor+')')&&tools.includes('describe v'+published+'.'),'build-tools/README.md describes the published release');
- assert.equal(docs['RELEASE_NOTES.md'].split('\n')[0],'# Moonlight Tizen v'+published,'RELEASE_NOTES.md title');
+ assert.equal(docs['RELEASE_NOTES.md'].split('\n')[0],'# VibeLight Tizen v'+published,'RELEASE_NOTES.md title');
+ assert(!/\*\*ForceGM:\*\*/.test(docs['RELEASE_NOTES.md']),'RELEASE_NOTES.md does not advertise ForceGM download');
+ assert(!/\*\*ForceGM:\*\*/.test(docs['INSTALLATION.md']),'INSTALLATION.md does not advertise ForceGM download');
+ assert(!/\*\*ForceGM\*\*/.test(docs['README.md']),'README.md does not advertise ForceGM download');
  assert(new RegExp('^## v'+published.replace(/\./g,'\\.')+'$','m').test(docs['CHANGELOG.md']),'CHANGELOG.md section for the published release');
 }
 const releaseFiles=['res/config.xml','CMakeLists.txt','README.md','INSTALLATION.md','build-tools/README.md','RELEASE_NOTES.md','CHANGELOG.md'];

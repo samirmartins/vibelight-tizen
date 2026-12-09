@@ -18,9 +18,9 @@ Samsung TV with **Tizen 5.5+**, a compatible gamepad, and a PC running
 [VibeShine](https://github.com/Nonary/VibeShine) or
 [Sunshine](https://app.lizardbyte.dev/Sunshine/).
 
-1. [Download a WGT](https://github.com/samirmartins/vibelight-tizen/releases/latest).
-   **Normal** does not request panel Game Mode; **ForceGM** does. For the lowest latency, turn off the TV's
-   [picture processing](TV-PICTURE-SETTINGS.md) (or turn on the TV's Game Mode); with that, Normal works very well.
+1. [Download the WGT](https://github.com/samirmartins/vibelight-tizen/releases/latest) (`VibeLight-v5.0.0-samirmartins.wgt`).
+   Starting in v5.0.0, VibeLight ships a single package (ForceGM has been discontinued). For the lowest latency, turn off the TV's
+   [picture processing](TV-PICTURE-SETTINGS.md) or turn on Game Mode on the TV.
 2. [Install and pair the PC](INSTALLATION.md). Preserve the signing profile when
    updating; uninstalling can remove pairing and preferences.
 3. Select a game and Play. Resume reconnects to a running app; Guide/Home opens
@@ -36,17 +36,18 @@ Illustrated setup, controller mapping and searchable answers. Settings →
 General & about → Guide and help opens a QR code for your phone and an offline
 controls reference on the TV.
 
-**Latest release: [v4.0.8](https://github.com/samirmartins/vibelight-tizen/releases/tag/v4.0.8)** ·
-[Changelog](CHANGELOG.md#v408) · [Release notes](RELEASE_NOTES.md).
+**Latest release: [v5.0.0](https://github.com/samirmartins/vibelight-tizen/releases/tag/v5.0.0)** ·
+[Changelog](CHANGELOG.md#v500) · [Release notes](RELEASE_NOTES.md).
 
 ## Interface
 
-![VibeLight 4.0.8 interface: library in English, Brazilian Portuguese and Spanish, settings, diagnosis and A/B comparison, controls, guide and Wake and play](docs/images/interface.gif)
+![VibeLight 5.0.0 interface: Midnight showcase rail, Prism horizontal carousel, Emerald split dashboard, Classic grid, live theme selector, stream startup panel and Midnight in-game menu with 9 shortcuts](docs/images/interface.gif)
 
 Artificial PC, game and session data · [Image credits and licenses](docs/images/ATTRIBUTION.md).
 
 ## Features
 
+- **Four visual themes & console-style Library layouts:** **Midnight** (default horizontal rail + hero showcase), **Emerald** (2-panel split dashboard with pinned header), **Prism** (horizontal square carousel + bottom dock) and **Classic** (preserved grid), with live preview, adaptive **Lunar Titanium** branding, and themed in-game menu and stream startup panel.
 - **Wake and play:** with the PC off, Play offers to turn it on over the network (Wake-on-LAN, if the PC is set up for it) and starts the game when it answers. Choose Ask, Wake and play, or Try to play anyway in Settings → PCs and library.
 - Six settings categories: Picture, Sound, Controls, PCs and library, Diagnosis,
   General and about. English, Brazilian Portuguese and Spanish menus.
@@ -58,8 +59,8 @@ Artificial PC, game and session data · [Image credits and licenses](docs/images
 - Defaults: H.264, 1080p, 60 FPS, 30 Mbps; frame pacing ON, rumble ON, mouse mode OFF.
   The adaptive audio buffer has a default 100 ms ceiling, not fixed 100 ms latency.
 - Experimental 120 FPS on TVs that support it.
-- Ultra-low video latency is separate from ForceGM and may be unstable on some
-  TVs/system versions. It remains OFF by default, including with ForceGM.
+- Ultra-low video latency may be unstable on some TVs/system versions (a compatibility
+  warning is shown on Tizen 9.0+). It remains OFF by default.
 
 ## Development and feedback
 
@@ -71,7 +72,7 @@ For a playback issue, optionally enable Statistics in that game, leave the
 session, then read Settings → Diagnosis → Last diagnosis or History. Recording
 is local; sharing a redacted screenshot in an issue is a separate, manual choice.
 Keep private network details and signing credentials out of screenshots and logs.
-Include the version, variant and build from General & about → System information.
+Include the version and build from General & about → System information.
 To remove one local diagnosis, open its record and choose Delete diagnosis.
 
 ## Credits

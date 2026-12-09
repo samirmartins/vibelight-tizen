@@ -43,7 +43,7 @@ def read_widget(path, expected, author, force):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('normal', type=Path)
-    parser.add_argument('forcegm', type=Path)
+    parser.add_argument('forcegm', nargs='?', type=Path, default=None)
     parser.add_argument('--config', type=Path, default=Path('res/config.xml'))
     parser.add_argument('--author-cert', type=Path, required=True, help='Expected public author certificate in DER format')
     args = parser.parse_args()
@@ -51,6 +51,9 @@ def main():
     author = args.author_cert.read_bytes()
     require(bool(author), 'Expected author certificate is empty')
     normal_files, normal_config = read_widget(args.normal, expected, author, False)
+    if args.forcegm is None:
+        print('Widget OK: version, application identity and expected author certificate.')
+        return
     force_files, force_config = read_widget(args.forcegm, expected, author, True)
     require(normal_files == force_files, 'Variant payloads differ outside config and signatures')
     for config in (normal_config, force_config):
