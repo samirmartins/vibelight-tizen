@@ -7,7 +7,7 @@
 /* ---- Midnight: ambient glass, cobalt pulse ---- */
 html[data-theme="midnight"] {
   --vl-bg: #060a14;
-  --vl-ambient: radial-gradient(1200px 520px at 50% -8%, rgba(46, 98, 206, .34), rgba(46, 98, 206, 0) 70%), radial-gradient(700px 360px at 88% 0%, rgba(255, 176, 64, .07), rgba(255, 176, 64, 0) 70%);
+  --vl-ambient: linear-gradient(180deg, #0d1a38 0%, #060a14 52%);
   --vl-header-color: #0a1124;
   --vl-header-image: linear-gradient(180deg, #0f1a38, #0a1124);
   --vl-header-size: auto;
@@ -34,7 +34,7 @@ html[data-theme="midnight"] {
   --vl-selected-image: linear-gradient(180deg, #0a58c4, #08378a);
   --vl-selected-border: #4da3ff;
   --vl-focus: #ffffff;
-  --vl-halo: 0 0 22px rgba(56, 152, 255, .55);
+  --vl-halo: 0 0 0 3px rgba(56, 152, 255, .65);
   --vl-dialog: #0d1630;
   --vl-dialog-shadow: inset 0 1px 0 rgba(165, 208, 255, .22), 0 0 0 1px rgba(77, 163, 255, .35), 0 18px 60px rgba(0, 0, 0, .7), 0 0 28px rgba(0, 112, 243, .35);
   --vl-menu: #0f1a38;
@@ -48,7 +48,7 @@ html[data-theme="midnight"] {
 /* ---- Emerald: carbon and bright green tiles ---- */
 html[data-theme="emerald"] {
   --vl-bg: #0b0d0c;
-  --vl-ambient: radial-gradient(1100px 480px at 20% -10%, rgba(16, 124, 16, .30), rgba(16, 124, 16, 0) 70%);
+  --vl-ambient: linear-gradient(180deg, #0c1f14 0%, #0b0d0c 46%);
   --vl-header-color: #0d100e;
   --vl-header-image: linear-gradient(180deg, #131715, #0d100e);
   --vl-header-size: auto;
@@ -75,7 +75,7 @@ html[data-theme="emerald"] {
   --vl-selected-image: linear-gradient(180deg, #14891a, #0d6a0f);
   --vl-selected-border: #47e65c;
   --vl-focus: #5cff70;
-  --vl-halo: 0 8px 24px rgba(16, 124, 16, .45);
+  --vl-halo: 0 0 0 3px rgba(71, 230, 92, .55);
   --vl-dialog: #101412;
   --vl-dialog-shadow: inset 0 3px 0 #47e65c, 0 0 0 1px rgba(71, 230, 92, .30), 0 18px 60px rgba(0, 0, 0, .75), 0 0 22px rgba(16, 124, 16, .35);
   --vl-menu: #131815;
@@ -89,7 +89,7 @@ html[data-theme="emerald"] {
 /* ---- Prism: dual neon slate ---- */
 html[data-theme="prism"] {
   --vl-bg: #111319;
-  --vl-ambient: radial-gradient(760px 420px at 0% -6%, rgba(0, 212, 245, .20), rgba(0, 212, 245, 0) 70%), radial-gradient(760px 420px at 100% -6%, rgba(255, 59, 78, .20), rgba(255, 59, 78, 0) 70%);
+  --vl-ambient: linear-gradient(135deg, #0d202b 0%, #111319 48%, #22111a 100%);
   --vl-header-color: #12151c;
   --vl-header-image: linear-gradient(90deg, #00d4f5, #ff3b4e), linear-gradient(180deg, #181c25, #12151c);
   --vl-header-size: 100% 2px, auto;
@@ -116,7 +116,7 @@ html[data-theme="prism"] {
   --vl-selected-image: linear-gradient(180deg, #00829c, #005b6f);
   --vl-selected-border: #00e1ff;
   --vl-focus: #00e1ff;
-  --vl-halo: 0 6px 20px rgba(0, 225, 255, .38);
+  --vl-halo: 0 0 0 3px rgba(0, 225, 255, .60);
   --vl-dialog: #151922;
   --vl-dialog-shadow: inset 0 2px 0 rgba(0, 225, 255, .9), 0 0 0 1px rgba(0, 225, 255, .28), 0 18px 60px rgba(0, 0, 0, .7), 0 0 26px rgba(255, 59, 78, .22);
   --vl-menu: #181c26;

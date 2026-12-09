@@ -189,6 +189,16 @@ var ConsoleLibrary = (function() {
   var ACTION_CONTROLS = ['libraryWake', 'libraryPlay', 'libraryFavorite', 'libraryProfile'];
   var FILTER_CONTROLS = ['libraryAll', 'libraryFavorites', 'libraryRecent', 'libraryRefresh'];
   var preferredCol = null;
+  var cachedColumns = null;
+  var lastHeroArtSrc = '';
+  if (typeof window !== 'undefined' && window && typeof window.addEventListener === 'function') {
+    window.addEventListener('resize', function() { cachedColumns = null; });
+  }
+  function gridColumns(grid) {
+    if (cachedColumns !== null) return cachedColumns;
+    cachedColumns = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length || 6;
+    return cachedColumns;
+  }
 
   function layoutMode(explicitMode) {
     if (explicitMode) return explicitMode;
@@ -215,6 +225,7 @@ var ConsoleLibrary = (function() {
   function onThemeLayoutChange(explicitMode) {
     if (!active || isInGame) return;
     preferredCol = null;
+    cachedColumns = null;
     syncGridDisplay(explicitMode);
     updateSelection();
     var card = el('game-container-' + selected);
@@ -416,14 +427,23 @@ var ConsoleLibrary = (function() {
     if (card && card.tabIndex !== 0) card.tabIndex = 0;
     var heroArt = el('libraryHeroArt');
     if (heroArt) {
-      var coverImg = card && typeof card.querySelector === 'function' ? card.querySelector('img') : null;
-      var coverSrc = (coverImg && (coverImg.getAttribute && coverImg.getAttribute('src') || coverImg.src)) || (app ? cachedCover(app) : '') || '';
-      if (coverSrc) {
-        if (typeof heroArt.setAttribute === 'function') heroArt.setAttribute('src', coverSrc);
-        else heroArt.src = coverSrc;
-        heroArt.hidden = false;
+      var modeNow = layoutMode();
+      var showHeroArt = modeNow === 'showcase-rail' || modeNow === 'dashboard-tiles';
+      if (!showHeroArt) {
+        if (!heroArt.hidden) heroArt.hidden = true;
       } else {
-        heroArt.hidden = true;
+        var coverImg = card && typeof card.querySelector === 'function' ? card.querySelector('img') : null;
+        var coverSrc = (coverImg && (coverImg.getAttribute && coverImg.getAttribute('src') || coverImg.src)) || (app ? cachedCover(app) : '') || '';
+        if (coverSrc) {
+          if (coverSrc !== lastHeroArtSrc) {
+            lastHeroArtSrc = coverSrc;
+            if (typeof heroArt.setAttribute === 'function') heroArt.setAttribute('src', coverSrc);
+            else heroArt.src = coverSrc;
+          }
+          if (heroArt.hidden) heroArt.hidden = false;
+        } else if (!heroArt.hidden) {
+          heroArt.hidden = true;
+        }
       }
     }
   }
@@ -586,14 +606,19 @@ var ConsoleLibrary = (function() {
     return refreshPending;
   }
   function focusCards() {
-    var cards = Array.from(el('game-grid').children);
+    var grid = el('game-grid');
+    var cards = Array.from(grid.children);
     var card = cards.find(function(node) { return Number(node.dataset.appId) === selected; });
     if (!card) { Navigation.change(Views.AppsNav); focusNav(0); return; }
     focusElement(card);
     if (typeof card.scrollIntoView === 'function') {
-      card.scrollIntoView(isHorizontalLayout()
-        ? { inline: 'center', block: 'nearest', behavior: 'auto' }
-        : { block: 'nearest', behavior: 'auto' });
+      if (isHorizontalLayout()) {
+        if (!(typeof grid.clientWidth === 'number' && grid.clientWidth > 0 && typeof grid.scrollWidth === 'number' && grid.scrollWidth <= grid.clientWidth)) {
+          card.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'auto' });
+        }
+      } else {
+        card.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+      }
     }
   }
   function canWrapHorizontal(grid, count) {
@@ -618,7 +643,7 @@ var ConsoleLibrary = (function() {
       select(cards[nextIndex].dataset.appId); focusCards();
       return;
     }
-    var columns = getComputedStyle(el('game-grid')).gridTemplateColumns.split(' ').filter(Boolean).length || 6;
+    var columns = gridColumns(grid);
     if (mode === 'dashboard-tiles') {
       if (dy < 0 && index < columns) { navFromGrid(cards[index], 'filters'); return; }
       if (dx < 0 && index % columns === 0) { navFromGrid(cards[index], 'actions'); return; }

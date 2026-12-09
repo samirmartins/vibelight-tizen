@@ -428,4 +428,35 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   assert(libCss.includes('grid-column: 1') && libCss.includes('grid-column: 2'), 'Emerald defines 2-column split dashboard CSS');
 }
 
+// 11. D-pad performance contract: no focus geometry reflow, zero-blur focus halo, lightweight linear ambient, cached columns, gated heroArt
+{
+  const libCss = fs.readFileSync('wasm/static/css/console-library.css', 'utf8');
+  const hoveredRules = [...libCss.matchAll(/\.console-card\.hovered[^{]*\{([^}]*)\}/g)].map(m => m[1]);
+  for (const body of hoveredRules) {
+    assert(!/(?:^|;)\s*(?:width|height|flex)\s*:/.test(body), 'focused card must not mutate width/height/flex (causes D-pad reflow): ' + body);
+  }
+
+  const themeCss = fs.readFileSync('wasm/static/css/themes.css', 'utf8');
+  assert(!/--vl-ambient:\s*[^;]*radial-gradient/.test(themeCss), 'ambient uses lightweight linear-gradient instead of expensive radial-gradients');
+  const halos = [...themeCss.matchAll(/--vl-halo:\s*([^;]+);/g)].map(m => m[1].trim());
+  assert.strictEqual(halos.length, 3);
+  for (const halo of halos) {
+    assert(halo.startsWith('0 0 0 '), 'focus halo uses zero-blur crisp ring for instant TV repaints: ' + halo);
+  }
+
+  // Hero artwork is skipped (stays hidden, zero src writes) in classic and prism where it is not shown
+  const pr = loadLibraryHarness('prism', 4, 3);
+  assert.strictEqual(pr.nodes.libraryHeroArt.hidden, true, 'Prism skips decoding hidden hero artwork on D-pad move');
+  assert.strictEqual(pr.nodes.libraryHeroArt.getAttribute('src'), null);
+
+  // 2D grid caches column count across repeated D-pad moves (no getComputedStyle reflow per tap)
+  let styleCalls = 0;
+  const em = loadLibraryHarness('emerald', 7, 3);
+  em.sandbox.getComputedStyle = () => { styleCalls++; return { gridTemplateColumns: '200px 200px 200px' }; };
+  em.lib.move(1, 0);
+  em.lib.move(1, 0);
+  em.lib.move(0, 1);
+  assert.strictEqual(styleCalls, 1, 'column count is computed once and cached across D-pad moves: ' + styleCalls);
+}
+
 console.log('library_theme_navigation_test: rail, carousel, dashboard-tiles and classic navigation PASS');
