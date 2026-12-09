@@ -57,8 +57,8 @@ for (const rule of rules) {
   }
 }
 const withoutNot = bare.replace(/:not\(\.fullscreen\)/g, '');
-assert(!/#(?:performance-stats|connection-warnings|streamOverlay\w*|streamStartupPanel|wasm_module|listener|loadingSpinner|wasmSpinner)\b|\.fullscreen\b|\bcanvas\b|\bvideo\b/.test(withoutNot),
-  'stream surfaces and overlays are untouched');
+assert(!/#(?:performance-stats|connection-warnings|wasm_module|listener|loadingSpinner|wasmSpinner)\b|\.fullscreen\b|\bcanvas\b|\bvideo\b/.test(withoutNot),
+  'stream video plane and performance overlay are untouched');
 const ambient = rules.filter(r => r.selectors.some(s => s.endsWith('#main-content:not(.fullscreen)')));
 assert.strictEqual(ambient.length, 1, 'one ambient rule');
 assert(ambient[0].declarations.some(d => d.property === 'background-image'), 'the ambient is a static gradient');
@@ -132,5 +132,10 @@ assert(rules.some(r => r.selectors.some(s => s.includes('.mdl-snackbar'))), 'sna
 assert(rules.some(r => r.selectors.some(s => s.includes('.mdl-tooltip'))), 'tooltip follows the active theme');
 assert(rules.some(r => r.selectors.some(s => s.includes('.settings-privacy'))), 'privacy notice follows the active theme');
 assert(rules.some(r => r.selectors.some(s => s.includes('#controllerMappingDialog'))), 'controller mapping dialog follows the active theme');
+assert(rules.some(r => r.selectors.some(s => s.includes('#streamOverlayPanel'))), 'in-game menu follows the active theme');
+assert(rules.some(r => r.selectors.some(s => s.includes('#streamStartupPanel'))), 'stream startup panel follows the active theme');
+assert(rules.some(r => r.selectors.some(s => s.includes('#sp-save'))), 'stream profile primary button follows the active theme');
+assert(rules.some(r => r.selectors.some(s => s.includes('.diagnosis-hints'))), 'diagnosis hints follow the active theme');
+assert(rules.some(r => r.selectors.some(s => s.includes('.host-wake-hint'))), 'host wake hint follows the active theme');
 assert(contrast('#ffffff', blocks.midnight['--vl-badge']) >= 7 && blocks.midnight['--vl-badge'] !== blocks.midnight['--vl-header-color'], 'Midnight card badge stands out on dark covers');
 console.log('theme_styles_test: three modern themes, color-only rules, classic and stream surfaces untouched, contrast PASS');
