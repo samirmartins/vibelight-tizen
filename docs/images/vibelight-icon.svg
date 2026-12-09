@@ -1,12 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="VibeLight Icon">
   <defs>
     <radialGradient id="lt-bg" cx="38%" cy="28%" r="78%">
-      <stop offset="0%" stop-color="#1C212B"/>
+      <stop offset="0%" stop-color="#1E2330"/>
       <stop offset="56%" stop-color="#12151C"/>
       <stop offset="100%" stop-color="#0B0D12"/>
     </radialGradient>
-    <radialGradient id="lt-glow" cx="46%" cy="42%" r="40%">
-      <stop offset="0%" stop-color="#94A3B8" stop-opacity="0.22"/>
+    <radialGradient id="lt-glow" cx="68%" cy="28%" r="48%">
+      <stop offset="0%" stop-color="#F43F5E" stop-opacity="0.20"/>
+      <stop offset="55%" stop-color="#00D4F5" stop-opacity="0.10"/>
       <stop offset="100%" stop-color="#0B0D12" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="lt-moon" x1="15%" y1="15%" x2="85%" y2="85%">
@@ -15,12 +16,12 @@
       <stop offset="100%" stop-color="#64748B"/>
     </linearGradient>
     <linearGradient id="lt-arc1" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#94A3B8"/>
-      <stop offset="100%" stop-color="#E2E8F0"/>
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#818CF8"/>
     </linearGradient>
     <linearGradient id="lt-arc2" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.75"/>
-      <stop offset="100%" stop-color="#7DD3FC"/>
+      <stop offset="0%" stop-color="#F43F5E"/>
+      <stop offset="100%" stop-color="#FB923C"/>
     </linearGradient>
   </defs>
   <rect width="512" height="512" fill="url(#lt-bg)"/>

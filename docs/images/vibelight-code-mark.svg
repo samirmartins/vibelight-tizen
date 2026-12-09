@@ -6,12 +6,12 @@
       <stop offset="100%" stop-color="#64748B"/>
     </linearGradient>
     <linearGradient id="ltm-arc1" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#94A3B8"/>
-      <stop offset="100%" stop-color="#E2E8F0"/>
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#818CF8"/>
     </linearGradient>
     <linearGradient id="ltm-arc2" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.75"/>
-      <stop offset="100%" stop-color="#7DD3FC"/>
+      <stop offset="0%" stop-color="#F43F5E"/>
+      <stop offset="100%" stop-color="#FB923C"/>
     </linearGradient>
   </defs>
   <g transform="translate(-14, 14) scale(1.18)" transform-origin="256 256">
