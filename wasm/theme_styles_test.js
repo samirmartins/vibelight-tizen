@@ -147,6 +147,8 @@ assert(libCss.includes('html[data-library-layout="showcase-rail"] #main-content:
   'non-classic layouts keep full-height main-content even under Classic palette');
 assert(libCss.includes('var(--vl-border, #3e4759)'), 'console-library.css provides Classic fallback for --vl-border');
 assert(libCss.includes('var(--vl-accent-text, #63e3f4)'), 'console-library.css provides Classic fallback for --vl-accent-text');
+assert(libCss.includes('@media (max-height: 800px)') && libCss.includes('dashboard-tiles'),
+  'console-library.css compacts Split sidebar on 720p viewports so all 4 action buttons stay visible');
 const menuCss = fs.readFileSync('wasm/static/css/menu-i18n.css', 'utf8');
 assert(menuCss.includes('grid-template-columns: 1fr 1fr'), '#themeMenu uses a 2-column grid for Layout and Colors');
 assert(menuCss.includes('.theme-menu-heading'), 'menu-i18n.css styles column headings in #themeMenu');

@@ -88,3 +88,11 @@ html[data-library-layout="carousel"] .console-library .console-actions { order: 
 html[data-library-layout="carousel"] .console-library .console-filters { order: 4; justify-content: center; margin: 14px 6vw 28px; }
 html[data-library-layout="carousel"] .console-library #libraryRefresh { margin-left: 0; }
 html[data-library-layout="carousel"] .console-library #libraryEmpty { order: 5; text-align: center; margin: 0 6vw; }
+
+@media (max-height: 800px) {
+  html[data-library-layout="dashboard-tiles"] .console-library #main-content:not(.fullscreen) { padding: 14px 3vw 14px; row-gap: 12px; }
+  html[data-library-layout="dashboard-tiles"] .console-library .console-hero { padding: 16px; gap: 12px; }
+  html[data-library-layout="dashboard-tiles"] .console-library .console-hero-art:not([hidden]) { height: 170px; }
+  html[data-library-layout="dashboard-tiles"] .console-library .console-actions { gap: 8px; }
+  html[data-library-layout="dashboard-tiles"] .console-library .console-actions .console-button { padding: 10px 14px; font-size: 18px; }
+}
