@@ -30,6 +30,9 @@ for(const code of codes){
  const ids=data.articles.flatMap(a=>[a.id,...a.sections.map(s=>s.id)]);
  assert.equal(new Set(ids).size,ids.length,'unique topic IDs '+code);
  assert(ids.includes('themes'),'themes section exists in '+code);
+ const themesSec=data.articles.flatMap(a=>a.sections).find(s=>s.id==='themes');
+ assert(themesSec && themesSec.image && themesSec.image.name==='themes','themes section shows themes screenshot in '+code);
+ assert(fs.existsSync(path.join(root,'docs/images/guide',code+'-themes.jpg')),code+'-themes.jpg exists');
  if(previous)assert.deepStrictEqual(ids,previous,'all languages cover the same topics');previous=ids;
  const rawJson=fs.readFileSync(path.join(root,'docs/_source',code+'.json'),'utf8');
  assert(!/Normal (?:or|ou|o) ForceGM\?/.test(rawJson),'no dual-variant ForceGM choice in '+code);

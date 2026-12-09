@@ -294,7 +294,12 @@
               "text": "Mantiene la cuadrícula tradicional de 6 columnas y los colores clásicos sin cambios."
             }
           ],
-          "callout": "Restaurar valores predeterminados devuelve la app a Medianoche. Todos los estilos de tema permanecen en menús y diálogos; el plano de vídeo del TV y el overlay de 9 líneas siguen intactos."
+          "callout": "Restaurar valores predeterminados devuelve la app a Medianoche. Todos los estilos de tema permanecen en menús y diálogos; el plano de vídeo del TV y el overlay de 9 líneas siguen intactos.",
+          "image": {
+            "name": "themes",
+            "caption": "Los cuatro temas configurables de VibeLight v5.0.0: riel Medianoche, carrusel Prisma, panel Esmeralda y cuadrícula Clásico.",
+            "alt": "Temas de VibeLight v5.0.0 en Español"
+          }
         },
         {
           "id": "game-menu",

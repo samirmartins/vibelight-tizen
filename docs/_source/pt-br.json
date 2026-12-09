@@ -294,7 +294,12 @@
               "text": "Mantém a grade tradicional de 6 colunas e as cores clássicas sem alterações."
             }
           ],
-          "callout": "Restaurar padrões volta o app para Meia-noite. Todo estilo de tema fica restrito a menus e diálogos; o plano de vídeo da TV e o overlay de 9 linhas permanecem intocados."
+          "callout": "Restaurar padrões volta o app para Meia-noite. Todo estilo de tema fica restrito a menus e diálogos; o plano de vídeo da TV e o overlay de 9 linhas permanecem intocados.",
+          "image": {
+            "name": "themes",
+            "caption": "Os quatro temas configuráveis do VibeLight v5.0.0: trilho Meia-noite, carrossel Prisma, dashboard Esmeralda e grade Clássico.",
+            "alt": "Temas do VibeLight v5.0.0 em Português"
+          }
         },
         {
           "id": "game-menu",

@@ -294,7 +294,12 @@
               "text": "Keeps the traditional 6-column library grid and classic colors unchanged."
             }
           ],
-          "callout": "Restore defaults returns the app to Midnight. All theme styling stays strictly in menus and dialogs; the hardware video plane and 9-line performance overlay remain untouched."
+          "callout": "Restore defaults returns the app to Midnight. All theme styling stays strictly in menus and dialogs; the hardware video plane and 9-line performance overlay remain untouched.",
+          "image": {
+            "name": "themes",
+            "caption": "The four configurable VibeLight v5.0.0 themes: Midnight showcase rail, Prism horizontal carousel, Emerald split dashboard and Classic grid.",
+            "alt": "VibeLight v5.0.0 themes in English"
+          }
         },
         {
           "id": "game-menu",
