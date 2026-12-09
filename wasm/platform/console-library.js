@@ -205,11 +205,12 @@ var ConsoleLibrary = (function() {
     return mode === 'showcase-rail' || mode === 'carousel';
   }
   function syncGridDisplay(explicitMode) {
-    var horiz = isHorizontalLayout(explicitMode);
+    var mode = layoutMode(explicitMode);
+    var horiz = mode === 'showcase-rail' || mode === 'carousel';
     var grid = el('game-grid');
     if (grid && grid.style) grid.style.display = horiz ? 'flex' : 'grid';
     var panel = el('console-panel');
-    if (panel && panel.style) panel.style.display = horiz ? 'contents' : 'block';
+    if (panel && panel.style) panel.style.display = mode === 'grid-classic' ? 'block' : 'contents';
   }
   function onThemeLayoutChange(explicitMode) {
     if (!active || isInGame) return;
@@ -316,6 +317,18 @@ var ConsoleLibrary = (function() {
         else focusNav(0, pickControlInGroup('filters'));
         return;
       }
+    } else if (mode === 'dashboard-tiles') {
+      if (direction === 'right' && group === 'actions') {
+        if (hasCards) { Navigation.change(Views.Apps); focusCards(); }
+        else focusNav(0, pickControlInGroup('filters'));
+        return;
+      }
+      if (direction === 'down' && group === 'filters') {
+        if (hasCards) { Navigation.change(Views.Apps); focusCards(); }
+        else focusNav(0, pickControlInGroup('actions'));
+        return;
+      }
+      if (direction === 'left' && group === 'actions') return;
     }
     if (!items) {
       if (direction === 'down') {
@@ -606,8 +619,9 @@ var ConsoleLibrary = (function() {
       return;
     }
     var columns = getComputedStyle(el('game-grid')).gridTemplateColumns.split(' ').filter(Boolean).length || 6;
-    if (dy < 0 && index < columns) { navFromGrid(cards[index]); return; }
     if (mode === 'dashboard-tiles') {
+      if (dy < 0 && index < columns) { navFromGrid(cards[index], 'filters'); return; }
+      if (dx < 0 && index % columns === 0) { navFromGrid(cards[index], 'actions'); return; }
       if (dx !== 0) {
         var rowStart = Math.floor(index / columns) * columns;
         var rowEnd = Math.min(cards.length - 1, rowStart + columns - 1);
@@ -626,6 +640,7 @@ var ConsoleLibrary = (function() {
         return;
       }
     }
+    if (dy < 0 && index < columns) { navFromGrid(cards[index]); return; }
     var target = dy ? Math.max(0,Math.min(cards.length-1,index+dy*columns)) : Math.max(Math.floor(index/columns)*columns,Math.min(cards.length-1,Math.floor(index/columns)*columns+columns-1,index+dx));
     select(cards[target].dataset.appId); focusCards();
   }

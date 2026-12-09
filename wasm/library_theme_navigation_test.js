@@ -289,10 +289,10 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   h.lib.select(4);
   assert.strictEqual(h.lib.selectedId(), 4);
 
-  // Switch to emerald (2D dashboard-tiles -> grid, panel block)
+  // Switch to emerald (2D split dashboard-tiles -> grid, panel contents for 2-column split)
   h.themes.choose('emerald');
   assert.strictEqual(h.nodes['game-grid'].style.display, 'grid');
-  assert.strictEqual(h.nodes['console-panel'].style.display, 'block');
+  assert.strictEqual(h.nodes['console-panel'].style.display, 'contents');
   assert.strictEqual(h.lib.selectedId(), 4, 'selected game preserved across theme switch');
 
   // Switch to prism (horizontal carousel -> flex + centered scroll, panel contents for floating title + bottom dock)
@@ -400,6 +400,32 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
     h.lib.move(1, 0);
     assert.strictEqual(h.lib.selectedId(), 8, theme + ' clamps Right when list fits on screen');
   }
+}
+
+// 10. Emerald split-panel dashboard navigation (col 0 Left -> sidebar Play, sidebar Right -> grid tile, Up -> filters)
+{
+  const h = loadLibraryHarness('emerald', 7, 3);
+  assert.strictEqual(h.lib.selectedId(), 1); // row 0, col 0
+  // Left from col 0 enters left spotlight sidebar (#libraryPlay)
+  h.lib.move(-1, 0);
+  assert.strictEqual(h.getView(), 'AppsNav');
+  assert.strictEqual(h.getFocused(), 'libraryPlay', 'Emerald Left from col 0 enters sidebar Play');
+
+  // Right from sidebar returns straight to focused tile (game 1)
+  h.lib.navMove('right');
+  assert.strictEqual(h.getView(), 'Apps');
+  assert.strictEqual(h.lib.selectedId(), 1, 'Emerald Right from sidebar returns to focused tile');
+
+  // Up from row 0 goes to filters; Down from filters returns to grid
+  h.lib.move(0, -1);
+  assert.strictEqual(h.getView(), 'AppsNav');
+  assert.strictEqual(h.getFocused(), 'libraryAll');
+  h.lib.navMove('down');
+  assert.strictEqual(h.getView(), 'Apps');
+  assert.strictEqual(h.lib.selectedId(), 1);
+
+  const libCss = fs.readFileSync('wasm/static/css/console-library.css', 'utf8');
+  assert(libCss.includes('grid-column: 1') && libCss.includes('grid-column: 2'), 'Emerald defines 2-column split dashboard CSS');
 }
 
 console.log('library_theme_navigation_test: rail, carousel, dashboard-tiles and classic navigation PASS');
