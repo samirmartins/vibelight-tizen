@@ -3,13 +3,22 @@
 var VibeLightThemes = (function() {
   'use strict';
   var KEY = 'vibelight.theme.v1';
+  var LAYOUT_KEY = 'vibelight.layout.v1';
   var DEFAULT = 'midnight';
+  var DEFAULT_LAYOUT = 'showcase-rail';
   var THEMES = ['midnight', 'emerald', 'prism', 'classic'];
+  var LAYOUTS = ['showcase-rail', 'dashboard-tiles', 'carousel', 'grid-classic'];
   var LABELS = {
     classic: 'Classic',
     midnight: 'Midnight',
     emerald: 'Emerald',
     prism: 'Prism'
+  };
+  var LAYOUT_LABELS = {
+    'showcase-rail': 'Showcase',
+    'dashboard-tiles': 'Split',
+    carousel: 'Carousel',
+    'grid-classic': 'Grid'
   };
   var LAYOUT_MODES = {
     classic: 'grid-classic',
@@ -43,8 +52,16 @@ var VibeLightThemes = (function() {
     return typeof value === 'string' && THEMES.indexOf(value) !== -1;
   }
 
+  function validLayout(value) {
+    return typeof value === 'string' && LAYOUTS.indexOf(value) !== -1;
+  }
+
   function label(value) {
     return LABELS[valid(value) ? value : DEFAULT];
+  }
+
+  function layoutLabel(value) {
+    return LAYOUT_LABELS[validLayout(value) ? value : DEFAULT_LAYOUT];
   }
 
   function shortLabel(value) {
@@ -52,8 +69,10 @@ var VibeLightThemes = (function() {
   }
 
   function layoutMode(value) {
-    var theme = valid(value) ? value : (arguments.length === 0 ? activeTheme : DEFAULT);
-    return LAYOUT_MODES[theme] || LAYOUT_MODES[DEFAULT];
+    if (arguments.length === 0) return activeLayout;
+    if (validLayout(value)) return value;
+    var theme = valid(value) ? value : DEFAULT;
+    return LAYOUT_MODES[theme] || DEFAULT_LAYOUT;
   }
 
   function translate(value) {
@@ -82,13 +101,39 @@ var VibeLightThemes = (function() {
     }
   }
 
+  function readSavedLayout(storage, fallbackTheme) {
+    try {
+      var value = storage && storage.getItem(LAYOUT_KEY);
+      if (validLayout(value)) return value;
+    } catch (e) {}
+    return LAYOUT_MODES[valid(fallbackTheme) ? fallbackTheme : DEFAULT] || DEFAULT_LAYOUT;
+  }
+
+  function writeSavedLayout(storage, value) {
+    if (!validLayout(value) || !storage) return false;
+    try {
+      storage.setItem(LAYOUT_KEY, value);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   var activeTheme = readSaved(defaultStore) || DEFAULT;
+  var activeLayout = readSavedLayout(defaultStore, activeTheme);
 
   function current(storage) {
     if (arguments.length > 0 && storage !== defaultStore) {
       return readSaved(storage) || DEFAULT;
     }
     return activeTheme;
+  }
+
+  function currentLayout(storage) {
+    if (arguments.length > 0 && storage !== defaultStore) {
+      return readSavedLayout(storage, current(storage));
+    }
+    return activeLayout;
   }
 
   function nextTheme(value) {
@@ -137,18 +182,33 @@ var VibeLightThemes = (function() {
     return theme;
   }
 
+  function applyAppearance(layout, theme, doc) {
+    var d = arguments.length > 2 ? doc : defaultDoc;
+    var resolvedLayout = validLayout(layout) ? layout : activeLayout;
+    var resolvedTheme = valid(theme) ? theme : activeTheme;
+    if (d && d.documentElement && typeof d.documentElement.setAttribute === 'function') {
+      d.documentElement.setAttribute('data-theme', resolvedTheme);
+      d.documentElement.setAttribute('data-library-layout', resolvedLayout);
+    }
+    sync(resolvedTheme, d);
+    if (typeof ConsoleLibrary !== 'undefined' && ConsoleLibrary && typeof ConsoleLibrary.onThemeLayoutChange === 'function') {
+      ConsoleLibrary.onThemeLayoutChange(resolvedLayout);
+    }
+    return {layout: resolvedLayout, theme: resolvedTheme};
+  }
+
   function apply(value, doc) {
     var d = arguments.length > 1 ? doc : defaultDoc;
     var theme = valid(value) ? value : DEFAULT;
-    if (d && d.documentElement && typeof d.documentElement.setAttribute === 'function') {
-      d.documentElement.setAttribute('data-theme', theme);
-      d.documentElement.setAttribute('data-library-layout', LAYOUT_MODES[theme]);
-    }
-    sync(theme, d);
-    if (typeof ConsoleLibrary !== 'undefined' && ConsoleLibrary && typeof ConsoleLibrary.onThemeLayoutChange === 'function') {
-      ConsoleLibrary.onThemeLayoutChange(LAYOUT_MODES[theme]);
-    }
+    applyAppearance(activeLayout, theme, d);
     return theme;
+  }
+
+  function applyLayout(value, doc) {
+    var d = arguments.length > 1 ? doc : defaultDoc;
+    var layout = validLayout(value) ? value : DEFAULT_LAYOUT;
+    applyAppearance(layout, activeTheme, d);
+    return layout;
   }
 
   function choose(value, storage, doc) {
@@ -161,6 +221,16 @@ var VibeLightThemes = (function() {
     return apply(value, d);
   }
 
+  function chooseLayout(value, storage, doc) {
+    var useDefaultStore = arguments.length < 2 || storage === defaultStore;
+    var store = arguments.length > 1 ? storage : defaultStore;
+    var d = arguments.length > 2 ? doc : defaultDoc;
+    if (!validLayout(value)) return useDefaultStore ? activeLayout : currentLayout(store);
+    if (useDefaultStore) activeLayout = value;
+    writeSavedLayout(store, value);
+    return applyLayout(value, d);
+  }
+
   function cycle(storage, doc) {
     var base = arguments.length > 0 && storage !== defaultStore ? current(storage) : activeTheme;
     if (arguments.length > 1) return choose(nextTheme(base), storage, doc);
@@ -169,9 +239,17 @@ var VibeLightThemes = (function() {
   }
 
   function reset(storage, doc) {
-    if (arguments.length > 1) return choose(DEFAULT, storage, doc);
-    if (arguments.length > 0) return choose(DEFAULT, storage);
-    return choose(DEFAULT);
+    var useDefaultStore = arguments.length === 0 || storage === defaultStore;
+    var store = arguments.length > 0 ? storage : defaultStore;
+    var d = arguments.length > 1 ? doc : defaultDoc;
+    if (useDefaultStore) {
+      activeTheme = DEFAULT;
+      activeLayout = DEFAULT_LAYOUT;
+    }
+    writeSaved(store, DEFAULT);
+    writeSavedLayout(store, DEFAULT_LAYOUT);
+    applyAppearance(DEFAULT_LAYOUT, DEFAULT, d);
+    return DEFAULT;
   }
 
   function refreshLabels(doc) {
@@ -303,18 +381,27 @@ var VibeLightThemes = (function() {
 
   return {
     KEY: KEY,
+    LAYOUT_KEY: LAYOUT_KEY,
     DEFAULT: DEFAULT,
+    DEFAULT_LAYOUT: DEFAULT_LAYOUT,
     THEMES: THEMES.slice(),
+    LAYOUTS: LAYOUTS.slice(),
     valid: valid,
+    validLayout: validLayout,
     label: label,
+    layoutLabel: layoutLabel,
     shortLabel: shortLabel,
     layoutMode: layoutMode,
     nextTheme: nextTheme,
     current: current,
+    currentLayout: currentLayout,
     apply: apply,
+    applyLayout: applyLayout,
+    applyAppearance: applyAppearance,
     sync: sync,
     refreshLabels: refreshLabels,
     choose: choose,
+    chooseLayout: chooseLayout,
     cycle: cycle,
     reset: reset,
     open: open,

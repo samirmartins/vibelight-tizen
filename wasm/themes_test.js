@@ -125,6 +125,72 @@ function loadThemes(options = {}) {
   assert.strictEqual(api.layoutMode('emerald'), 'dashboard-tiles');
   assert.strictEqual(api.layoutMode('prism'), 'carousel');
   assert.strictEqual(api.layoutMode('bogus'), 'showcase-rail');
+
+  assert.strictEqual(api.LAYOUT_KEY, 'vibelight.layout.v1');
+  assert.strictEqual(api.DEFAULT_LAYOUT, 'showcase-rail');
+  assert.deepStrictEqual(Array.from(api.LAYOUTS), ['showcase-rail', 'dashboard-tiles', 'carousel', 'grid-classic']);
+  for (const layout of ['showcase-rail', 'dashboard-tiles', 'carousel', 'grid-classic']) {
+    assert.strictEqual(api.validLayout(layout), true, layout + ' must be valid layout');
+  }
+  for (const bad of ['', 'classic', 'midnight', '__proto__', null, undefined, 42]) {
+    assert.strictEqual(api.validLayout(bad), false, String(bad) + ' must be rejected layout');
+  }
+  assert.strictEqual(api.layoutLabel('showcase-rail'), 'Showcase');
+  assert.strictEqual(api.layoutLabel('dashboard-tiles'), 'Split');
+  assert.strictEqual(api.layoutLabel('carousel'), 'Carousel');
+  assert.strictEqual(api.layoutLabel('grid-classic'), 'Grid');
+  assert.strictEqual(api.layoutLabel('bogus'), 'Showcase');
+}
+
+// 1b. Independent layout + color state, v5.0.0 migration, applyAppearance and reset.
+{
+  const migratedEmerald = loadThemes({localStorage: makeStore({'vibelight.theme.v1': 'emerald'})});
+  assert.strictEqual(migratedEmerald.api.current(), 'emerald');
+  assert.strictEqual(migratedEmerald.api.currentLayout(), 'dashboard-tiles');
+  assert.strictEqual(migratedEmerald.api.layoutMode(), 'dashboard-tiles');
+  assert.strictEqual(migratedEmerald.document.documentElement.getAttribute('data-theme'), 'emerald');
+  assert.strictEqual(migratedEmerald.document.documentElement.getAttribute('data-library-layout'), 'dashboard-tiles');
+
+  const migratedPrism = loadThemes({localStorage: makeStore({'vibelight.theme.v1': 'prism'})});
+  assert.strictEqual(migratedPrism.api.currentLayout(), 'carousel');
+
+  const mixed = loadThemes({localStorage: makeStore({'vibelight.theme.v1': 'midnight', 'vibelight.layout.v1': 'dashboard-tiles'})});
+  assert.strictEqual(mixed.api.current(), 'midnight');
+  assert.strictEqual(mixed.api.currentLayout(), 'dashboard-tiles');
+  assert.strictEqual(mixed.document.documentElement.getAttribute('data-theme'), 'midnight');
+  assert.strictEqual(mixed.document.documentElement.getAttribute('data-library-layout'), 'dashboard-tiles');
+
+  const layoutChanges = [];
+  const decoupled = loadThemes({
+    ConsoleLibrary: {visible: () => true, focusNav: () => {}, onThemeLayoutChange: m => layoutChanges.push(m)}
+  });
+  layoutChanges.length = 0;
+  assert.strictEqual(decoupled.api.chooseLayout('dashboard-tiles'), 'dashboard-tiles');
+  assert.strictEqual(decoupled.api.currentLayout(), 'dashboard-tiles');
+  assert.strictEqual(decoupled.api.current(), 'midnight', 'chooseLayout preserves color palette');
+  assert.strictEqual(decoupled.localStorage.data[decoupled.api.LAYOUT_KEY], 'dashboard-tiles');
+  assert.strictEqual(decoupled.document.documentElement.getAttribute('data-library-layout'), 'dashboard-tiles');
+  assert.strictEqual(decoupled.document.documentElement.getAttribute('data-theme'), 'midnight');
+  assert.deepStrictEqual(layoutChanges, ['dashboard-tiles']);
+
+  assert.strictEqual(decoupled.api.choose('emerald'), 'emerald');
+  assert.strictEqual(decoupled.api.current(), 'emerald');
+  assert.strictEqual(decoupled.api.currentLayout(), 'dashboard-tiles', 'choose color preserves layout');
+  assert.strictEqual(decoupled.document.documentElement.getAttribute('data-theme'), 'emerald');
+  assert.strictEqual(decoupled.document.documentElement.getAttribute('data-library-layout'), 'dashboard-tiles');
+
+  assert.strictEqual(decoupled.api.chooseLayout('bogus'), 'dashboard-tiles');
+  decoupled.api.applyAppearance('carousel', 'classic');
+  assert.strictEqual(decoupled.document.documentElement.getAttribute('data-library-layout'), 'carousel');
+  assert.strictEqual(decoupled.document.documentElement.getAttribute('data-theme'), 'classic');
+
+  assert.strictEqual(decoupled.api.reset(), 'midnight');
+  assert.strictEqual(decoupled.api.current(), 'midnight');
+  assert.strictEqual(decoupled.api.currentLayout(), 'showcase-rail');
+  assert.strictEqual(decoupled.localStorage.data[decoupled.api.KEY], 'midnight');
+  assert.strictEqual(decoupled.localStorage.data[decoupled.api.LAYOUT_KEY], 'showcase-rail');
+  assert.strictEqual(decoupled.document.documentElement.getAttribute('data-theme'), 'midnight');
+  assert.strictEqual(decoupled.document.documentElement.getAttribute('data-library-layout'), 'showcase-rail');
 }
 
 // 2. Immediate flash-free application at script load time (saved, empty, corrupt or blocked storage).

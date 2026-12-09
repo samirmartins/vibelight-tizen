@@ -291,28 +291,28 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   h.lib.select(4);
   assert.strictEqual(h.lib.selectedId(), 4);
 
-  // Switch to emerald (2D split dashboard-tiles -> grid, panel contents for 2-column split)
-  h.themes.choose('emerald');
+  // Switch to dashboard-tiles (2D split dashboard-tiles -> grid, panel contents for 2-column split)
+  h.themes.chooseLayout('dashboard-tiles');
   assert.strictEqual(h.nodes['game-grid'].style.display, 'grid');
   assert.strictEqual(h.nodes['console-panel'].style.display, 'contents');
-  assert.strictEqual(h.lib.selectedId(), 4, 'selected game preserved across theme switch');
+  assert.strictEqual(h.lib.selectedId(), 4, 'selected game preserved across layout switch');
 
-  // Switch to prism (horizontal carousel -> flex + centered scroll, panel contents for floating title + bottom dock)
+  // Switch to carousel (horizontal carousel -> flex + centered scroll, panel contents for floating title + bottom dock)
   h.nodes['game-container-4'].scrollCalls.length = 0;
-  h.themes.choose('prism');
+  h.themes.chooseLayout('carousel');
   assert.strictEqual(h.nodes['game-grid'].style.display, 'flex');
   assert.strictEqual(h.nodes['console-panel'].style.display, 'contents');
   assert.strictEqual(h.lib.selectedId(), 4);
   const scrollAfterPrism = h.nodes['game-container-4'].scrollCalls.slice(-1)[0];
   assert.strictEqual(scrollAfterPrism && scrollAfterPrism.inline, 'nearest', 'switches into carousel use inline nearest');
 
-  // Switch to midnight (showcase-rail -> flex, panel contents so filters sit above rail and hero below)
-  h.themes.choose('midnight');
+  // Switch to showcase-rail (showcase-rail -> flex, panel contents so filters sit above rail and hero below)
+  h.themes.chooseLayout('showcase-rail');
   assert.strictEqual(h.nodes['game-grid'].style.display, 'flex');
   assert.strictEqual(h.nodes['console-panel'].style.display, 'contents');
 
-  // Switch to classic (grid-classic -> grid, panel block)
-  h.themes.choose('classic');
+  // Switch to grid-classic (grid-classic -> grid, panel block)
+  h.themes.chooseLayout('grid-classic');
   assert.strictEqual(h.nodes['game-grid'].style.display, 'grid');
   assert.strictEqual(h.nodes['console-panel'].style.display, 'block');
   assert.strictEqual(h.lib.selectedId(), 4);
@@ -348,27 +348,27 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   emptyPrism.lib.navMove('down');
   assert.strictEqual(emptyPrism.getView(), 'AppsNav');
   assert.strictEqual(emptyPrism.getFocused(), 'libraryAll', 'empty Prism header Down escapes to filters');
-  // Live preview (apply WITHOUT choose/persisting) must sync grid/panel display in ALL directions
+  // Live preview (applyLayout WITHOUT chooseLayout/persisting) must sync grid/panel display in ALL directions
   const prevFromMid = loadLibraryHarness('midnight', 6, 3);
-  prevFromMid.themes.apply('classic');
-  assert.strictEqual(prevFromMid.nodes['game-grid'].style.display, 'grid', 'previewing classic from midnight switches to grid immediately');
-  assert.strictEqual(prevFromMid.nodes['console-panel'].style.display, 'block', 'previewing classic from midnight switches panel to block');
-  prevFromMid.themes.apply('emerald');
-  assert.strictEqual(prevFromMid.nodes['game-grid'].style.display, 'grid', 'previewing emerald from midnight uses grid');
-  prevFromMid.themes.apply('prism');
-  assert.strictEqual(prevFromMid.nodes['game-grid'].style.display, 'flex', 'previewing prism uses flex');
-  assert.strictEqual(prevFromMid.nodes['console-panel'].style.display, 'contents', 'previewing prism uses contents');
-  prevFromMid.themes.apply('midnight');
-  assert.strictEqual(prevFromMid.nodes['game-grid'].style.display, 'flex', 'rollback to midnight restores flex');
-  assert.strictEqual(prevFromMid.nodes['console-panel'].style.display, 'contents', 'rollback to midnight restores contents');
+  prevFromMid.themes.applyLayout('grid-classic');
+  assert.strictEqual(prevFromMid.nodes['game-grid'].style.display, 'grid', 'previewing grid-classic from showcase-rail switches to grid immediately');
+  assert.strictEqual(prevFromMid.nodes['console-panel'].style.display, 'block', 'previewing grid-classic from showcase-rail switches panel to block');
+  prevFromMid.themes.applyLayout('dashboard-tiles');
+  assert.strictEqual(prevFromMid.nodes['game-grid'].style.display, 'grid', 'previewing dashboard-tiles from showcase-rail uses grid');
+  prevFromMid.themes.applyLayout('carousel');
+  assert.strictEqual(prevFromMid.nodes['game-grid'].style.display, 'flex', 'previewing carousel uses flex');
+  assert.strictEqual(prevFromMid.nodes['console-panel'].style.display, 'contents', 'previewing carousel uses contents');
+  prevFromMid.themes.applyLayout('showcase-rail');
+  assert.strictEqual(prevFromMid.nodes['game-grid'].style.display, 'flex', 'rollback to showcase-rail restores flex');
+  assert.strictEqual(prevFromMid.nodes['console-panel'].style.display, 'contents', 'rollback to showcase-rail restores contents');
 
   const prevFromClassic = loadLibraryHarness('classic', 6, 3);
-  prevFromClassic.themes.apply('midnight');
-  assert.strictEqual(prevFromClassic.nodes['game-grid'].style.display, 'flex', 'previewing midnight from classic switches to flex immediately');
-  assert.strictEqual(prevFromClassic.nodes['console-panel'].style.display, 'contents', 'previewing midnight from classic switches panel to contents');
-  prevFromClassic.themes.apply('classic');
-  assert.strictEqual(prevFromClassic.nodes['game-grid'].style.display, 'grid', 'rollback to classic restores grid');
-  assert.strictEqual(prevFromClassic.nodes['console-panel'].style.display, 'block', 'rollback to classic restores block');
+  prevFromClassic.themes.applyLayout('showcase-rail');
+  assert.strictEqual(prevFromClassic.nodes['game-grid'].style.display, 'flex', 'previewing showcase-rail from grid-classic switches to flex immediately');
+  assert.strictEqual(prevFromClassic.nodes['console-panel'].style.display, 'contents', 'previewing showcase-rail from grid-classic switches panel to contents');
+  prevFromClassic.themes.applyLayout('grid-classic');
+  assert.strictEqual(prevFromClassic.nodes['game-grid'].style.display, 'grid', 'rollback to grid-classic restores grid');
+  assert.strictEqual(prevFromClassic.nodes['console-panel'].style.display, 'block', 'rollback to grid-classic restores block');
 }
 
 // 9. Infinite horizontal carousel wrapping when rail/carousel overflows the screen
