@@ -475,6 +475,8 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   // Sticky header stays pinned while scrolling in Emerald and other views
   assert(/\.console-library #main-header\s*\{[^}]*position:\s*sticky;[^}]*top:\s*0;/.test(libCss), 'library header is sticky at top: 0');
   assert(/dashboard-tiles.*console-hero[^}]*top:\s*96px;/.test(libCss), 'Emerald sticky sidebar clears pinned header at top: 96px');
+  assert(/dashboard-tiles.*console-filters[^}]*position:\s*sticky;[^}]*top:\s*76px;/.test(libCss), 'Emerald pins .console-filters below header');
+  assert(!/showcase-rail.*console-filters[^}]*position:\s*sticky/.test(libCss) && !/carousel.*console-filters[^}]*position:\s*sticky/.test(libCss), 'only Emerald pins .console-filters');
 }
 
 console.log('library_theme_navigation_test: rail, carousel, dashboard-tiles and classic navigation PASS');
