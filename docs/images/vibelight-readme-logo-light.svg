@@ -6,12 +6,12 @@
       <stop offset="100%" stop-color="#0F172A"/>
     </linearGradient>
     <linearGradient id="ltrl-arc1" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#475569"/>
-      <stop offset="100%" stop-color="#64748B"/>
+      <stop offset="0%" stop-color="#0284C7"/>
+      <stop offset="100%" stop-color="#6366F1"/>
     </linearGradient>
     <linearGradient id="ltrl-arc2" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#0284C7"/>
-      <stop offset="100%" stop-color="#38BDF8"/>
+      <stop offset="0%" stop-color="#E11D48"/>
+      <stop offset="100%" stop-color="#F97316"/>
     </linearGradient>
   </defs>
   <g transform="translate(112, 22) scale(1.12)">
@@ -20,6 +20,6 @@
     <path d="M294 166 A96 96 0 0 1 364 236" fill="none" stroke="url(#ltrl-arc1)" stroke-width="22" stroke-linecap="round"/>
     <path d="M312 118 A144 144 0 0 1 412 218" fill="none" stroke="url(#ltrl-arc2)" stroke-width="18" stroke-linecap="round"/>
   </g>
-  <text x="400" y="655" text-anchor="middle" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="112" font-weight="700" letter-spacing="4" fill="#0F172A">Vibe<tspan fill="#0284C7" font-weight="400">Light</tspan></text>
+  <text x="400" y="655" text-anchor="middle" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="112" font-weight="700" letter-spacing="4" fill="#0F172A">Vibe<tspan fill="#E11D48" font-weight="400">Light</tspan></text>
   <text x="400" y="732" text-anchor="middle" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="38" font-weight="600" letter-spacing="22" fill="#475569">TIZEN</text>
 </svg>
