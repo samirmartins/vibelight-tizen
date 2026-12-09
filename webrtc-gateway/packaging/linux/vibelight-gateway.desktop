@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=VibeLight Gateway
+Comment=VibeLight WebRTC Gateway for Samsung Tizen TV
+Exec=vibelight-gateway
+Icon=vibelight-gateway
+Categories=Network;Game;
+Terminal=false
