@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('assert'),fs=require('fs'),vm=require('vm'),loadIndexApp=require('./fixtures/index-app.cjs');
-const url='https://samirmartins.github.io/vibelight-tizen/';
+const url='https://vibelight.samirmartins.com.br/';
 const html=fs.readFileSync('wasm/index.html','utf8');
 assert(html.includes('id="guideHelpDialog"'),'dedicated guide dialog is bundled');
 assert(html.includes(url),'a readable destination accompanies the QR');

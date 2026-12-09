@@ -13,7 +13,7 @@ const covered = text => exact.has(normalize(text)) || patterns.some(re => re.tes
 
 // Names, key combinations, symbols and bilingual labels that are not translated by design.
 const SAME_IN_EVERY_LANGUAGE = new Set(['VibeLight Game Streaming', 'VibeLight Tizen', 'PCs', 'Português (Brasil)', 'English · Português · Español',
-  'Language / Idioma', 'Español', '(TV)', '12:34:56:78:9A:BC', 'LB', 'RB', 'LT', 'RT', 'START', 'CTRL + ALT + SHIFT + Q', 'CTRL + ALT + SHIFT + S', '(Xbox)', 'https://samirmartins.github.io/vibelight-tizen/']);
+  'Language / Idioma', 'Español', '(TV)', '12:34:56:78:9A:BC', 'LB', 'RB', 'LT', 'RT', 'START', 'CTRL + ALT + SHIFT + Q', 'CTRL + ALT + SHIFT + S', '(Xbox)', 'https://vibelight.samirmartins.com.br/']);
 const needsTranslation = text => {
   text = normalize(text);
   return text && /[A-Za-z]{2}/.test(text) && !SAME_IN_EVERY_LANGUAGE.has(text) && !/^[\d\s.x×:%()+\-/]+$/.test(text) && !/^\d+ ?(FPS|Mbps|Kbps|ms|Hz)$/i.test(text) &&

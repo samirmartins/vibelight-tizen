@@ -27,7 +27,7 @@
   <rect width="512" height="512" fill="url(#lt-bg)"/>
   <rect width="512" height="512" fill="url(#lt-glow)"/>
   <rect x="20" y="20" width="472" height="472" rx="84" fill="none" stroke="#CBD5E1" stroke-opacity="0.14" stroke-width="2"/>
-  <g transform="translate(0, -44) scale(0.84)" transform-origin="256 256">
+  <g transform="translate(238, 198) scale(0.84) translate(-256, -256)">
     <path d="M274 128 A134 134 0 1 0 378 338 A106 106 0 1 1 274 128 Z" fill="url(#lt-moon)"/>
     <polygon points="248,214 316,254 248,294" fill="#F8FAFC"/>
     <path d="M294 166 A96 96 0 0 1 364 236" fill="none" stroke="url(#lt-arc1)" stroke-width="22" stroke-linecap="round"/>

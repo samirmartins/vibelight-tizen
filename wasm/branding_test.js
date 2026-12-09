@@ -9,6 +9,7 @@ for (const file of ['docs/images/vibelight-code-mark.svg', 'docs/images/vibeligh
 const iconSvg = fs.readFileSync('docs/images/vibelight-icon.svg', 'utf8');
 assert(iconSvg.includes('<polygon') && iconSvg.includes('#38BDF8'), 'Lunar Titanium TV icon vector source is present');
 assert(iconSvg.includes('>VIBELIGHT<'), 'TV launcher icon includes VIBELIGHT wordmark below mark');
+assert(iconSvg.includes('translate(238, 198) scale(0.84) translate(-256, -256)'), 'TV launcher icon mark is horizontally centered above wordmark');
 for (const markFile of ['docs/images/vibelight-code-mark.svg', 'wasm/static/res/vibelight-mark-midnight.svg', 'wasm/static/res/vibelight-mark-emerald.svg', 'wasm/static/res/vibelight-mark-prism.svg']) {
   assert(!fs.readFileSync(markFile, 'utf8').includes('VIBELIGHT'), 'header marks stay symbol-only: ' + markFile);
 }

@@ -5,7 +5,7 @@ import ctypes
 import ctypes.util
 from pathlib import Path
 
-URL = 'https://samirmartins.github.io/vibelight-tizen/'
+URL = 'https://vibelight.samirmartins.com.br/'
 
 
 class QRCode(ctypes.Structure):
