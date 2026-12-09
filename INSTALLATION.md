@@ -3,9 +3,9 @@
 VibeLight Tizen requires Tizen 5.5 or newer. The TV and the device used for installation must be on the same network.
 
 This is the Markdown installation reference. The illustrated guide is online in
-[English](https://samirmartins.github.io/vibelight-tizen/?lang=en#install),
-[Português (Brasil)](https://samirmartins.github.io/vibelight-tizen/pt-br/?lang=pt-br#install)
-and [Español](https://samirmartins.github.io/vibelight-tizen/es/?lang=es#install).
+[English](https://vibelight.samirmartins.com.br/?lang=en#install),
+[Português (Brasil)](https://vibelight.samirmartins.com.br/pt-br/?lang=pt-br#install)
+and [Español](https://vibelight.samirmartins.com.br/es/?lang=es#install).
 It covers [v5.0.0](https://github.com/samirmartins/vibelight-tizen/releases/tag/v5.0.0).
 
 ## Apps2Samsung (recommended)
@@ -49,7 +49,7 @@ The downloaded WGT must be repackaged and signed for the TV; installing it uncha
 
 Open VibeShine or Sunshine on the PC, select that PC in VibeLight and enter the
 TV's PIN in the host's web interface. See the illustrated
-[pairing guide](https://samirmartins.github.io/vibelight-tizen/#pair-pin).
+[pairing guide](https://vibelight.samirmartins.com.br/#pair-pin).
 
 Check your installed version against the [release notes](RELEASE_NOTES.md). Building from source uses the separate
 [local compilation and packaging guide](build-tools/README.md#local-compilation-and-packaging).

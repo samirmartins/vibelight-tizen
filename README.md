@@ -28,9 +28,9 @@ Samsung TV with **Tizen 5.5+**, a compatible gamepad, and a PC running
 
 ## Documentation
 
-**[Visual guide — installation, settings and controls](https://samirmartins.github.io/vibelight-tizen/)**
+**[Visual guide — installation, settings and controls](https://vibelight.samirmartins.com.br/)**
 
-[English](https://samirmartins.github.io/vibelight-tizen/?lang=en) · [Português (Brasil)](https://samirmartins.github.io/vibelight-tizen/pt-br/?lang=pt-br) · [Español](https://samirmartins.github.io/vibelight-tizen/es/?lang=es)
+[English](https://vibelight.samirmartins.com.br/?lang=en) · [Português (Brasil)](https://vibelight.samirmartins.com.br/pt-br/?lang=pt-br) · [Español](https://vibelight.samirmartins.com.br/es/?lang=es)
 
 Illustrated setup, controller mapping and searchable answers. Settings →
 General & about → Guide and help opens a QR code for your phone and an offline
