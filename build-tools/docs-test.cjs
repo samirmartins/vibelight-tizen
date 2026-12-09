@@ -33,9 +33,6 @@ for(const code of codes){
  const themesSec=data.articles.flatMap(a=>a.sections).find(s=>s.id==='themes');
  assert(themesSec && themesSec.image && themesSec.image.name==='themes','themes section shows themes screenshot in '+code);
  assert(fs.existsSync(path.join(root,'docs/images/guide',code+'-themes.jpg')),code+'-themes.jpg exists');
- for(const theme of ['midnight','emerald','prism','classic']){
-  assert(fs.existsSync(path.join(root,'docs/images/guide',code+'-theme-'+theme+'.jpg')),code+'-theme-'+theme+'.jpg exists');
- }
  if(previous)assert.deepStrictEqual(ids,previous,'all languages cover the same topics');previous=ids;
  const rawJson=fs.readFileSync(path.join(root,'docs/_source',code+'.json'),'utf8');
  assert(!/forcegm/i.test(rawJson),'no ForceGM mentions in '+code);
@@ -45,7 +42,7 @@ for(const code of codes){
  assert(!/undefined|TODO|Lorem ipsum|\{\{/.test(html));
  assert(html.includes(metadata.published) && /datetime="\d{4}-\d{2}-\d{2}"/.test(html),'published version and review date are explicit');
  for(const id of ids)assert(html.includes('id="'+id+'"'),code+' '+id);
- for(const theme of ['midnight','emerald','prism','classic'])assert(html.includes(code+'-theme-'+theme+'.jpg'),code+' hero cycles '+theme+' theme');
+ assert(html.includes(code+'-library.jpg') && !html.includes('tv-stage'),code+' hero shows static default Split+Prism library image');
  assert(html.includes('hreflang="en"') && html.includes('hreflang="pt-BR"') && html.includes('hreflang="es"'));
 }
 // Release documents follow the single published version declared for the site
@@ -119,9 +116,9 @@ assert.deepStrictEqual(captures.shortcuts,shortcutLabels,'outdated shortcut pict
 for(const [file,hash] of Object.entries(captures.sha256))
  assert.strictEqual(require('crypto').createHash('sha256').update(fs.readFileSync(path.join(root,file))).digest('hex'),hash,file+' changed without updating build-tools/guide-captures.json');
 
-// Website uses the Midnight palette (no legacy mint/slate tokens) with accessible contrast.
+// Website uses the Prism palette (no legacy mint/slate tokens) with accessible contrast.
 const guideCss=read('docs/assets/guide.css');
-assert(guideCss.includes('--bg:#060a14') && guideCss.includes('--surface:#101b36'), 'guide.css uses Midnight background and surface tokens');
+assert(guideCss.includes('--bg:#111319') && guideCss.includes('--surface:#1c212c'), 'guide.css uses Prism background and surface tokens');
 assert(!guideCss.includes('#9af2d4') && !guideCss.includes('#0c1119'), 'legacy mint/slate palette removed from guide.css');
-assert(read('build-tools/build-docs.cjs').includes('content="#060a14"'), 'build-docs.cjs emits Midnight theme-color');
+assert(read('build-tools/build-docs.cjs').includes('content="#111319"'), 'build-docs.cjs emits Prism theme-color');
 console.log('docs-test: three-language parity, accent-aware answer search, excerpts, stable routes, locale links, release version '+metadata.published+' across documents and '+links.checked+' Markdown links PASS');
