@@ -583,14 +583,25 @@ var ConsoleLibrary = (function() {
         : { block: 'nearest', behavior: 'auto' });
     }
   }
+  function canWrapHorizontal(grid, count) {
+    if (count <= 1 || !grid) return false;
+    return typeof grid.scrollWidth === 'number' && typeof grid.clientWidth === 'number' &&
+      grid.clientWidth > 0 && grid.scrollWidth > grid.clientWidth;
+  }
   function move(dx,dy) {
-    var cards = Array.from(el('game-grid').children), index = cards.findIndex(function(node) { return Number(node.dataset.appId) === selected; });
+    var grid = el('game-grid');
+    var cards = Array.from(grid.children), index = cards.findIndex(function(node) { return Number(node.dataset.appId) === selected; });
     if (index < 0) { Navigation.change(Views.AppsNav); focusNav(0); return; }
     var mode = layoutMode();
     if (mode === 'showcase-rail' || mode === 'carousel') {
       if (dy < 0) { navFromGrid(cards[index], mode === 'carousel' ? 'header' : 'filters'); return; }
       if (dy > 0) { navFromGrid(cards[index], 'actions'); return; }
-      var nextIndex = Math.max(0, Math.min(cards.length - 1, index + dx));
+      var nextIndex;
+      if (canWrapHorizontal(grid, cards.length)) {
+        nextIndex = ((index + dx) % cards.length + cards.length) % cards.length;
+      } else {
+        nextIndex = Math.max(0, Math.min(cards.length - 1, index + dx));
+      }
       select(cards[nextIndex].dataset.appId); focusCards();
       return;
     }

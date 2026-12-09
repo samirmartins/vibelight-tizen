@@ -369,4 +369,37 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   assert.strictEqual(prevFromClassic.nodes['console-panel'].style.display, 'block', 'rollback to classic restores block');
 }
 
+// 9. Infinite horizontal carousel wrapping when rail/carousel overflows the screen
+{
+  for (const theme of ['midnight', 'prism']) {
+    const h = loadLibraryHarness(theme, 8, 3);
+    // Simulate overflowing horizontal strip (scrollWidth > clientWidth)
+    h.nodes['game-grid'].scrollWidth = 2400;
+    h.nodes['game-grid'].clientWidth = 1800;
+
+    h.lib.select(1);
+    h.lib.move(-1, 0);
+    assert.strictEqual(h.lib.selectedId(), 8, theme + ' wraps Left from first card to last when overflowing');
+    h.lib.move(1, 0);
+    assert.strictEqual(h.lib.selectedId(), 1, theme + ' wraps Right from last card to first when overflowing');
+
+    // Page step (L2/R2) also wraps smoothly
+    h.lib.select(7);
+    h.lib.pageStep(1); // (6 + 4) % 8 = 2 -> game 3
+    assert.strictEqual(h.lib.selectedId(), 3, theme + ' pageStep Right wraps smoothly');
+    h.lib.pageStep(-1); // (2 - 4 + 8) % 8 = 6 -> game 7
+    assert.strictEqual(h.lib.selectedId(), 7, theme + ' pageStep Left wraps smoothly');
+
+    // Non-overflowing short list (fits on screen): clamps at edges
+    h.nodes['game-grid'].scrollWidth = 900;
+    h.nodes['game-grid'].clientWidth = 1800;
+    h.lib.select(1);
+    h.lib.move(-1, 0);
+    assert.strictEqual(h.lib.selectedId(), 1, theme + ' clamps Left when list fits on screen');
+    h.lib.select(8);
+    h.lib.move(1, 0);
+    assert.strictEqual(h.lib.selectedId(), 8, theme + ' clamps Right when list fits on screen');
+  }
+}
+
 console.log('library_theme_navigation_test: rail, carousel, dashboard-tiles and classic navigation PASS');
