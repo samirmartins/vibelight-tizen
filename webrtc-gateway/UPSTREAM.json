@@ -1,0 +1,313 @@
+{
+  "repository": "tsoas/moonlight-webrtc-tizen",
+  "commit": "8c23360b889e9e7d4e8dabc4f80f060af7841f44",
+  "tree": "3c14fcc951c25718aa2c31e69dd248e302f3614a",
+  "scope": "Selected gateway sources; no UI, binaries or installers imported",
+  "files": [
+    {
+      "path": "LICENSE",
+      "gitBlob": "9cecc1d4669ee8af2ca727a5d8cde10cd8b2d7cc",
+      "sha256": "589ed823e9a84c56feb95ac58e7cf384626b9cbf4fda2a907bc36e103de1bad2"
+    },
+    {
+      "path": "THIRD_PARTY_NOTICES.md",
+      "gitBlob": "2977089c5e253c236046a54c37d72e3c4ab4c3d4",
+      "sha256": "96e4c9856f5b1ddf00d3cfd069560214c63822d2ebabfbada77ca713cf9f287b"
+    },
+    {
+      "path": "src/H264AnnexBReader.cpp",
+      "gitBlob": "b487a727615b7d13d506a17b9241db67ac3a9aff",
+      "sha256": "edc16630d826eda6e9f4ed01b1ff20f546b8e4150f9069eb348f66724d82a031"
+    },
+    {
+      "path": "src/H264AnnexBReader.h",
+      "gitBlob": "e96c99e02d02294957f95446ef29db93193d1cd5",
+      "sha256": "e74a003418aab37a12f30e8ab1bf12a14070c500677aa840c869b8ad135ea9a4"
+    },
+    {
+      "path": "src/OpusFileReader.cpp",
+      "gitBlob": "81e3ba1299ae72944b1a0b17ff3b0b70ebdeb4a2",
+      "sha256": "50bbe8365401ff35eca0d302d2d0984fbe267abfd5cfb49a556179990b8ff4a3"
+    },
+    {
+      "path": "src/OpusFileReader.h",
+      "gitBlob": "f57cd22f1322d0171cbfec7b61532d58d32fc28d",
+      "sha256": "e4232df395f101bcd316d0e68385f92cf25565e8f9df166372f6ad264b1bc63c"
+    },
+    {
+      "path": "src/gateway/ApplicationArtworkCache.cpp",
+      "gitBlob": "c4c386c2529f5ef106158e02504206cac5806828",
+      "sha256": "70ae359089d22ffeb3e1009bebc34fcf4f1627b9c4e74c53f249ee388955cb19"
+    },
+    {
+      "path": "src/gateway/ApplicationArtworkCache.h",
+      "gitBlob": "805681620d37aa150e35dbb13840a7b1857fe345",
+      "sha256": "4a6ba836873e67a1dd48332eb3eb16950b40605cf2f2dd0c5a0c03c8b9361beb"
+    },
+    {
+      "path": "src/gateway/GatewayLifecycle.cpp",
+      "gitBlob": "47e6734e7915b08ea18d92442b629e88282af95d",
+      "sha256": "88f85cef1cbe8ccf4f306bb2e8e103e96341a3fffd29ad8ac4553a983ed07137"
+    },
+    {
+      "path": "src/gateway/GatewayLifecycle.h",
+      "gitBlob": "99b7028c4b6acd62491e45f24867dc38755f8361",
+      "sha256": "9c2bed38ba24f6cc0f7446dc99b3c6944bb7b482657ccae0debfb0ccdba6f4e5"
+    },
+    {
+      "path": "src/gateway/GatewayProtocol.cpp",
+      "gitBlob": "21d0d5064858bc26d9de41bc3b33dc757439e8dc",
+      "sha256": "3beb36245b8bdd5730611b9b0f334db32d02f6209f3d926e51ffb1d9a05bc1b9"
+    },
+    {
+      "path": "src/gateway/GatewayProtocol.h",
+      "gitBlob": "c5eb016dbca40e53040af4ce0aee53137e710d6d",
+      "sha256": "6c056949b5ce9607d3fa743d2a96bac5303cb50f32bc7c1479d8c2fdf89105c7"
+    },
+    {
+      "path": "src/gateway/ManagementIpcClient.cpp",
+      "gitBlob": "544b9c461e2aa9e9fb73f5b44ea28909bf519295",
+      "sha256": "ae57ff644257104e2788f4f4a9ea6a4b5fb8fee3586792353f566bfdd593f25e"
+    },
+    {
+      "path": "src/gateway/ManagementIpcClient.h",
+      "gitBlob": "eb215f963f79ad76983b1a93d3a9ce819dbb6c57",
+      "sha256": "0f2fcc9fef8686673d39aed5117c6fde078dabb4041bf9d217ef4a750fe5383d"
+    },
+    {
+      "path": "src/gateway/ManagementIpcProtocol.cpp",
+      "gitBlob": "83af52f2b588bea8402cf68138302d935caecca3",
+      "sha256": "a604d2b54565ec09006907b454284b188727414fb73d32e2b89f2af80d1294d9"
+    },
+    {
+      "path": "src/gateway/ManagementIpcProtocol.h",
+      "gitBlob": "8a6a88a4dcd8fb5d446d5f2499543b2898b0c91d",
+      "sha256": "6e339f44bcdbd221baff03e2d1f968ed76af4671acb27c4d835544c0382dbd00"
+    },
+    {
+      "path": "src/gateway/ServiceIpcProtocol.cpp",
+      "gitBlob": "b1051d3469ffb079d8a15df6be01eeedec26e007",
+      "sha256": "f696b18b526580a827f88c0af97fb4149f55116d69ee4f01e1691ed1f8e67f38"
+    },
+    {
+      "path": "src/gateway/ServiceIpcProtocol.h",
+      "gitBlob": "8e5f8c348b9c273c6c6ea01ac62bf1d4d1cc887f",
+      "sha256": "24e3d9315b48b7801156e6bb34b18786d256b9c636cfa31372af6fa2f62ad1f7"
+    },
+    {
+      "path": "src/gateway/ServiceIpcServer.cpp",
+      "gitBlob": "3e0aa7f0319422dabaa4cbded92ede2bd456c417",
+      "sha256": "7e9e61f7eb548775b656a08aff427f9f5e25962ff32f7563358001ac723e8066"
+    },
+    {
+      "path": "src/gateway/ServiceIpcServer.h",
+      "gitBlob": "0e2a4eb7e99f8ba81466580603533efa99ba36bd",
+      "sha256": "862d3c566a8463b44010d65ee0c42d4b12d8f37f17a592d2ad725d42ae9eaf3c"
+    },
+    {
+      "path": "src/gateway/WindowsServiceHost.cpp",
+      "gitBlob": "9c4d2758b885af6cc3275dd3d1c99d78abb7e2d3",
+      "sha256": "70f7be48c14c99f90c9f85928854e57bfd0297b8deac7572a1fd0e12feb87b7d"
+    },
+    {
+      "path": "src/gateway/WindowsServiceHost.h",
+      "gitBlob": "9bf358407d0a2092082c00e876115f868d98b482",
+      "sha256": "61caec566014b77138cc589a0498962faca7184e2298a172572af729dc9d7a1f"
+    },
+    {
+      "path": "src/main.cpp",
+      "gitBlob": "659615a27ac6a887294867e89bfd383f11250ac6",
+      "sha256": "562ef25dd2c8524a947fdd2efc8a1535aba3bd7f8c76dcda8a139daf10a7300e"
+    },
+    {
+      "path": "src/media/HevcSpsParser.cpp",
+      "gitBlob": "12e75bdc37fc7b039919837d3c23b0b9232b0af1",
+      "sha256": "afb5149e82a6d4a20f2d3687149d2154b0c80b20c84ea1706945a6754252f988"
+    },
+    {
+      "path": "src/media/HevcSpsParser.h",
+      "gitBlob": "5bf6bede52582b391ba0141de959494230da353a",
+      "sha256": "2ac56c6db3126c738f3cf52b28b8e3842a43b671b7790c8e1ef80498bb3624dd"
+    },
+    {
+      "path": "src/media/MediaSender.h",
+      "gitBlob": "1c290bdb959d87a9e288c129d5f40763029cd5d8",
+      "sha256": "fa20844eac01e5cd5b785973892a42b00a7be6557cdee16f10ec5c1fc5dc794f"
+    },
+    {
+      "path": "src/moonlight/HdrMetadata.cpp",
+      "gitBlob": "e5c6a5020d875bfd116c5e9e956c16d4124ac2cc",
+      "sha256": "ffca5563db29b8bb4e156909a39208e378e4b0660de92c1cb229df444ab13a39"
+    },
+    {
+      "path": "src/moonlight/HdrMetadata.h",
+      "gitBlob": "e9377cce497dcc2653042040dedcb71c781ee864",
+      "sha256": "e86d91060b56bf30cb1f852d71b405ddb178c979b2bb9eca0e153b40772e05c6"
+    },
+    {
+      "path": "src/moonlight/MoonlightMediaBridge.cpp",
+      "gitBlob": "063dd1860cddce17a8fc7cc4aff3c6e8784cb37a",
+      "sha256": "86db22fe20b5b40c1393e432d201cae9fd5b2838aa636a3384416e6874eaae69"
+    },
+    {
+      "path": "src/moonlight/MoonlightMediaBridge.h",
+      "gitBlob": "81a4a59a5f88d0fecca91ce1561a2bc18969b359",
+      "sha256": "819cec768f8d5fbdc5ef8355c2a221224ce6f3cb825b5b49a0df27d8d5de2fa1"
+    },
+    {
+      "path": "src/moonlight/MoonlightVideoProfile.cpp",
+      "gitBlob": "dd491dc20fb2278ff86ddf843ff0bd6cbf03121b",
+      "sha256": "e904c82e77f40537279e0945ccb92f19a86c7b19270a9470ee9ebe2327c909cd"
+    },
+    {
+      "path": "src/moonlight/MoonlightVideoProfile.h",
+      "gitBlob": "8b468191eddb7651c07bd6befdc33132a9b475c0",
+      "sha256": "3a3f12ef7d7c0d7871470f25430d0c622465d7236202056285dd139eb9546f8a"
+    },
+    {
+      "path": "src/moonlight/control/MoonlightControlTypes.h",
+      "gitBlob": "caf4499f51e48622aba6ce20db591d9d18d9eb9c",
+      "sha256": "29428f654cefc85f116c705fad64141d84e2f5f126c86bfe66cd5c7627d87b98"
+    },
+    {
+      "path": "src/moonlight/control/MoonlightIdentity.cpp",
+      "gitBlob": "cd1dd9fcf8148bb37410ecda20e60b028cfe9e96",
+      "sha256": "cbac308ee071e645914c9002dad772538f488c5ad9008c8c76212d4c45bbba1f"
+    },
+    {
+      "path": "src/moonlight/control/MoonlightIdentity.h",
+      "gitBlob": "242f00c5fcc5309df62552768fc52d4a55285b78",
+      "sha256": "e9b025e5958ca8a26a9246f9e9ff510637992036664b91e73ab265d5faab33fe"
+    },
+    {
+      "path": "src/moonlight/control/MoonlightPairing.cpp",
+      "gitBlob": "9acf9fa96a3086c4038293c767fba761c948894d",
+      "sha256": "e0d28cf64d154126145bcc03e6b7407f639d059b21aba3335d68ce16876f252a"
+    },
+    {
+      "path": "src/moonlight/control/MoonlightPairing.h",
+      "gitBlob": "610c441d3099bf40025dfd239e19118a36a6dded",
+      "sha256": "1d52d5ce5fcb58c21dcf959f266896dec781c4433eb2f5b69661f4214c861b25"
+    },
+    {
+      "path": "src/moonlight/control/MoonlightSession.cpp",
+      "gitBlob": "6e36134a0c46890980efb0a6e9b8931ed7654f53",
+      "sha256": "d6fd3cccd7cb8768741cf3aa84fc6f0e6975baaab9fc27b1367d2e5f65875971"
+    },
+    {
+      "path": "src/moonlight/control/MoonlightSession.h",
+      "gitBlob": "c5fc8725825f45997d6932a9fbd639f0c3b2dc90",
+      "sha256": "8751d4cb8361fcd03d6fde2a81f975d8425c7fddf6afd7eee3ef3fe38c77158d"
+    },
+    {
+      "path": "src/moonlight/control/SunshineHttpClient.cpp",
+      "gitBlob": "d976ca6c7263b8f15a1053b9e8db29867ac2f3b1",
+      "sha256": "915342af4fdf28b7080d2240579fa1f34edc55b4f61db2315d189d1a3fb3b12f"
+    },
+    {
+      "path": "src/moonlight/control/SunshineHttpClient.h",
+      "gitBlob": "5e450cb449a3f97a7fb0db93d08f43c6bdaf6fc8",
+      "sha256": "5648f2df58e40b65caceaace5e0ff3e361591978843a386ad63da6ee879a1127"
+    },
+    {
+      "path": "src/moonlight/input/MoonlightInputBridge.h",
+      "gitBlob": "395e69c03717db9cab04f9c1e406b54684c2972b",
+      "sha256": "18152f56e7b15a9462830edde2257db39833f3ee9c6769cbaa81a3d147efb239"
+    },
+    {
+      "path": "src/moonlight/input/MoonlightInputBridgeV2.cpp",
+      "gitBlob": "76991a0ce93769451174d183b0d030f13bb71195",
+      "sha256": "9c214ad2e879d570f5dd1ea40507507b5dc66f41bf93178b48f9388d7280feb1"
+    },
+    {
+      "path": "src/platform/WindowsDisplayState.cpp",
+      "gitBlob": "7ef6d4a195d51cf5510e372bfb00ee158d2d4bcb",
+      "sha256": "08c799b37b9864e35c7712c9858c0df397df180c37f4f0805bdb71526e4a8b75"
+    },
+    {
+      "path": "src/platform/WindowsDisplayState.h",
+      "gitBlob": "f005967425ef6ade003a2c8c1d44f8b20dd4dc47",
+      "sha256": "4819871328648c9bb0b7ba461038bb91e979782cdd888408b75f408787f4f6a9"
+    },
+    {
+      "path": "src/session/StreamSettings.cpp",
+      "gitBlob": "5f8000a59a34f08cff0aaf8dddbec0a95dc6d32a",
+      "sha256": "af3fe96f40fb1e173af18339b836367b698f10cb24d819a7091e271175b9c50e"
+    },
+    {
+      "path": "src/session/StreamSettings.h",
+      "gitBlob": "253df11172cc02a1b2f0b9d9a7fa9c3f5fe5d908",
+      "sha256": "14bf6b125c701f5baee2bc63cf0ecc26d13f1051e9837e871bf38ae413b1f1ed"
+    },
+    {
+      "path": "src/webrtc/SamsungSdp.cpp",
+      "gitBlob": "a06ce9696e84c55cf40e5780d4b0d85c009f75ae",
+      "sha256": "1609ff87f06258b8d01b5d42e141875eb15e3f68be45b58fe1ba661babdaf504"
+    },
+    {
+      "path": "src/webrtc/SamsungSdp.h",
+      "gitBlob": "ba5511e778799198679a61122cd8ead728cbe2fd",
+      "sha256": "93a582c20d6d7c5dcbb3723b9d4aa3df6d1b0be68a87da04f9ab13ecb7ae4513"
+    },
+    {
+      "path": "src/webrtc/WebRtcMediaSender.cpp",
+      "gitBlob": "31c4f2fba53c8e340ee5a06431489ed9f642ac92",
+      "sha256": "c4041929a508652b3509d451692906725724e38eaba309e35b3ae810376be483"
+    },
+    {
+      "path": "src/webrtc/WebRtcMediaSender.h",
+      "gitBlob": "ebe1fffd67e7eee9ad795bcc33b81a5e79996049",
+      "sha256": "93edb74757a75931b6269e7f524dbf075fe8fc29d622b0eef67688fd9a6d5258"
+    },
+    {
+      "path": "tests/ApplicationArtworkCacheTest.cpp",
+      "gitBlob": "5fa704fb81f227fc27e69481fe4fe900df1a4669",
+      "sha256": "8e603ab9dfa3173de0362af1da469a16764c96fd126fa7acad3acad3bbd42f3e"
+    },
+    {
+      "path": "tests/GatewayLifecycleTest.cpp",
+      "gitBlob": "f6286ee499f7f536b0b4b7569058cf870a1ee54a",
+      "sha256": "2a28ccec0201ae3ed80698b871868e0b54cc68af913d74883650272cbdb5af83"
+    },
+    {
+      "path": "tests/GatewayProtocolTest.cpp",
+      "gitBlob": "8788f15f25598d1dd4c4cac05945dcb70d160e8b",
+      "sha256": "edc7c0142f147be0f7d7db5a03ce3a8c2266820e64fb261f016e354cff35b751"
+    },
+    {
+      "path": "tests/ManagementIpcProtocolTest.cpp",
+      "gitBlob": "1610e824eada6c0214ee1a88a2513e99caf68567",
+      "sha256": "e4881c746dbe6d65eb7373bf484fc509c096d69b8027848824614142b87ef5a8"
+    },
+    {
+      "path": "tests/MoonlightControlTest.cpp",
+      "gitBlob": "b2e290d429ef3ebc602648309ca068d462b7c009",
+      "sha256": "78f57792680fa00f96ca20c609bfdc57181ce09ad9e3c27f53288ab26766ebaa"
+    },
+    {
+      "path": "tests/MoonlightInputBridgeV2Test.cpp",
+      "gitBlob": "52e7682ce3eaff963d860aa5b45e5914757575e1",
+      "sha256": "b915798f158b4c52fcfc2f0a4bb98d584ba3999f57417bcaa03ffab8651f9793"
+    },
+    {
+      "path": "tests/MoonlightMediaBridgeTest.cpp",
+      "gitBlob": "bef3aedff488ed75ba490b7ca7a328205ecb778c",
+      "sha256": "ee8e5b55894381d8e06fc4e73d317b415bd8e0e382bfbff40c16481dbc20f961"
+    },
+    {
+      "path": "tests/ServiceIpcProtocolTest.cpp",
+      "gitBlob": "5184a4e1b25750191b97c63ba93d74860c9e6fa8",
+      "sha256": "6f67e9672c8965b14d6c9e65b9cf3a3490220e169718b4f645449c98bbf17623"
+    },
+    {
+      "path": "tests/WebRtcMediaSenderTest.cpp",
+      "gitBlob": "aa49397f4aeb00a7c41afc8f54e6019076b71f47",
+      "sha256": "0d7a4ab2434bf70029ae19408d1c675ea79d12ce4868e61a81a63778bfdafe5a"
+    },
+    {
+      "path": "vcpkg.json",
+      "gitBlob": "0bb1bbbd1fc7864d672ed46ebf70a75e2bf88bd3",
+      "sha256": "aa11a4fa1550eb7f20eb7eb246977fca8e4a6a9d0aca6b00bf8175b037a1225a"
+    }
+  ]
+}

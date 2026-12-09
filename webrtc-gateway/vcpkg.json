@@ -1,0 +1,25 @@
+{
+  "name": "moonlight-webrtc",
+  "version-string": "0.1.2",
+  "dependencies": [
+    {
+      "name": "curl",
+      "default-features": false,
+      "features": [
+        "openssl"
+      ]
+    },
+    "nlohmann-json",
+    "openssl",
+    "pugixml",
+    {
+      "name": "libdatachannel",
+      "default-features": false,
+      "features": [
+        "srtp",
+        "ws"
+      ]
+    },
+    "dav1d"
+  ]
+}

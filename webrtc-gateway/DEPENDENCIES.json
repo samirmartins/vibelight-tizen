@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "manifestFormat": "sorted(relativePath + NUL + lowercaseFileSha256 + LF), UTF-8",
+  "dependencies": [
+    {
+      "name": "moonlight-common-c",
+      "repository": "https://github.com/moonlight-stream/moonlight-common-c",
+      "commit": "e41355ea01670fd4c830b384009d31dd0339a705",
+      "path": "moonlight-common-c",
+      "include": [], "exclude": ["enet", "nanors"],
+      "fileCount": 43,
+      "manifestSha256": "47ef51bfec0a6330bb95d8b4a00c93b9d44ef608562e9e2fbebad56e71a76ef7"
+    },
+    {
+      "name": "enet",
+      "repository": "https://github.com/cgutman/enet",
+      "commit": "aca87840b57f045a1f7f9299e4b1b9b8e2a5e2f1",
+      "path": "moonlight-common-c/enet",
+      "include": [], "exclude": [], "fileCount": 38,
+      "manifestSha256": "418bb50957c4eaf6c2f2f0739d6db2f61429043c5a5c7fb01ac64ee4c8c6e2f3"
+    },
+    {
+      "name": "nanors",
+      "repository": "https://github.com/sleepybishop/nanors",
+      "commit": "b1e3c22ca0cdc0bb83e3cd6ed1a2fc77869ed99a",
+      "path": "moonlight-common-c/nanors",
+      "include": [], "exclude": [], "fileCount": 36,
+      "manifestSha256": "be4a3270aa8b731a540f53c3d749ef40cf083a044cae016f95222ed6413f36df"
+    },
+    {
+      "name": "libdatachannel-headers",
+      "repository": "https://github.com/paullouisageneau/libdatachannel",
+      "commit": "443f6934d9007eb7076ab7825ba330f355fcbead",
+      "path": "libdatachannel",
+      "include": ["include", "LICENSE"], "exclude": [], "fileCount": 39,
+      "manifestSha256": "2e2c3fcf861c99e53b72c9e6343cfccd7e84581b3def44d1d150fb3c6a24f442",
+      "scope": "Vendored headers/license for native syntax checks; full Windows source graph is fixed separately in tools/windows/sources.lock.json"
+    },
+    {
+      "name": "nlohmann-json",
+      "repository": "https://github.com/nlohmann/json",
+      "commit": "55f93686c01528224f448c19128836e7df245f72",
+      "path": "json",
+      "include": [], "exclude": [], "fileCount": 2,
+      "manifestSha256": "fbf652284f2bafb26cbe3d508f31e5c9f508c0e4c5e229bb0d3f1b1de1a90dc6"
+    }
+  ],
+  "adaptedUpstreamFiles": [
+    "src/session/StreamSettings.h",
+    "src/session/StreamSettings.cpp",
+    "src/moonlight/MoonlightVideoProfile.cpp",
+    "src/webrtc/SamsungSdp.h",
+    "src/webrtc/SamsungSdp.cpp",
+    "src/webrtc/WebRtcMediaSender.cpp",
+    "tests/WebRtcMediaSenderTest.cpp",
+    "tests/DiagnosticsOffTest.cpp",
+    "tests/GatewayProtocolTest.cpp",
+    "src/moonlight/control/SunshineHttpClient.h",
+    "src/moonlight/control/SunshineHttpClient.cpp",
+    "src/moonlight/input/MoonlightInputBridge.h",
+    "src/main.cpp",
+    "src/gateway/GatewayProtocol.h",
+    "src/gateway/GatewayProtocol.cpp",
+    "src/gateway/GatewayLifecycle.cpp",
+    "src/moonlight/MoonlightMediaBridge.cpp",
+    "src/moonlight/HdrMetadata.cpp",
+    "src/moonlight/control/MoonlightSession.cpp",
+    "src/moonlight/control/MoonlightSession.h",
+    "src/moonlight/control/MoonlightIdentity.cpp",
+    "src/platform/WindowsDisplayState.cpp",
+    "src/moonlight/input/MoonlightInputBridgeV2.cpp",
+    "THIRD_PARTY_NOTICES.md",
+    "tests/GatewayLifecycleTest.cpp",
+    "tests/MoonlightControlTest.cpp",
+    "tests/MoonlightMediaBridgeTest.cpp",
+    "tests/MoonlightInputBridgeV2Test.cpp"
+  ],
+  "externalNativeTestDependency": "System OpenSSL; actual tested version is recorded in REVIEW.md, not vendored",
+  "windowsBuildStatus": "Windows x64 build reproduced with source-built static dependencies; recipe and complete selected graph are under tools/windows. Original vcpkg.json remains provenance only. Physical Windows/Sunshine/TV validation is pending."
+}
