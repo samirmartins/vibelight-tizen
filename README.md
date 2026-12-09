@@ -19,7 +19,7 @@ Samsung TV with **Tizen 5.5+**, a compatible gamepad, and a PC running
 [Sunshine](https://app.lizardbyte.dev/Sunshine/).
 
 1. [Download the WGT](https://github.com/samirmartins/vibelight-tizen/releases/latest) (`VibeLight-v5.0.0-samirmartins.wgt`).
-   Starting in v5.0.0, VibeLight ships a single package (ForceGM has been discontinued). For the lowest latency, turn off the TV's
+   For the lowest latency, turn off the TV's
    [picture processing](TV-PICTURE-SETTINGS.md) or turn on Game Mode on the TV.
 2. [Install and pair the PC](INSTALLATION.md). Preserve the signing profile when
    updating; uninstalling can remove pairing and preferences.
