@@ -12,9 +12,9 @@
     "Win+G"
   ],
   "sha256": {
-    "docs/images/guide/en-shortcuts.jpg": "4b6fc8273ab31b15aa086b865230d6fa77b10fcad2549a1a6cc8f2f9c1c71b2f",
-    "docs/images/guide/pt-br-shortcuts.jpg": "05f0af3d07a2302fd63166427fc05e2d09fbbf207c929c5e39a43b4c30618cf3",
-    "docs/images/guide/es-shortcuts.jpg": "3763fbe6ed55220de82f8bcd80f0e6801c6bb00f39429c3dbc01e606d119604c",
-    "docs/images/interface.gif": "3f80990dd0fe0208fb3d8677f4997442c5735971e3502087f53b0b7020e5c99d"
+    "docs/images/guide/en-shortcuts.jpg": "e33b1eb2e36a21c1bcf8968fc758add35e584b954c18573597ff783b09559810",
+    "docs/images/guide/pt-br-shortcuts.jpg": "da6a90a29a801aae7b16d89dfac6dae8b6c8b75e66cdcd67aab7e70312e7ab5f",
+    "docs/images/guide/es-shortcuts.jpg": "c29db1f1fb845db824fbe8ebe1c785d64ff2d07b09fd28916eef06af33dce8bf",
+    "docs/images/interface.gif": "8b4ff2c6295f946028c08930db9c6fa8c4d0cf7c639369b7f7dadcfeed5f5cea"
   }
 }
