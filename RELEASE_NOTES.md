@@ -1,22 +1,19 @@
-# VibeLight Tizen v5.0.0
+# VibeLight Tizen v5.0.1
 
 ## What's new
 
-- **Four configurable visual themes and console-style Library layouts:** choose **Midnight** (default, horizontal cover rail with infinite wrap + cinematic hero showcase), **Emerald** (2-panel split dashboard with pinned header), **Prism** (centered horizontal square carousel with infinite wrap and borderless bottom dock), or **Classic** (last in the list, preserving the v4.0.8 grid).
-- **Live theme preview & persistence:** switch from the header selector or *Settings → General and about → Preferences → Theme*; pressing Back reverts cleanly without losing the focused game, and *Restore defaults* returns to Midnight.
-- **New Lunar Titanium visual identity:** redesigned TV launcher icon with the `VIBELIGHT` wordmark plus adaptive header mark and startup splash accents that follow the active theme.
-- **Complete themed UI:** the in-game menu, stream startup panel, controller mapping editor, profile popup, diagnostics, privacy notices, snackbars, tooltips and dialogs all follow the active theme (while leaving Classic, the hardware video plane and the 9-line performance overlay untouched).
-- **Snappy D-pad navigation:** eliminated focus layout reflows, heavy blur repaints, redundant scrolling and synchronous hero-artwork decode stalls when moving quickly between games.
-- **Single package release:** the separate ForceGM variant has been discontinued starting in v5.0.0; one `.wgt` updates seamlessly over earlier Normal or ForceGM installations.
-- **System Information & Tizen 9.0+ warning:** *System Information* now shows `VibeLight v5.0.0` without a variant suffix, and enabling *Ultra-low video latency* shows the Compatibility Warning on Tizen 9.0 and newer.
+- **Independent Library layouts and Color palettes (16 combinations):** mix and match any of the 4 layouts (**Split**, **Grid**, **Showcase**, **Carousel**) with any of the 4 palettes (**Prism**, **Emerald**, **Midnight**, **Classic**) from the new 2-column **Appearance** picker in the header or *Settings → General & about → Preferences* (**Library layout** and **Colors**), with live preview and full rollback on Back.
+- **New default appearance (`Split + Prism`):** new installations and *Restore defaults* open directly in **Split + Prism**, while users upgrading from v5.0.0 keep their previous layout and color automatically.
+- **720p viewport fix for Split layout:** compacted the left spotlight sidebar on 720p screens so all four action buttons (including **Profile**) stay visible without clipping.
+- **Classic palette support across all layouts:** added safe fallback tokens so Split, Showcase and Carousel render cleanly under the Classic palette while keeping `Grid + Classic` faithful to v4.0.8.
 - **Unchanged streaming & gameplay core:** native WASM, video/audio pipelines, frame pacing, gamepad publication and diagnostics contracts remain untouched.
 
 ## Download
 
-- **`VibeLight-v5.0.0-samirmartins.wgt`:** single release build for Samsung TVs (Tizen 5.5+). For the lowest latency, turn off the TV's [picture processing](https://github.com/samirmartins/vibelight-tizen/blob/master/TV-PICTURE-SETTINGS.md) or enable Game Mode on the TV.
+- **`VibeLight-v5.0.1-samirmartins.wgt`:** single release build for Samsung TVs (Tizen 5.5+). For the lowest latency, turn off the TV's [picture processing](https://github.com/samirmartins/vibelight-tizen/blob/master/TV-PICTURE-SETTINGS.md) or enable Game Mode on the TV.
 
 ## Installation
 
 Download the `.wgt` file below and follow the
-[visual installation guide](https://samirmartins.github.io/vibelight-tizen/#install)
+[visual installation guide](https://vibelight.samirmartins.com.br/#install)
 or the [Installation Guide](https://github.com/samirmartins/vibelight-tizen/blob/master/INSTALLATION.md).

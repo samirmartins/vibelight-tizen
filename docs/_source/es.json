@@ -42,7 +42,7 @@
       "Tus juegos.",
       "A lo grande."
     ],
-    "lead": "Lleva tu biblioteca de PC al televisor Samsung con cuatro temas estilo consola, transmisión fluida de baja latencia y diagnóstico local.",
+    "lead": "Lleva tu biblioteca de PC al televisor Samsung con diseños de biblioteca y paletas de colores combinables, transmisión fluida de baja latencia y diagnóstico local.",
     "start": "Empezar a jugar",
     "download": "Descargar VibeLight",
     "controller": "Diseñado para usar con mando",
@@ -270,35 +270,35 @@
         },
         {
           "id": "themes",
-          "title": "Temas visuales y diseños de la biblioteca",
-          "keywords": "temas medianoche esmeralda prisma clasico carrusel riel dashboard diseno colores logo vista previa",
+          "title": "Apariencia: diseños de biblioteca y colores",
+          "keywords": "temas apariencia diseno colores prisma esmeralda medianoche clasico panel cuadricula vitrina carrusel logo vista previa",
           "text": [
-            "Elige entre cuatro temas configurables desde el selector del encabezado (con vista previa en vivo) o en Ajustes → General y acerca de → Preferencias → Tema. Pulsar Atrás durante la vista previa revierte sin perder el juego enfocado.",
-            "Cada tema combina su propia paleta, acento adaptativo de la marca Lunar Titanium, menú en juego y pantalla de inicio de sesión tematizados con un diseño propio de Biblioteca — sin tocar el streaming ni el gameplay."
+            "Abre Apariencia en el encabezado (o Ajustes → General y acerca de → Preferencias → Diseño de biblioteca / Colores) para combinar cualquiera de los 4 diseños con cualquiera de las 4 paletas — 16 combinaciones con vista previa en vivo. Usa Izquierda/Derecha para cambiar de columna, OK para guardar o Atrás para revertir sin perder el juego enfocado.",
+            "Las paletas de colores (Prisma, Esmeralda, Medianoche y Clásico) adaptan el acento de la marca Lunar Titanium, menús, diálogos, menú en juego y pantalla de inicio de sesión — sin tocar el streaming ni el gameplay."
           ],
           "cards": [
             {
-              "title": "Medianoche · riel predeterminado",
-              "text": "Riel horizontal de portadas arriba con desplazamiento infinito cuando llena la pantalla, junto a un panel destacado amplio con portada abajo."
+              "title": "Panel · predeterminado en 2 columnas",
+              "text": "Barra lateral izquierda fija con portada y acciones apiladas junto a una cuadrícula de 3 columnas con encabezado y filtros fijos."
             },
             {
-              "title": "Esmeralda · panel dividido en 2 columnas",
-              "text": "Barra lateral izquierda con portada y acciones apiladas en verde junto a una cuadrícula de 3 columnas con encabezado fijo."
+              "title": "Cuadrícula · biblioteca de 6 columnas",
+              "text": "Cuadrícula tradicional de 6 columnas con panel superior, disponible en colores Prisma, Esmeralda, Medianoche o Clásico."
             },
             {
-              "title": "Prisma · carrusel horizontal",
+              "title": "Vitrina · riel horizontal superior",
+              "text": "Riel horizontal de portadas arriba con vuelta infinita cuando llena la pantalla, junto a un panel destacado amplio abajo."
+            },
+            {
+              "title": "Carrusel · fila cuadrada centrada",
               "text": "Fila única centrada de portadas cuadradas con vuelta infinita, título flotante arriba y barra inferior de acciones sin bordes."
-            },
-            {
-              "title": "Clásico · diseño preservado",
-              "text": "Mantiene la cuadrícula tradicional de 6 columnas y los colores clásicos sin cambios."
             }
           ],
-          "callout": "Restaurar valores predeterminados devuelve la app a Medianoche. Todos los estilos de tema permanecen en menús y diálogos; el plano de vídeo del TV y el overlay de 9 líneas siguen intactos.",
+          "callout": "Restaurar valores predeterminados devuelve la app a Panel + Prisma. Todos los estilos permanecen en menús y diálogos; el plano de vídeo del TV y el overlay de 9 líneas siguen intactos.",
           "image": {
             "name": "themes",
-            "caption": "Los cuatro temas configurables de VibeLight v5.0.0: riel Medianoche, carrusel Prisma, panel Esmeralda y cuadrícula Clásico.",
-            "alt": "Temas de VibeLight v5.0.0 en Español"
+            "caption": "Los cuatro diseños combinados con las cuatro paletas en VibeLight v{{published}}: Panel + Prisma, Cuadrícula + Esmeralda, Vitrina + Medianoche y Carrusel + Clásico.",
+            "alt": "Diseños y paletas de colores de VibeLight v{{published}} en Español"
           }
         },
         {

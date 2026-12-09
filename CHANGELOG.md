@@ -7,6 +7,23 @@ the history of [brightcraft/moonlight-tizen](https://github.com/brightcraft/moon
 kept here so the trail back is not lost. The version numbering restarts at v2.0.0 for
 that reason: the two lines are separate and should never be read as one.
 
+## v5.0.1
+
+Released 2026-12-09. Changes since v5.0.0. See the
+[release notes](RELEASE_NOTES.md) for the concise summary.
+
+### Added
+- Decoupled **Library layout** (`Split`, `Grid`, `Showcase`, `Carousel`) from **Colors** (`Prism`, `Emerald`, `Midnight`, `Classic`) into 16 independent combinations via a 2-column **Appearance** picker (`Left/Right` switches columns, `Up/Down` previews live, `OK` saves both, `Back` reverts both) and dedicated **Library layout** / **Colors** rows in *Settings → General & about → Preferences*.
+- Automatic preference migration for users upgrading from v5.0.0 (`vibelight.theme.v1` derives the matching `vibelight.layout.v1` on first load).
+
+### Changed
+- Set **`Split + Prism`** as the default appearance for new installations and *Restore defaults*, with layouts ordered `Split`, `Grid`, `Showcase`, `Carousel` and colors ordered `Prism`, `Emerald`, `Midnight`, `Classic`.
+- Restyled the trilingual visual guide website to the **Prism** palette with a static `Split + Prism` hero and refreshed Prism screenshots.
+
+### Fixed
+- Compacted the `Split` left sidebar on 720p viewports (`max-height: 800px`) so all four action buttons remain visible without clipping.
+- Added fallback CSS variables so `Split`, `Showcase` and `Carousel` render cleanly under the `Classic` color palette.
+
 ## v5.0.0
 
 Released 2026-12-08. Changes since v4.0.8. See the

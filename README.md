@@ -18,7 +18,7 @@ Samsung TV with **Tizen 5.5+**, a compatible gamepad, and a PC running
 [VibeShine](https://github.com/Nonary/VibeShine) or
 [Sunshine](https://app.lizardbyte.dev/Sunshine/).
 
-1. [Download the WGT](https://github.com/samirmartins/vibelight-tizen/releases/latest) (`VibeLight-v5.0.0-samirmartins.wgt`).
+1. [Download the WGT](https://github.com/samirmartins/vibelight-tizen/releases/latest) (`VibeLight-v5.0.1-samirmartins.wgt`).
    For the lowest latency, turn off the TV's
    [picture processing](TV-PICTURE-SETTINGS.md) or turn on Game Mode on the TV.
 2. [Install and pair the PC](INSTALLATION.md). Preserve the signing profile when
@@ -36,12 +36,12 @@ Illustrated setup, controller mapping and searchable answers. Settings →
 General & about → Guide and help opens a QR code for your phone and an offline
 controls reference on the TV.
 
-**Latest release: [v5.0.0](https://github.com/samirmartins/vibelight-tizen/releases/tag/v5.0.0)** ·
-[Changelog](CHANGELOG.md#v500) · [Release notes](RELEASE_NOTES.md).
+**Latest release: [v5.0.1](https://github.com/samirmartins/vibelight-tizen/releases/tag/v5.0.1)** ·
+[Changelog](CHANGELOG.md#v501) · [Release notes](RELEASE_NOTES.md).
 
 ## Interface
 
-![VibeLight 5.0.0 interface: Midnight showcase rail, Prism horizontal carousel, Emerald split dashboard, Classic grid, live theme selector, stream startup panel and Midnight in-game menu with 9 shortcuts](docs/images/interface.gif)
+![VibeLight 5.0.1 interface: Split, Grid, Showcase and Carousel layouts, Prism, Emerald, Midnight and Classic color palettes, controller mapping, diagnostics, in-game menu and shortcuts](docs/images/interface.gif)
 
 Artificial PC, game and session data · [Image credits and licenses](docs/images/ATTRIBUTION.md).
 

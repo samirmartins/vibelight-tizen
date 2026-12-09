@@ -42,7 +42,7 @@
       "Seus jogos.",
       "Em tela grande."
     ],
-    "lead": "Traga sua biblioteca do PC para a TV Samsung com quatro temas estilo console, streaming fluido de baixa latência e diagnóstico local.",
+    "lead": "Traga sua biblioteca do PC para a TV Samsung com layouts de biblioteca e paletas de cores combináveis, streaming fluido de baixa latência e diagnóstico local.",
     "start": "Começar a jogar",
     "download": "Baixar VibeLight",
     "controller": "Feito para usar com controle",
@@ -270,35 +270,35 @@
         },
         {
           "id": "themes",
-          "title": "Temas visuais e layouts da biblioteca",
-          "keywords": "temas meia-noite esmeralda prisma classico carrossel trilho dashboard layout cores logo preview",
+          "title": "Aparência: layouts da biblioteca e cores",
+          "keywords": "temas aparencia layout cores prisma esmeralda meia-noite classico painel grade vitrine carrossel logo preview",
           "text": [
-            "Escolha entre quatro temas configuráveis direto no seletor do cabeçalho (com preview ao vivo) ou em Configurações → Geral e sobre → Preferências → Tema. Apertar Voltar durante o preview reverte sem perder o jogo selecionado.",
-            "Cada tema combina paleta própria, acento adaptativo da marca Lunar Titanium, menu in-game e tela de abertura do jogo tematizados com um layout próprio na Biblioteca — sem tocar no streaming nem no gameplay."
+            "Abra Aparência no cabeçalho (ou Configurações → Geral e sobre → Preferências → Layout da biblioteca / Cores) para combinar qualquer um dos 4 layouts com qualquer uma das 4 paletas — são 16 combinações com preview ao vivo. Use Esquerda/Direita para alternar entre as colunas, OK para salvar ou Voltar para reverter sem perder o jogo selecionado.",
+            "As paletas de cores (Prisma, Esmeralda, Meia-noite e Clássico) adaptam o acento da marca Lunar Titanium, menus, diálogos, menu in-game e tela de abertura do jogo — sem tocar no streaming nem no gameplay."
           ],
           "cards": [
             {
-              "title": "Meia-noite · padrão em trilho",
-              "text": "Trilho horizontal de capas no topo com volta infinita quando ocupa a tela, combinado com um painel de destaque amplo e capa ampliada abaixo."
+              "title": "Painel · padrão em 2 colunas",
+              "text": "Painel lateral esquerdo fixo com capa e ações empilhadas ao lado de uma grade de 3 colunas com cabeçalho e filtros fixos."
             },
             {
-              "title": "Esmeralda · dashboard em 2 painéis",
-              "text": "Painel lateral esquerdo com capa e ações empilhadas em verde ao lado de uma grade de 3 colunas com cabeçalho fixo."
+              "title": "Grade · biblioteca em 6 colunas",
+              "text": "Grade tradicional de 6 colunas com destaque no topo, disponível nas cores Prisma, Esmeralda, Meia-noite ou Clássico."
             },
             {
-              "title": "Prisma · carrossel horizontal",
+              "title": "Vitrine · trilho horizontal no topo",
+              "text": "Trilho horizontal de capas no topo com volta infinita quando ocupa a tela, combinado com um painel de destaque amplo abaixo."
+            },
+            {
+              "title": "Carrossel · faixa quadrada central",
               "text": "Faixa única centralizada de capas quadradas com volta infinita, título flutuante acima e barra inferior de ações sem bordas."
-            },
-            {
-              "title": "Clássico · layout preservado",
-              "text": "Mantém a grade tradicional de 6 colunas e as cores clássicas sem alterações."
             }
           ],
-          "callout": "Restaurar padrões volta o app para Meia-noite. Todo estilo de tema fica restrito a menus e diálogos; o plano de vídeo da TV e o overlay de 9 linhas permanecem intocados.",
+          "callout": "Restaurar padrões volta o app para Painel + Prisma. Todo estilo visual fica restrito a menus e diálogos; o plano de vídeo da TV e o overlay de 9 linhas permanecem intocados.",
           "image": {
             "name": "themes",
-            "caption": "Os quatro temas configuráveis do VibeLight v5.0.0: trilho Meia-noite, carrossel Prisma, dashboard Esmeralda e grade Clássico.",
-            "alt": "Temas do VibeLight v5.0.0 em Português"
+            "caption": "Os quatro layouts combinados com as quatro paletas no VibeLight v{{published}}: Painel + Prisma, Grade + Esmeralda, Vitrine + Meia-noite e Carrossel + Clássico.",
+            "alt": "Layouts e paletas de cores do VibeLight v{{published}} em Português"
           }
         },
         {

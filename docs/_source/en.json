@@ -42,7 +42,7 @@
       "Your games.",
       "A bigger stage."
     ],
-    "lead": "Bring your PC library to your Samsung TV with four console-style themes, smooth low-latency streaming and local diagnostics.",
+    "lead": "Bring your PC library to your Samsung TV with mix-and-match library layouts and color palettes, smooth low-latency streaming and local diagnostics.",
     "start": "Start playing",
     "download": "Get VibeLight",
     "controller": "Made for a controller",
@@ -270,35 +270,35 @@
         },
         {
           "id": "themes",
-          "title": "Visual themes and library layouts",
-          "keywords": "themes midnight emerald prism classic carousel rail dashboard layout colors logo preview",
+          "title": "Appearance: library layouts and colors",
+          "keywords": "themes appearance layout colors prism emerald midnight classic split grid showcase carousel logo preview",
           "text": [
-            "Choose from four configurable menu themes in the top header selector (with instant live preview) or in Settings → General & about → Preferences → Theme. Pressing Back during preview reverts cleanly without losing your focused game.",
-            "Each theme pairs its own color palette, adaptive Lunar Titanium mark accents, themed in-game menu and stream startup screen with a dedicated Library layout — while keeping streaming and gameplay untouched."
+            "Open Appearance in the top header (or Settings → General & about → Preferences → Library layout / Colors) to combine any of the 4 library layouts with any of the 4 color palettes — 16 combinations with instant live preview. Use Left/Right to switch between columns, OK to save, or Back to revert cleanly without losing your focused game.",
+            "Color palettes (Prism, Emerald, Midnight and Classic) adapt the Lunar Titanium mark accents, menus, dialogs, in-game menu and stream startup screen, while streaming and gameplay remain untouched."
           ],
           "cards": [
             {
-              "title": "Midnight · default showcase rail",
-              "text": "Horizontal cover rail at the top with infinite wrapping when overflowing, paired with a spacious hero panel and focused game artwork below."
+              "title": "Split · default 2-panel dashboard",
+              "text": "Fixed left spotlight sidebar with focused artwork and stacked actions alongside a 3-column game grid and pinned header."
             },
             {
-              "title": "Emerald · 2-panel split dashboard",
-              "text": "Fixed left spotlight sidebar with stacked green actions alongside a 3-column tile grid and pinned header."
+              "title": "Grid · 6-column library",
+              "text": "Traditional 6-column cover grid with top spotlight header, available in Prism, Emerald, Midnight or Classic colors."
             },
             {
-              "title": "Prism · horizontal square carousel",
+              "title": "Showcase · top horizontal rail",
+              "text": "Horizontal cover rail at the top with infinite wrapping when overflowing, paired with a wide hero panel and enlarged artwork below."
+            },
+            {
+              "title": "Carousel · centered square row",
               "text": "Centered single-row square artwork carousel with infinite wrapping, floating title above and a borderless bottom action dock."
-            },
-            {
-              "title": "Classic · preserved layout",
-              "text": "Keeps the traditional 6-column library grid and classic colors unchanged."
             }
           ],
-          "callout": "Restore defaults returns the app to Midnight. All theme styling stays strictly in menus and dialogs; the hardware video plane and 9-line performance overlay remain untouched.",
+          "callout": "Restore defaults returns the app to Split + Prism. All appearance styling stays strictly in menus and dialogs; the hardware video plane and 9-line performance overlay remain untouched.",
           "image": {
             "name": "themes",
-            "caption": "The four configurable VibeLight v5.0.0 themes: Midnight showcase rail, Prism horizontal carousel, Emerald split dashboard and Classic grid.",
-            "alt": "VibeLight v5.0.0 themes in English"
+            "caption": "The four library layouts paired with the four color palettes in VibeLight v{{published}}: Split + Prism, Grid + Emerald, Showcase + Midnight and Carousel + Classic.",
+            "alt": "VibeLight v{{published}} layouts and color palettes in English"
           }
         },
         {

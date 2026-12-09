@@ -126,8 +126,8 @@ Info shows Build: Unavailable.
 
 ## Documentation
 
-[CHANGELOG.md](../CHANGELOG.md#v500) and [RELEASE_NOTES.md](../RELEASE_NOTES.md)
-describe v5.0.0. The online [visual guide](https://samirmartins.github.io/vibelight-tizen/)
+[CHANGELOG.md](../CHANGELOG.md#v501) and [RELEASE_NOTES.md](../RELEASE_NOTES.md)
+describe v5.0.1. The online [visual guide](https://vibelight.samirmartins.com.br/)
 covers the same release. Keep published changelog sections intact. `metadata.published` in
 `build-docs.cjs` is the single published version: `docs-test.cjs` requires
 README, INSTALLATION, this section, RELEASE_NOTES, the CHANGELOG and the site to

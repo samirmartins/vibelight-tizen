@@ -2,7 +2,7 @@
 // Deterministic, dependency-free authoring. Pages serves the generated HTML.
 const fs=require('fs'),path=require('path');
 const root=path.resolve(__dirname,'../docs');
-const metadata={published:'5.0.0',source:'544c52c',reviewed:'2026-12-08'};
+const metadata={published:'5.0.1',source:'4db3c84',reviewed:'2026-12-09'};
 const locales={en:{name:'English',html:'en',path:'index.html'},'pt-br':{name:'Português (Brasil)',html:'pt-BR',path:'pt-br/index.html'},es:{name:'Español',html:'es',path:'es/index.html'}};
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Source strings allow only inline links; all other text remains escaped.
