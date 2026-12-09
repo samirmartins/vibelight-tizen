@@ -13,16 +13,19 @@ add_library(vg_core src/gateway/ClientAuthorization.cpp
     src/gateway/ArtworkTransfer.cpp
     src/gateway/PrivateRuntimeFile.cpp src/gateway/TvPairing.cpp src/gateway/TvLabels.cpp
     src/gateway/UiPreferences.cpp src/gateway/ReleaseCheck.cpp src/gateway/HostText.cpp
+    src/gateway/ThemePalette.cpp
     src/gateway/HostViewModel.cpp
     src/gateway/ApplicationArtworkCache.cpp src/gateway/GatewayLifecycle.cpp
     src/gateway/GatewayProtocol.cpp src/gateway/ServiceIpcProtocol.cpp
     src/gateway/ManagementIpcProtocol.cpp src/session/StreamSettings.cpp
     src/webrtc/SamsungSdp.cpp src/media/Av1Payload.cpp src/platform/StreamingProcessPolicy.cpp
-    src/platform/NetworkPriority.cpp)
+    src/platform/NetworkPriority.cpp src/platform/SocketBufferPolicy.cpp)
 target_include_directories(vg_core PUBLIC src)
 target_link_libraries(vg_core PUBLIC vg_json OpenSSL::Crypto Threads::Threads)
 if(WIN32)
     target_link_libraries(vg_core PRIVATE crypt32 advapi32 ws2_32)
+elseif(UNIX AND NOT APPLE)
+    target_sources(vg_core PRIVATE src/platform/LinuxProcessPolicy.cpp)
 endif()
 
 add_library(vg_media src/media/HevcSpsParser.cpp src/media/Av1SequenceHeader.cpp src/moonlight/MoonlightVideoProfile.cpp

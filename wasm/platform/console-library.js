@@ -165,6 +165,7 @@ var ConsoleLibrary = (function() {
     el('console-panel').style.display = 'none';
     el('libraryPCsBtn').style.display = 'none';
     el('libraryHomeBtn').style.display = 'none';
+    if (typeof TransportRouter !== 'undefined') TransportRouter.clearHost();
   }
   function suspend() {
     // Called before streaming. Late replies cannot render, save or start tasks.
@@ -940,6 +941,16 @@ var ConsoleLibrary = (function() {
     selected = r.focus || id(pc.currentGame) || r.recent[0] || 0;
     save(); bind();
     showAppsMode(); decorate();
+    if (typeof DualHostStore !== 'undefined' && typeof TransportRouter !== 'undefined') {
+      var dualCard = DualHostStore.upsertWasm({
+        serverUid: pc.serverUid,
+        hostname: pc.hostname,
+        address: pc.address,
+        httpPort: pc.httpPort,
+        paired: pc.paired
+      });
+      TransportRouter.setHost(dualCard || { id: String(pc.serverUid), defaultTransport: 'wasm', canSwitch: false });
+    }
     syncGridDisplay(); $('#wasmSpinner').hide();
     // refresh() owns the single initial render/cache pass and its cancellation.
     status('Checking PC...');
