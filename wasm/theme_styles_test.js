@@ -138,4 +138,18 @@ assert(rules.some(r => r.selectors.some(s => s.includes('#sp-save'))), 'stream p
 assert(rules.some(r => r.selectors.some(s => s.includes('.diagnosis-hints'))), 'diagnosis hints follow the active theme');
 assert(rules.some(r => r.selectors.some(s => s.includes('.host-wake-hint'))), 'host wake hint follows the active theme');
 assert(contrast('#ffffff', blocks.midnight['--vl-badge']) >= 7 && blocks.midnight['--vl-badge'] !== blocks.midnight['--vl-header-color'], 'Midnight card badge stands out on dark covers');
+
+// Decoupled layouts under Classic palette + 2-column appearance picker styles.
+const libCss = fs.readFileSync('wasm/static/css/console-library.css', 'utf8');
+assert(libCss.includes('html[data-library-layout="showcase-rail"] #main-content:not(.fullscreen)') &&
+  libCss.includes('html[data-library-layout="dashboard-tiles"] #main-content:not(.fullscreen)') &&
+  libCss.includes('html[data-library-layout="carousel"] #main-content:not(.fullscreen)'),
+  'non-classic layouts keep full-height main-content even under Classic palette');
+assert(libCss.includes('var(--vl-border, #3e4759)'), 'console-library.css provides Classic fallback for --vl-border');
+assert(libCss.includes('var(--vl-accent-text, #63e3f4)'), 'console-library.css provides Classic fallback for --vl-accent-text');
+const menuCss = fs.readFileSync('wasm/static/css/menu-i18n.css', 'utf8');
+assert(menuCss.includes('grid-template-columns: 1fr 1fr'), '#themeMenu uses a 2-column grid for Layout and Colors');
+assert(menuCss.includes('.theme-menu-heading'), 'menu-i18n.css styles column headings in #themeMenu');
+assert(rules.some(r => r.selectors.some(s => s.includes('.theme-menu-heading'))), 'themes.css themes .theme-menu-heading');
+
 console.log('theme_styles_test: three modern themes, color-only rules, classic and stream surfaces untouched, contrast PASS');

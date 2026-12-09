@@ -140,6 +140,8 @@ html[data-theme]:not([data-theme="classic"]) #settingsBtn:hover, html[data-theme
 /* ---- Toolbar, language and theme selectors ---- */
 html[data-theme]:not([data-theme="classic"]) .console-toolbar-button { color: var(--vl-text); background-color: var(--vl-control); border-radius: var(--vl-radius-pill); box-shadow: var(--vl-glint); }
 html[data-theme]:not([data-theme="classic"]) #languageMenu, html[data-theme]:not([data-theme="classic"]) #themeMenu { background-color: var(--vl-menu); color: var(--vl-text); border-color: var(--vl-border); border-radius: var(--vl-radius-card); }
+html[data-theme]:not([data-theme="classic"]) .theme-menu-heading { color: var(--vl-text-dim); }
+html[data-theme]:not([data-theme="classic"]) .theme-menu-col + .theme-menu-col { border-color: var(--vl-border); }
 html[data-theme]:not([data-theme="classic"]) #languageMenu button, html[data-theme]:not([data-theme="classic"]) #themeMenu button { border-radius: var(--vl-radius-control); }
 html[data-theme]:not([data-theme="classic"]) #languageMenu button:hover, html[data-theme]:not([data-theme="classic"]) #languageMenu button:focus, html[data-theme]:not([data-theme="classic"]) #languageMenu button.hovered, html[data-theme]:not([data-theme="classic"]) #themeMenu button:hover, html[data-theme]:not([data-theme="classic"]) #themeMenu button:focus, html[data-theme]:not([data-theme="classic"]) #themeMenu button.hovered { background-color: var(--vl-control-hover); outline-color: var(--vl-focus); }
 html[data-theme] #themeSwatch[data-theme-swatch="classic"] { background-image: linear-gradient(135deg, #006b83, #63e3f4); }
