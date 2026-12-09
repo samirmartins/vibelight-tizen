@@ -99,8 +99,8 @@ function loadThemes(options = {}) {
 {
   const {api} = loadThemes();
   assert.strictEqual(api.KEY, 'vibelight.theme.v1');
-  assert.strictEqual(api.DEFAULT, 'midnight');
-  assert.deepStrictEqual(Array.from(api.THEMES), ['midnight', 'emerald', 'prism', 'classic']);
+  assert.strictEqual(api.DEFAULT, 'prism');
+  assert.deepStrictEqual(Array.from(api.THEMES), ['prism', 'emerald', 'midnight', 'classic']);
 
   for (const id of ['classic', 'midnight', 'emerald', 'prism']) {
     assert.strictEqual(api.valid(id), true, id + ' must be valid');
@@ -113,24 +113,24 @@ function loadThemes(options = {}) {
   assert.strictEqual(api.label('midnight'), 'Midnight');
   assert.strictEqual(api.label('emerald'), 'Emerald');
   assert.strictEqual(api.label('prism'), 'Prism');
-  assert.strictEqual(api.label('bogus'), 'Midnight');
+  assert.strictEqual(api.label('bogus'), 'Prism');
 
   assert.strictEqual(api.shortLabel('classic'), 'Classic');
   assert.strictEqual(api.shortLabel('midnight'), 'Midnight');
   assert.strictEqual(api.shortLabel('emerald'), 'Emerald');
   assert.strictEqual(api.shortLabel('prism'), 'Prism');
-  assert.strictEqual(api.shortLabel('bogus'), 'Midnight');
+  assert.strictEqual(api.shortLabel('bogus'), 'Prism');
 
   assert.strictEqual(api.layoutMode('classic'), 'grid-classic');
   assert.strictEqual(api.layoutMode('midnight'), 'showcase-rail');
   assert.strictEqual(api.layoutMode('emerald'), 'dashboard-tiles');
   assert.strictEqual(api.layoutMode('prism'), 'carousel');
-  assert.strictEqual(api.layoutMode('bogus'), 'showcase-rail');
+  assert.strictEqual(api.layoutMode('bogus'), 'dashboard-tiles');
 
   assert.strictEqual(api.LAYOUT_KEY, 'vibelight.layout.v1');
-  assert.strictEqual(api.DEFAULT_LAYOUT, 'showcase-rail');
-  assert.deepStrictEqual(Array.from(api.LAYOUTS), ['showcase-rail', 'dashboard-tiles', 'carousel', 'grid-classic']);
-  for (const layout of ['showcase-rail', 'dashboard-tiles', 'carousel', 'grid-classic']) {
+  assert.strictEqual(api.DEFAULT_LAYOUT, 'dashboard-tiles');
+  assert.deepStrictEqual(Array.from(api.LAYOUTS), ['dashboard-tiles', 'grid-classic', 'showcase-rail', 'carousel']);
+  for (const layout of ['dashboard-tiles', 'grid-classic', 'showcase-rail', 'carousel']) {
     assert.strictEqual(api.validLayout(layout), true, layout + ' must be valid layout');
   }
   for (const bad of ['', 'classic', 'midnight', '__proto__', null, undefined, 42]) {
@@ -140,7 +140,7 @@ function loadThemes(options = {}) {
   assert.strictEqual(api.layoutLabel('dashboard-tiles'), 'Split');
   assert.strictEqual(api.layoutLabel('carousel'), 'Carousel');
   assert.strictEqual(api.layoutLabel('grid-classic'), 'Grid');
-  assert.strictEqual(api.layoutLabel('bogus'), 'Showcase');
+  assert.strictEqual(api.layoutLabel('bogus'), 'Split');
 }
 
 // 1b. Independent layout + color state, v5.0.0 migration, applyAppearance and reset.
@@ -166,32 +166,32 @@ function loadThemes(options = {}) {
     ConsoleLibrary: {visible: () => true, focusNav: () => {}, onThemeLayoutChange: m => layoutChanges.push(m)}
   });
   layoutChanges.length = 0;
-  assert.strictEqual(decoupled.api.chooseLayout('dashboard-tiles'), 'dashboard-tiles');
-  assert.strictEqual(decoupled.api.currentLayout(), 'dashboard-tiles');
-  assert.strictEqual(decoupled.api.current(), 'midnight', 'chooseLayout preserves color palette');
-  assert.strictEqual(decoupled.localStorage.data[decoupled.api.LAYOUT_KEY], 'dashboard-tiles');
-  assert.strictEqual(decoupled.document.documentElement.getAttribute('data-library-layout'), 'dashboard-tiles');
-  assert.strictEqual(decoupled.document.documentElement.getAttribute('data-theme'), 'midnight');
-  assert.deepStrictEqual(layoutChanges, ['dashboard-tiles']);
+  assert.strictEqual(decoupled.api.chooseLayout('showcase-rail'), 'showcase-rail');
+  assert.strictEqual(decoupled.api.currentLayout(), 'showcase-rail');
+  assert.strictEqual(decoupled.api.current(), 'prism', 'chooseLayout preserves color palette');
+  assert.strictEqual(decoupled.localStorage.data[decoupled.api.LAYOUT_KEY], 'showcase-rail');
+  assert.strictEqual(decoupled.document.documentElement.getAttribute('data-library-layout'), 'showcase-rail');
+  assert.strictEqual(decoupled.document.documentElement.getAttribute('data-theme'), 'prism');
+  assert.deepStrictEqual(layoutChanges, ['showcase-rail']);
 
   assert.strictEqual(decoupled.api.choose('emerald'), 'emerald');
   assert.strictEqual(decoupled.api.current(), 'emerald');
-  assert.strictEqual(decoupled.api.currentLayout(), 'dashboard-tiles', 'choose color preserves layout');
+  assert.strictEqual(decoupled.api.currentLayout(), 'showcase-rail', 'choose color preserves layout');
   assert.strictEqual(decoupled.document.documentElement.getAttribute('data-theme'), 'emerald');
-  assert.strictEqual(decoupled.document.documentElement.getAttribute('data-library-layout'), 'dashboard-tiles');
+  assert.strictEqual(decoupled.document.documentElement.getAttribute('data-library-layout'), 'showcase-rail');
 
-  assert.strictEqual(decoupled.api.chooseLayout('bogus'), 'dashboard-tiles');
+  assert.strictEqual(decoupled.api.chooseLayout('bogus'), 'showcase-rail');
   decoupled.api.applyAppearance('carousel', 'classic');
   assert.strictEqual(decoupled.document.documentElement.getAttribute('data-library-layout'), 'carousel');
   assert.strictEqual(decoupled.document.documentElement.getAttribute('data-theme'), 'classic');
 
-  assert.strictEqual(decoupled.api.reset(), 'midnight');
-  assert.strictEqual(decoupled.api.current(), 'midnight');
-  assert.strictEqual(decoupled.api.currentLayout(), 'showcase-rail');
-  assert.strictEqual(decoupled.localStorage.data[decoupled.api.KEY], 'midnight');
-  assert.strictEqual(decoupled.localStorage.data[decoupled.api.LAYOUT_KEY], 'showcase-rail');
-  assert.strictEqual(decoupled.document.documentElement.getAttribute('data-theme'), 'midnight');
-  assert.strictEqual(decoupled.document.documentElement.getAttribute('data-library-layout'), 'showcase-rail');
+  assert.strictEqual(decoupled.api.reset(), 'prism');
+  assert.strictEqual(decoupled.api.current(), 'prism');
+  assert.strictEqual(decoupled.api.currentLayout(), 'dashboard-tiles');
+  assert.strictEqual(decoupled.localStorage.data[decoupled.api.KEY], 'prism');
+  assert.strictEqual(decoupled.localStorage.data[decoupled.api.LAYOUT_KEY], 'dashboard-tiles');
+  assert.strictEqual(decoupled.document.documentElement.getAttribute('data-theme'), 'prism');
+  assert.strictEqual(decoupled.document.documentElement.getAttribute('data-library-layout'), 'dashboard-tiles');
 }
 
 // 2. Immediate flash-free application at script load time (saved, empty, corrupt or blocked storage).
@@ -202,31 +202,31 @@ function loadThemes(options = {}) {
   assert.strictEqual(saved.api.current(), 'classic');
 
   const empty = loadThemes({localStorage: makeStore()});
-  assert.strictEqual(empty.document.documentElement.getAttribute('data-theme'), 'midnight');
-  assert.strictEqual(empty.document.documentElement.getAttribute('data-library-layout'), 'showcase-rail');
-  assert.strictEqual(empty.api.current(), 'midnight');
+  assert.strictEqual(empty.document.documentElement.getAttribute('data-theme'), 'prism');
+  assert.strictEqual(empty.document.documentElement.getAttribute('data-library-layout'), 'dashboard-tiles');
+  assert.strictEqual(empty.api.current(), 'prism');
 
   const corrupt = loadThemes({localStorage: makeStore({'vibelight.theme.v1': '__proto__'})});
-  assert.strictEqual(corrupt.document.documentElement.getAttribute('data-theme'), 'midnight');
-  assert.strictEqual(corrupt.api.current(), 'midnight');
+  assert.strictEqual(corrupt.document.documentElement.getAttribute('data-theme'), 'prism');
+  assert.strictEqual(corrupt.api.current(), 'prism');
 
   const blocked = loadThemes({localStorage: makeStore({}, true, true)});
-  assert.strictEqual(blocked.document.documentElement.getAttribute('data-theme'), 'midnight');
-  assert.strictEqual(blocked.api.current(), 'midnight');
+  assert.strictEqual(blocked.document.documentElement.getAttribute('data-theme'), 'prism');
+  assert.strictEqual(blocked.api.current(), 'prism');
 }
 
-// 3. Choosing, rejecting invalid values, cycling in order and resetting to default (midnight).
+// 3. Choosing, rejecting invalid values, cycling in order and resetting to default (prism + dashboard-tiles).
 {
   const {api, document, localStorage} = loadThemes();
   if (document.listeners.DOMContentLoaded) document.listeners.DOMContentLoaded();
   assert.strictEqual(document.nodes.themeName.textContent, 'Appearance');
-  assert.strictEqual(document.nodes.layoutSettingsBtn.textContent, 'Showcase');
-  assert.strictEqual(document.nodes.themeSettingsBtn.textContent, 'Midnight');
-  assert.strictEqual(document.nodes['header-logo'].getAttribute('src'), 'static/res/vibelight-mark-midnight.svg');
-  assert.strictEqual(document.nodes.wasmSpinnerLogo.getAttribute('src'), 'static/res/vibelight-splash-midnight.svg');
-  assert.strictEqual(document.nodes['layout-showcase-rail'].getAttribute('aria-checked'), 'true');
+  assert.strictEqual(document.nodes.layoutSettingsBtn.textContent, 'Split');
+  assert.strictEqual(document.nodes.themeSettingsBtn.textContent, 'Prism');
+  assert.strictEqual(document.nodes['header-logo'].getAttribute('src'), 'static/res/vibelight-mark-prism.svg');
+  assert.strictEqual(document.nodes.wasmSpinnerLogo.getAttribute('src'), 'static/res/vibelight-splash-prism.svg');
+  assert.strictEqual(document.nodes['layout-dashboard-tiles'].getAttribute('aria-checked'), 'true');
   assert.strictEqual(document.nodes['layout-grid-classic'].getAttribute('aria-checked'), 'false');
-  assert.strictEqual(document.nodes['theme-midnight'].getAttribute('aria-checked'), 'true');
+  assert.strictEqual(document.nodes['theme-prism'].getAttribute('aria-checked'), 'true');
   assert.strictEqual(document.nodes['theme-classic'].getAttribute('aria-checked'), 'false');
 
   assert.strictEqual(api.choose('emerald'), 'emerald');
@@ -237,53 +237,53 @@ function loadThemes(options = {}) {
   assert.strictEqual(document.nodes.themeName.textContent, 'Appearance');
   assert.strictEqual(document.nodes.themeSwatch.getAttribute('data-theme-swatch'), 'emerald');
   assert.strictEqual(document.nodes.themeSettingsBtn.textContent, 'Emerald');
-  assert.strictEqual(document.nodes.themeBtn.getAttribute('aria-label'), 'Appearance: Showcase · Emerald');
+  assert.strictEqual(document.nodes.themeBtn.getAttribute('aria-label'), 'Appearance: Split · Emerald');
   assert.strictEqual(document.nodes['theme-emerald'].getAttribute('aria-checked'), 'true');
-  assert.strictEqual(document.nodes['theme-midnight'].getAttribute('aria-checked'), 'false');
+  assert.strictEqual(document.nodes['theme-prism'].getAttribute('aria-checked'), 'false');
 
   assert.strictEqual(api.choose('__proto__'), 'emerald');
   assert.strictEqual(api.choose('unknown'), 'emerald');
   assert.strictEqual(localStorage.data[api.KEY], 'emerald');
   assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'emerald');
 
-  assert.strictEqual(api.cycle(), 'prism');
-  assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'prism');
-  assert.strictEqual(document.nodes['header-logo'].getAttribute('src'), 'static/res/vibelight-mark-prism.svg');
-  assert.strictEqual(document.nodes.wasmSpinnerLogo.getAttribute('src'), 'static/res/vibelight-splash-prism.svg');
+  assert.strictEqual(api.cycle(), 'midnight');
+  assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'midnight');
+  assert.strictEqual(document.nodes['header-logo'].getAttribute('src'), 'static/res/vibelight-mark-midnight.svg');
+  assert.strictEqual(document.nodes.wasmSpinnerLogo.getAttribute('src'), 'static/res/vibelight-splash-midnight.svg');
   assert.strictEqual(api.cycle(), 'classic');
   assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'classic');
   assert.strictEqual(document.nodes['header-logo'].getAttribute('src'), 'static/res/vibelight-mark.png');
   assert.strictEqual(document.nodes.wasmSpinnerLogo.getAttribute('src'), 'static/res/vibelight-splash.png');
-  assert.strictEqual(api.cycle(), 'midnight');
-  assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'midnight');
+  assert.strictEqual(api.cycle(), 'prism');
+  assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'prism');
   assert.strictEqual(api.cycle(), 'emerald');
 
-  assert.strictEqual(api.reset(), 'midnight');
-  assert.strictEqual(api.current(), 'midnight');
-  assert.strictEqual(localStorage.data[api.KEY], 'midnight');
-  assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'midnight');
-  assert.strictEqual(document.nodes.themeSettingsBtn.textContent, 'Midnight');
+  assert.strictEqual(api.reset(), 'prism');
+  assert.strictEqual(api.current(), 'prism');
+  assert.strictEqual(localStorage.data[api.KEY], 'prism');
+  assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'prism');
+  assert.strictEqual(document.nodes.themeSettingsBtn.textContent, 'Prism');
 }
 
 // 4. Storage write failure still applies the chosen theme for the active session without throwing.
 {
   const {api, document} = loadThemes({localStorage: makeStore({}, false, true)});
-  assert.doesNotThrow(() => api.choose('prism'));
-  assert.strictEqual(api.current(), 'prism');
-  assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'prism');
-  assert.strictEqual(document.nodes.themeName.textContent, 'Appearance');
-  assert.strictEqual(document.nodes.themeSettingsBtn.textContent, 'Prism');
-  assert.doesNotThrow(() => api.reset());
+  assert.doesNotThrow(() => api.choose('midnight'));
   assert.strictEqual(api.current(), 'midnight');
   assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'midnight');
+  assert.strictEqual(document.nodes.themeName.textContent, 'Appearance');
+  assert.strictEqual(document.nodes.themeSettingsBtn.textContent, 'Midnight');
+  assert.doesNotThrow(() => api.reset());
+  assert.strictEqual(api.current(), 'prism');
+  assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'prism');
 }
 
 // 5. Missing DOM nodes or missing document/storage never crash the module.
 {
   const bare = loadThemes({document: null, localStorage: null});
-  assert.strictEqual(bare.api.current(), 'midnight');
+  assert.strictEqual(bare.api.current(), 'prism');
   assert.strictEqual(bare.api.choose('classic'), 'classic');
-  assert.strictEqual(bare.api.reset(), 'midnight');
+  assert.strictEqual(bare.api.reset(), 'prism');
 }
 
 // 6. 2-column appearance picker (Layout | Colors): live preview, left/right column switch, accept saves both, back reverts both.
@@ -297,23 +297,23 @@ function loadThemes(options = {}) {
   assert.strictEqual(document.nodes.themeBtn.getAttribute('aria-expanded'), 'true');
   assert.strictEqual(context.isDialogOpen, true);
   assert.strictEqual(navStack.length, 1);
-  assert.strictEqual(focused[focused.length - 1], 'layout-showcase-rail', 'header opener starts on active layout');
+  assert.strictEqual(focused[focused.length - 1], 'layout-dashboard-tiles', 'header opener starts on active layout (Split)');
 
-  // Move down in Layout column -> live preview Split (dashboard-tiles), color stays midnight
+  // Move down in Layout column -> live preview Grid (grid-classic), color stays prism
   navStack[0].down();
-  assert.strictEqual(focused[focused.length - 1], 'layout-dashboard-tiles');
-  assert.strictEqual(document.documentElement.getAttribute('data-library-layout'), 'dashboard-tiles', 'down previews Split layout live');
-  assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'midnight', 'layout preview keeps color intact');
+  assert.strictEqual(focused[focused.length - 1], 'layout-grid-classic');
+  assert.strictEqual(document.documentElement.getAttribute('data-library-layout'), 'grid-classic', 'down previews Grid layout live');
+  assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'prism', 'layout preview keeps color intact');
   assert.strictEqual(localStorage.data[api.LAYOUT_KEY], undefined, 'live preview does not persist until accepted');
 
-  // Press right -> jump to Colors column without closing, preview emerald while keeping Split layout
+  // Press right -> jump to Colors column without closing, preview emerald while keeping Grid layout
   navStack[0].right();
   assert.strictEqual(api.isOpen(), true, 'right switches to Colors column without closing');
-  assert.strictEqual(focused[focused.length - 1], 'theme-midnight');
+  assert.strictEqual(focused[focused.length - 1], 'theme-prism');
   navStack[0].down();
   assert.strictEqual(focused[focused.length - 1], 'theme-emerald');
   assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'emerald', 'down in Colors column previews emerald live');
-  assert.strictEqual(document.documentElement.getAttribute('data-library-layout'), 'dashboard-tiles', 'color preview keeps previewed Split layout');
+  assert.strictEqual(document.documentElement.getAttribute('data-library-layout'), 'grid-classic', 'color preview keeps previewed Grid layout');
   navStack[0].accept();
 
   assert.strictEqual(api.isOpen(), false);
@@ -322,9 +322,9 @@ function loadThemes(options = {}) {
   assert.strictEqual(document.nodes['theme-emerald'].classList.contains('hovered'), false, 'closing clears hovered class');
   assert.strictEqual(context.isDialogOpen, false);
   assert.strictEqual(navStack.length, 0);
-  assert.strictEqual(api.currentLayout(), 'dashboard-tiles');
+  assert.strictEqual(api.currentLayout(), 'grid-classic');
   assert.strictEqual(api.current(), 'emerald');
-  assert.strictEqual(localStorage.data[api.LAYOUT_KEY], 'dashboard-tiles');
+  assert.strictEqual(localStorage.data[api.LAYOUT_KEY], 'grid-classic');
   assert.strictEqual(localStorage.data[api.KEY], 'emerald');
   assert.strictEqual(focused[focused.length - 1], 'themeBtn', 'focus returns to library button');
 
@@ -334,25 +334,25 @@ function loadThemes(options = {}) {
   assert.strictEqual(document.nodes.themeMenu.classList.contains('theme-menu-centered'), true, 'settings opener centers menu');
   assert.strictEqual(focused[focused.length - 1], 'theme-emerald', 'Colors opener focuses active color');
   navStack[0].down();
-  assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'prism', 'previews prism before cancel');
+  assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'midnight', 'previews midnight before cancel');
   navStack[0].left();
-  assert.strictEqual(focused[focused.length - 1], 'layout-dashboard-tiles', 'left switches back to Layout column');
+  assert.strictEqual(focused[focused.length - 1], 'layout-grid-classic', 'left switches back to Layout column');
   navStack[0].down();
-  assert.strictEqual(document.documentElement.getAttribute('data-library-layout'), 'carousel', 'previews carousel before cancel');
+  assert.strictEqual(document.documentElement.getAttribute('data-library-layout'), 'showcase-rail', 'previews showcase before cancel');
   navStack[0].back();
   assert.strictEqual(api.isOpen(), false);
   assert.strictEqual(document.nodes.themeMenu.classList.contains('theme-menu-centered'), false, 'centered class cleared on close');
-  assert.strictEqual(document.nodes['layout-carousel'].classList.contains('hovered'), false, 'cancel clears hovered class');
+  assert.strictEqual(document.nodes['layout-showcase-rail'].classList.contains('hovered'), false, 'cancel clears hovered class');
   assert.strictEqual(api.current(), 'emerald', 'back keeps previous color');
-  assert.strictEqual(api.currentLayout(), 'dashboard-tiles', 'back keeps previous layout');
+  assert.strictEqual(api.currentLayout(), 'grid-classic', 'back keeps previous layout');
   assert.strictEqual(document.documentElement.getAttribute('data-theme'), 'emerald', 'back restores previewed color');
-  assert.strictEqual(document.documentElement.getAttribute('data-library-layout'), 'dashboard-tiles', 'back restores previewed layout');
+  assert.strictEqual(document.documentElement.getAttribute('data-library-layout'), 'grid-classic', 'back restores previewed layout');
   assert.strictEqual(focused[focused.length - 1], 'themeSettingsBtn', 'focus returns to colors settings button');
 
   // Settings Layout opener starts on active layout and returns focus to layoutSettingsBtn
   api.openLayoutSettings();
   assert.strictEqual(api.isOpen(), true);
-  assert.strictEqual(focused[focused.length - 1], 'layout-dashboard-tiles', 'Layout opener focuses active layout');
+  assert.strictEqual(focused[focused.length - 1], 'layout-grid-classic', 'Layout opener focuses active layout');
   navStack[0].back();
   assert.strictEqual(focused[focused.length - 1], 'layoutSettingsBtn', 'focus returns to layout settings button');
 
@@ -369,14 +369,16 @@ function loadThemes(options = {}) {
   assert.strictEqual(html.split('id="themeMenu"').length - 1, 1, 'one themeMenu in header');
   assert.strictEqual(html.split('id="layoutSettingsBtn"').length - 1, 1, 'one layoutSettingsBtn in settings');
   assert.strictEqual(html.split('id="themeSettingsBtn"').length - 1, 1, 'one themeSettingsBtn in settings');
-  for (const id of ['showcase-rail', 'dashboard-tiles', 'carousel', 'grid-classic']) {
+  for (const id of ['dashboard-tiles', 'grid-classic', 'showcase-rail', 'carousel']) {
     assert(html.includes('id="layout-' + id + '"'), 'layout radio option ' + id + ' in markup');
   }
-  for (const id of ['midnight', 'emerald', 'prism', 'classic']) {
+  for (const id of ['prism', 'emerald', 'midnight', 'classic']) {
     assert(html.includes('id="theme-' + id + '"'), 'theme radio option ' + id + ' in markup');
   }
-  const menuOrder = [...html.matchAll(/id="theme-(midnight|emerald|prism|classic)"/g)].map(m => m[1]);
-  assert.deepStrictEqual(menuOrder, ['midnight', 'emerald', 'prism', 'classic'], 'Classic is last in #themeMenu');
+  const layoutOrder = [...html.matchAll(/id="layout-(dashboard-tiles|grid-classic|showcase-rail|carousel)"/g)].map(m => m[1]);
+  assert.deepStrictEqual(layoutOrder, ['dashboard-tiles', 'grid-classic', 'showcase-rail', 'carousel'], 'Layout order in #themeMenu');
+  const menuOrder = [...html.matchAll(/id="theme-(prism|emerald|midnight|classic)"/g)].map(m => m[1]);
+  assert.deepStrictEqual(menuOrder, ['prism', 'emerald', 'midnight', 'classic'], 'Color order in #themeMenu');
   const about = html.slice(html.indexOf('id="aboutSettings"'), html.indexOf('Information and help'));
   assert(about.indexOf('id="languageSettingsBtn"') > 0 &&
     about.indexOf('id="languageSettingsBtn"') < about.indexOf('id="layoutSettingsBtn"') &&

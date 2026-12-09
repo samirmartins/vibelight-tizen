@@ -4,10 +4,10 @@ var VibeLightThemes = (function() {
   'use strict';
   var KEY = 'vibelight.theme.v1';
   var LAYOUT_KEY = 'vibelight.layout.v1';
-  var DEFAULT = 'midnight';
-  var DEFAULT_LAYOUT = 'showcase-rail';
-  var THEMES = ['midnight', 'emerald', 'prism', 'classic'];
-  var LAYOUTS = ['showcase-rail', 'dashboard-tiles', 'carousel', 'grid-classic'];
+  var DEFAULT = 'prism';
+  var DEFAULT_LAYOUT = 'dashboard-tiles';
+  var THEMES = ['prism', 'emerald', 'midnight', 'classic'];
+  var LAYOUTS = ['dashboard-tiles', 'grid-classic', 'showcase-rail', 'carousel'];
   var LABELS = {
     classic: 'Classic',
     midnight: 'Midnight',
@@ -73,8 +73,8 @@ var VibeLightThemes = (function() {
   function layoutMode(value) {
     if (arguments.length === 0) return activeLayout;
     if (validLayout(value)) return value;
-    var theme = valid(value) ? value : DEFAULT;
-    return LAYOUT_MODES[theme] || DEFAULT_LAYOUT;
+    if (valid(value)) return LAYOUT_MODES[value] || DEFAULT_LAYOUT;
+    return DEFAULT_LAYOUT;
   }
 
   function translate(value) {
@@ -108,7 +108,8 @@ var VibeLightThemes = (function() {
       var value = storage && storage.getItem(LAYOUT_KEY);
       if (validLayout(value)) return value;
     } catch (e) {}
-    return LAYOUT_MODES[valid(fallbackTheme) ? fallbackTheme : DEFAULT] || DEFAULT_LAYOUT;
+    if (valid(fallbackTheme)) return LAYOUT_MODES[fallbackTheme] || DEFAULT_LAYOUT;
+    return DEFAULT_LAYOUT;
   }
 
   function writeSavedLayout(storage, value) {
@@ -121,8 +122,9 @@ var VibeLightThemes = (function() {
     }
   }
 
-  var activeTheme = readSaved(defaultStore) || DEFAULT;
-  var activeLayout = readSavedLayout(defaultStore, activeTheme);
+  var savedInitialTheme = readSaved(defaultStore);
+  var activeTheme = savedInitialTheme || DEFAULT;
+  var activeLayout = readSavedLayout(defaultStore, savedInitialTheme);
 
   function current(storage) {
     if (arguments.length > 0 && storage !== defaultStore) {
@@ -133,7 +135,7 @@ var VibeLightThemes = (function() {
 
   function currentLayout(storage) {
     if (arguments.length > 0 && storage !== defaultStore) {
-      return readSavedLayout(storage, current(storage));
+      return readSavedLayout(storage, readSaved(storage));
     }
     return activeLayout;
   }
