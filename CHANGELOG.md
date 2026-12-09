@@ -7,6 +7,12 @@ the history of [brightcraft/moonlight-tizen](https://github.com/brightcraft/moon
 kept here so the trail back is not lost. The version numbering restarts at v2.0.0 for
 that reason: the two lines are separate and should never be read as one.
 
+## v5.0.2
+
+- Unified Normal WGT (WASM + WebRTC v0.1.2 ES2018), parallel discovery, dual-sync pairing, 1-card Hosts and Library connection badge.
+- Centered TV launcher icon (res/icon.png) and updated bundled guide QR to https://vibelight.samirmartins.com.br/.
+- Added WebRTC PC Gateway (Windows EXE + Linux GTK3 AppImage) and Android 10+ Host APK.
+
 ## v5.0.1
 
 Released 2026-12-09. Changes since v5.0.0. See the
