@@ -472,6 +472,9 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   // Idle .console-card rule in themes.css uses solid background (no per-card gradient or shadow repaint)
   const cardRule = themeCss.match(/\.console-library \.console-card\s*\{([^}]*)\}/);
   assert(cardRule && !cardRule[1].includes('background-image') && !cardRule[1].includes('box-shadow'), 'idle console-card avoids per-card gradient and box-shadow repaints');
+  // Sticky header stays pinned while scrolling in Emerald and other views
+  assert(/\.console-library #main-header\s*\{[^}]*position:\s*sticky;[^}]*top:\s*0;/.test(libCss), 'library header is sticky at top: 0');
+  assert(/dashboard-tiles.*console-hero[^}]*top:\s*96px;/.test(libCss), 'Emerald sticky sidebar clears pinned header at top: 96px');
 }
 
 console.log('library_theme_navigation_test: rail, carousel, dashboard-tiles and classic navigation PASS');
