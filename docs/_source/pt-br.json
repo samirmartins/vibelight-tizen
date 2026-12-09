@@ -42,7 +42,7 @@
       "Seus jogos.",
       "Em tela grande."
     ],
-    "lead": "Leve sua biblioteca do PC para a TV Samsung. Escolha o jogo, pegue o controle e fique à vontade.",
+    "lead": "Traga sua biblioteca do PC para a TV Samsung com quatro temas estilo console, streaming fluido de baixa latência e diagnóstico local.",
     "start": "Começar a jogar",
     "download": "Baixar VibeLight",
     "controller": "Feito para usar com controle",
@@ -94,21 +94,18 @@
         },
         {
           "id": "choose-package",
-          "title": "Normal ou ForceGM?",
+          "title": "Pacote único (v5.0.0+)",
           "text": [
-            "Comece pela Normal. As duas variantes executam o mesmo código e atualizam a mesma instalação; a ForceGM muda a solicitação de Modo Jogo do painel, não a qualidade da transmissão."
+            "A partir da v5.0.0, o VibeLight é distribuído em um único pacote WGT (VibeLight-v{{published}}-samirmartins.wgt). A variante separada ForceGM foi descontinuada para simplificar instalações e atualizações.",
+            "Quem já tinha Normal ou ForceGM instalados pode atualizar diretamente para este pacote único sobre a mesma instalação sem perder pareamentos ou preferências, desde que o certificado de autor permaneça compatível."
           ],
           "cards": [
             {
-              "title": "Normal · comece por aqui",
-              "text": "Use na primeira instalação e sempre que a imagem e a resposta dos controles estiverem boas. Ela deixa o modo do painel a cargo da TV; você pode ativar o Modo Jogo manualmente se a TV permitir. Desligar o processamento de imagem da TV (suavização de movimento, redução de ruído) reduz a latência."
-            },
-            {
-              "title": "ForceGM · experimente se precisar",
-              "text": "Experimente se houver atraso na Normal e a TV não permitir ativar o Modo Jogo para o aplicativo. Ela solicita esse modo; algumas TVs ou versões do sistema podem ignorar o pedido. Se causar problemas ou não ajudar, volte à Normal."
+              "title": "VibeLight WGT · um pacote para todas as TVs",
+              "text": "Mesmo motor de streaming e todos os recursos. Para menor latência, desligue o processamento de imagem da TV (suavização de movimento, redução de ruído) ou ative o Modo Jogo manualmente na própria TV."
             }
           ],
-          "callout": "ForceGM não ativa a opção separada de latência ultrabaixa de vídeo. Deixe essa opção desativada no primeiro teste.",
+          "callout": "A opção interna de latência ultrabaixa de vídeo continua DESLIGADA por padrão. Deixe-a desativada no primeiro teste.",
           "links": [
             {
               "text": "Entenda a latência ultrabaixa de vídeo",
@@ -156,7 +153,7 @@
           "text": [
             "Reutilize o perfil de assinatura e o certificado de autor. Evite desinstalar o app ou regenerar o certificado. Leia qualquer aviso do instalador que proponha remover o aplicativo existente."
           ],
-          "callout": "Desinstalar pode apagar pareamentos, preferências e registros locais. Normal e ForceGM atualizam a mesma instalação quando a assinatura é compatível.",
+          "callout": "Desinstalar pode apagar pareamentos, preferências e registros locais. Atualizar sobre uma instalação anterior (Normal ou ForceGM) preserva seus dados quando a assinatura permanece compatível.",
           "links": [
             {
               "text": "Samsung: assinatura e atualização",
@@ -272,6 +269,34 @@
           ]
         },
         {
+          "id": "themes",
+          "title": "Temas visuais e layouts da biblioteca",
+          "keywords": "temas meia-noite esmeralda prisma classico carrossel trilho dashboard layout cores logo preview",
+          "text": [
+            "Escolha entre quatro temas configuráveis direto no seletor do cabeçalho (com preview ao vivo) ou em Configurações → Geral e sobre → Preferências → Tema. Apertar Voltar durante o preview reverte sem perder o jogo selecionado.",
+            "Cada tema combina paleta própria, acento adaptativo da marca Lunar Titanium, menu in-game e tela de abertura do jogo tematizados com um layout próprio na Biblioteca — sem tocar no streaming nem no gameplay."
+          ],
+          "cards": [
+            {
+              "title": "Meia-noite · padrão em trilho",
+              "text": "Trilho horizontal de capas no topo com volta infinita quando ocupa a tela, combinado com um painel de destaque amplo e capa ampliada abaixo."
+            },
+            {
+              "title": "Esmeralda · dashboard em 2 painéis",
+              "text": "Painel lateral esquerdo com capa e ações empilhadas em verde ao lado de uma grade de 3 colunas com cabeçalho fixo."
+            },
+            {
+              "title": "Prisma · carrossel horizontal",
+              "text": "Faixa única centralizada de capas quadradas com volta infinita, título flutuante acima e barra inferior de ações sem bordas."
+            },
+            {
+              "title": "Clássico · layout preservado",
+              "text": "Mantém a grade tradicional de 6 colunas e as cores clássicas sem alterações."
+            }
+          ],
+          "callout": "Restaurar padrões volta o app para Meia-noite. Todo estilo de tema fica restrito a menus e diálogos; o plano de vídeo da TV e o overlay de 9 linhas permanecem intocados."
+        },
+        {
           "id": "game-menu",
           "title": "Abra o menu durante o jogo",
           "text": [
@@ -355,7 +380,7 @@
           "text": [
             "Imagem: resolução, FPS, bitrate, codec, HDR, faixa de cores, frame pacing e latência ultrabaixa. Som: canais, limite adaptativo do buffer e reprodução no PC.",
             "Controles: mapeamento, testes, analógicos, gatilhos, vibração e mouse. PCs e biblioteca: endereço, resolução no host, ordenação e remoção de PCs. Diagnóstico: avisos e registros salvos. Geral e sobre: idioma, sons de menu, ajuda, reinício e restauração.",
-            "Geral e sobre → Informações do sistema mostra a versão do aplicativo, a variante Normal/ForceGM e a identificação da build. Indisponível significa que o pacote não contém metadados válidos da build.",
+            "Geral e sobre → Informações do sistema mostra a versão do aplicativo e a identificação da build (sem sufixo de variante a partir da v5.0.0). Indisponível significa que o pacote não contém metadados válidos da build.",
             "Geral e sobre → Guia e ajuda mostra um QR code e o endereço para abrir este guia no celular. Escolha o idioma no site. Controles nesta TV abre a referência de navegação integrada, sem precisar de internet."
           ],
           "image": {
@@ -400,17 +425,16 @@
         },
         {
           "id": "video-latency",
-          "title": "Latência ultrabaixa e ForceGM",
+          "title": "Latência ultrabaixa de vídeo",
           "text": [
-            "A maior parte da latência costuma vir do processamento de imagem da própria TV. Desligue-o primeiro nas configurações de imagem da TV; isso funciona bem com o Normal.",
-            "Latência ultrabaixa seleciona um modo do player que desativa melhorias de imagem da TV para reduzir atraso. Independe do ForceGM e começa desligada. Algumas TVs/versões do sistema podem apresentar instabilidade; há histórico de tela preta ou congelamento no Tizen 9.",
-            "Frame pacing pode melhorar a regularidade do movimento e adicionar latência. Preserve o ajuste que funciona na sua TV."
+            "Latência ultrabaixa seleciona um modo do player que desativa melhorias de imagem da TV para reduzir atraso. Continua desligada por padrão.",
+            "Algumas TVs e versões do sistema podem apresentar instabilidade (incluindo tela preta ou congelamento no Tizen 9.0+). Ativá-la no Tizen 9.0 ou superior exibe um Aviso de Compatibilidade."
           ],
           "keywords": "lag latency game mode forcegm pacing h264",
           "links": [
             {
-              "text": "Escolher Normal ou ForceGM",
-              "href": "#choose-package"
+              "href": "#choose-package",
+              "text": "Sobre o pacote único"
             }
           ]
         },

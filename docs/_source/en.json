@@ -42,7 +42,7 @@
       "Your games.",
       "A bigger stage."
     ],
-    "lead": "Bring your PC library to your Samsung TV. Pick a game, grab your controller and settle in.",
+    "lead": "Bring your PC library to your Samsung TV with four console-style themes, smooth low-latency streaming and local diagnostics.",
     "start": "Start playing",
     "download": "Get VibeLight",
     "controller": "Made for a controller",
@@ -94,21 +94,18 @@
         },
         {
           "id": "choose-package",
-          "title": "Normal or ForceGM?",
+          "title": "Single package (v5.0.0+)",
           "text": [
-            "Start with Normal. Both packages run the same code and update the same installation; ForceGM changes the TV panel Game Mode request, not streaming quality."
+            "Starting in v5.0.0, VibeLight ships a single WGT package (VibeLight-v{{published}}-samirmartins.wgt). The separate ForceGM variant has been discontinued to keep updates simpler.",
+            "If you previously installed Normal or ForceGM, you can update directly to this single package over the same installation without losing pairing or preferences, as long as your author certificate stays compatible."
           ],
           "cards": [
             {
-              "title": "Normal · start here",
-              "text": "Use this for your first installation and whenever playback and controls already feel good. It leaves the panel mode to the TV; you can enable Game Mode manually if your TV offers it. Turning off the TV's picture processing (motion smoothing, noise reduction) lowers latency."
-            },
-            {
-              "title": "ForceGM · try if needed",
-              "text": "Try this if Normal feels delayed and the TV does not let you enable panel Game Mode for the app. It requests that mode; some TVs or firmware may ignore it. If it causes trouble or brings no benefit, return to Normal."
+              "title": "VibeLight WGT · one build for every TV",
+              "text": "Same streaming engine and full feature set. For the lowest input latency, turn off the TV picture processing (motion smoothing, noise reduction) or enable the TV panel Game Mode manually."
             }
           ],
-          "callout": "ForceGM does not enable the separate ultra-low video latency setting. Leave that setting off for your first test.",
+          "callout": "The separate in-app Ultra-low video latency setting remains OFF by default. Leave it off for your first test.",
           "links": [
             {
               "text": "Understand ultra-low video latency",
@@ -156,7 +153,7 @@
           "text": [
             "Reuse your signing profile and author certificate. Avoid uninstalling the app or regenerating your certificate. Review any installer prompt that proposes removing the existing app."
           ],
-          "callout": "Uninstalling can erase pairing, preferences and local records. Normal and ForceGM update the same installation when the signature is compatible.",
+          "callout": "Uninstalling can erase pairing, preferences and local records. Updating over an existing Normal or ForceGM install keeps your data when the signing certificate stays compatible.",
           "links": [
             {
               "text": "Samsung: signing and updates",
@@ -272,6 +269,34 @@
           ]
         },
         {
+          "id": "themes",
+          "title": "Visual themes and library layouts",
+          "keywords": "themes midnight emerald prism classic carousel rail dashboard layout colors logo preview",
+          "text": [
+            "Choose from four configurable menu themes in the top header selector (with instant live preview) or in Settings → General & about → Preferences → Theme. Pressing Back during preview reverts cleanly without losing your focused game.",
+            "Each theme pairs its own color palette, adaptive Lunar Titanium mark accents, themed in-game menu and stream startup screen with a dedicated Library layout — while keeping streaming and gameplay untouched."
+          ],
+          "cards": [
+            {
+              "title": "Midnight · default showcase rail",
+              "text": "Horizontal cover rail at the top with infinite wrapping when overflowing, paired with a spacious hero panel and focused game artwork below."
+            },
+            {
+              "title": "Emerald · 2-panel split dashboard",
+              "text": "Fixed left spotlight sidebar with stacked green actions alongside a 3-column tile grid and pinned header."
+            },
+            {
+              "title": "Prism · horizontal square carousel",
+              "text": "Centered single-row square artwork carousel with infinite wrapping, floating title above and a borderless bottom action dock."
+            },
+            {
+              "title": "Classic · preserved layout",
+              "text": "Keeps the traditional 6-column library grid and classic colors unchanged."
+            }
+          ],
+          "callout": "Restore defaults returns the app to Midnight. All theme styling stays strictly in menus and dialogs; the hardware video plane and 9-line performance overlay remain untouched."
+        },
+        {
           "id": "game-menu",
           "title": "Open the in-game menu",
           "text": [
@@ -355,7 +380,7 @@
           "text": [
             "Picture: resolution, FPS, bitrate, codec, HDR, color range, frame pacing and ultra-low latency. Sound: channels, adaptive buffer ceiling and playback on the PC.",
             "Controls: mapping, tests, sticks, triggers, rumble and mouse. PCs & library: address input, host resolution, ordering and PC removal. Diagnosis: warnings and saved records. General & about: language, menu sounds, help, restart and restore defaults.",
-            "General & about → System information shows the app version, Normal/ForceGM variant and build identifier. Unavailable means the package has no valid build metadata.",
+            "General & about → System information shows the app version, and build identifier (without a variant suffix starting in v5.0.0). Unavailable means the package has no valid build metadata.",
             "General & about → Guide and help shows a QR code and readable address for opening this guide on your phone. Choose the language on the site. Controls on this TV opens the bundled navigation reference without internet."
           ],
           "image": {
@@ -400,17 +425,16 @@
         },
         {
           "id": "video-latency",
-          "title": "Ultra-low latency and ForceGM",
+          "title": "Ultra-low video latency",
           "text": [
-            "Most of the latency usually comes from the TV's own picture processing. Turn it off in the TV's picture settings first; this works well with Normal.",
-            "Ultra-low video latency selects a player mode that disables TV image enhancements to reduce delay. It is independent of ForceGM and remains off by default. Some TVs/system versions may be unstable; Tizen 9 has a history of black screens or freezing.",
-            "Frame pacing can improve motion regularity and add latency. Keep the setting that works for your TV."
+            "Ultra-low video latency selects a player mode that disables TV image enhancements to reduce delay. It remains off by default.",
+            "Some TVs and system versions may be unstable (including black screens or freezing on Tizen 9.0+). Enabling it on Tizen 9.0 and newer displays a Compatibility Warning."
           ],
           "keywords": "lag latency game mode forcegm pacing h264",
           "links": [
             {
-              "text": "Choose Normal or ForceGM",
-              "href": "#choose-package"
+              "href": "#choose-package",
+              "text": "Single package notes"
             }
           ]
         },

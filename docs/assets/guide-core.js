@@ -4,7 +4,7 @@
   else root.GuideCore=factory();
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
   'use strict';
-  var aliases={comecar:'home',instalar:'install',parear:'pair',jogar:'play',configuracoes:'settings',diagnostico:'diagnostics',problemas:'troubleshooting',sobre:'about',atualizar:'update',requisitos:'requirements',apps2samsung:'install-tv',wake:'wake-pc','menu-jogo':'game-menu',latencia:'video-latency',audio:'audio-buffer',metricas:'metrics'};
+  var aliases={comecar:'home',instalar:'install',parear:'pair',jogar:'play',configuracoes:'settings',diagnostico:'diagnostics',problemas:'troubleshooting',sobre:'about',atualizar:'update',requisitos:'requirements',apps2samsung:'install-tv',wake:'wake-pc','menu-jogo':'game-menu',latencia:'video-latency',audio:'audio-buffer',metricas:'metrics',temas:'themes'};
   function normalize(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();}
   function canonical(id){return aliases[id]||id||'home';}
   function excerpt(text,query,limit){
