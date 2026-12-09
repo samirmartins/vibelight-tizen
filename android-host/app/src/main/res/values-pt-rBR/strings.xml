@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">VibeLight Host</string>
+    <string name="android_screen_card">Tela do Android</string>
+    <string name="controller_notice">Conecte seu controle Bluetooth ou USB diretamente no celular (sem root).</string>
+</resources>

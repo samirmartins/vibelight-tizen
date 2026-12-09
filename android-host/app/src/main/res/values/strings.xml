@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">VibeLight Host</string>
+    <string name="android_screen_card">Android Screen</string>
+    <string name="controller_notice">Connect your Bluetooth or USB controller directly to this phone (no root required).</string>
+</resources>

@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">VibeLight Host</string>
+    <string name="android_screen_card">Pantalla de Android</string>
+    <string name="controller_notice">Conecta tu mando Bluetooth o USB directamente al teléfono (sin root).</string>
+</resources>
