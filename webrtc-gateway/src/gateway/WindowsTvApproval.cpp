@@ -52,12 +52,12 @@ struct Prompt {
         const int gap=style.px(10),boxes=count-(characters.find(L'-')!=std::wstring::npos?1:0);
         const int dash=style.px(26),box=std::min(style.px(56),(static_cast<int>(area.right-area.left)-dash-gap*count)/std::max(1,boxes));
         int x=area.left;const auto oldFont=SelectObject(dc,style.font(winui::Style::Big));SetBkMode(dc,TRANSPARENT);
-        const auto pen=CreatePen(PS_SOLID,1,RGB(43,198,213));const auto field=CreateSolidBrush(RGB(14,28,44));
+        const auto pen=CreatePen(PS_SOLID,1,style.accentColor());const auto field=CreateSolidBrush(style.fieldColor());
         const auto oldPen=SelectObject(dc,pen),oldBrush=SelectObject(dc,field);
         for(const wchar_t character:characters){
             RECT cell{x,area.top,x+(character==L'-'?dash:box),area.bottom};
             if(character!=L'-')RoundRect(dc,cell.left,cell.top,cell.right,cell.bottom,style.px(8),style.px(8));
-            SetTextColor(dc,character==L'-'?RGB(178,193,210):RGB(231,237,245));
+            SetTextColor(dc,character==L'-'?style.mutedColor():style.textColor());
             const wchar_t text[2]{character,0};DrawTextW(dc,text,1,&cell,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX);
             x=cell.right+gap;
         }

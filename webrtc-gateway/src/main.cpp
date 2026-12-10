@@ -2740,14 +2740,29 @@ int runManagedGateway(const ProgramOptions& initial){
         if(action==gateway::HostAction::Poll){checkForUpdate();}
         else if(action==gateway::HostAction::SaveWindowPreferences){
             const auto value=Json::parse(argument);
-            if(!value.is_object()||value.size()!=2||!value.at("language").is_string()||!value.at("checkUpdates").is_boolean()||
+            if(!value.is_object()||!value.contains("language")||!value.contains("checkUpdates")||
+                !value.at("language").is_string()||!value.at("checkUpdates").is_boolean()||
                 !gateway::validUiLanguage(value.at("language").get<std::string>()))throw std::invalid_argument("Invalid window preferences");
             const std::lock_guard lock(preferencesMutex);
             auto next=uiPreferences;next.language=value.at("language").get<std::string>();next.checkUpdates=value.at("checkUpdates").get<bool>();
+            bool themeChanged=false,portChanged=false;
+            if(value.contains("theme")){
+                if(!value.at("theme").is_string()||!gateway::validUiTheme(value.at("theme").get<std::string>()))
+                    throw std::invalid_argument("Invalid theme");
+                themeChanged=value.at("theme").get<std::string>()!=uiPreferences.theme;
+                next.theme=value.at("theme").get<std::string>();
+            }
+            if(value.contains("gatewayPort")){
+                if(!value.at("gatewayPort").is_number_integer()||!gateway::validGatewayPort(value.at("gatewayPort").get<std::int64_t>()))
+                    throw std::invalid_argument("Invalid gateway port");
+                const auto p=static_cast<std::uint16_t>(value.at("gatewayPort").get<std::int64_t>());
+                portChanged=p!=uiPreferences.gatewayPort;
+                next.gatewayPort=p;
+            }
             const bool languageChanged=next.language!=uiPreferences.language;
             gateway::saveUiPreferences(preferencesFile,next);uiPreferences=next;
             gateway::hosttext::setActiveLanguage(gateway::hosttext::resolveLanguage(next.language,systemLanguage));
-            view.status=languageChanged?"Language saved.":"Update check saved.";
+            view.status=themeChanged?"Theme saved.":portChanged?"Signaling port saved (restart gateway to apply).":languageChanged?"Language saved.":"Update check saved.";
         }else if(action==gateway::HostAction::RenameTv){
             if(!server)throw std::runtime_error("Start gateway first");
             const auto value=Json::parse(argument);

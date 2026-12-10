@@ -1,17 +1,34 @@
 #include "gateway/WindowsUiStyle.h"
+#include "gateway/ThemePalette.h"
 #include <algorithm>
+#include <cstdlib>
+#include <cstring>
 #include <cwchar>
+#include <mutex>
 #include <stdexcept>
 
 namespace gateway::winui {
 namespace {
-constexpr COLORREF Background=RGB(16,27,42),Sidebar=RGB(12,22,34),Panel=RGB(23,39,57),
-    Field=RGB(14,28,44),Text=RGB(231,237,245),Muted=RGB(178,193,210),Border=RGB(52,75,97),
-    Accent=RGB(43,198,213),Button=RGB(33,55,76),Active=RGB(18,57,75),Primary=RGB(8,125,144);
 constexpr auto FontProperty=L"VibeLightFont",PanelProperty=L"VibeLightPanel",ChipProperty=L"VibeLightChip",ToggleProperty=L"VibeLightToggle";
 // Chip colors by kind (idle, ok, warning, error): background and text.
 constexpr COLORREF ChipBack[]={RGB(33,55,76),RGB(15,61,46),RGB(61,51,15),RGB(61,23,23)};
 constexpr COLORREF ChipText[]={RGB(178,193,210),RGB(95,224,163),RGB(240,199,94),RGB(240,138,138)};
+
+COLORREF parseHexColor(const char* hex, COLORREF fallback) {
+    if (!hex || hex[0] != '#' || std::strlen(hex) != 7) return fallback;
+    char* end = nullptr;
+    const unsigned long v = std::strtoul(hex + 1, &end, 16);
+    if (!end || *end != '\0') return fallback;
+    return RGB((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF);
+}
+COLORREF blendColor(COLORREF a, COLORREF b, int num, int den) {
+    const int r = (GetRValue(a) * (den - num) + GetRValue(b) * num) / den;
+    const int g = (GetGValue(a) * (den - num) + GetGValue(b) * num) / den;
+    const int bl = (GetBValue(a) * (den - num) + GetBValue(b) * num) / den;
+    return RGB(std::clamp(r, 0, 255), std::clamp(g, 0, 255), std::clamp(bl, 0, 255));
+}
+std::mutex g_themeMutex;
+std::string g_activeThemeId = "prism";
 }
 std::wstring wide(std::string_view value){
     if(value.empty())return {};
@@ -71,29 +88,66 @@ void showApproval(HWND window,HWND decline){
     }
     SetFocus(decline);
 }
-Style::Style():background_(CreateSolidBrush(Background)),sidebar_(CreateSolidBrush(Sidebar)),
-    panel_(CreateSolidBrush(Panel)),field_(CreateSolidBrush(Field)),button_(CreateSolidBrush(Button)),
-    active_(CreateSolidBrush(Active)),primary_(CreateSolidBrush(Primary)),
-    chips_{CreateSolidBrush(ChipBack[0]),CreateSolidBrush(ChipBack[1]),CreateSolidBrush(ChipBack[2]),CreateSolidBrush(ChipBack[3])},
-    border_(CreatePen(PS_SOLID,1,Border)),accent_(CreatePen(PS_SOLID,1,Accent)){setDpi(96);}
+void Style::setActiveThemeId(const std::string& themeId){
+    const std::lock_guard lock(g_themeMutex);
+    g_activeThemeId = themePaletteFor(themeId).id;
+}
+std::string Style::activeThemeId(){
+    const std::lock_guard lock(g_themeMutex);
+    return g_activeThemeId;
+}
+Style::Style():chips_{CreateSolidBrush(ChipBack[0]),CreateSolidBrush(ChipBack[1]),CreateSolidBrush(ChipBack[2]),CreateSolidBrush(ChipBack[3])}{
+    applyTheme(activeThemeId());
+    setDpi(96);
+}
+void Style::releaseThemeObjects(){
+    for(auto* brush:{&background_,&sidebar_,&panel_,&field_,&button_,&active_,&primary_}){if(*brush){DeleteObject(*brush);*brush=nullptr;}}
+    if(border_){DeleteObject(border_);border_=nullptr;}
+    if(accent_){DeleteObject(accent_);accent_=nullptr;}
+}
+void Style::applyTheme(const std::string& themeId){
+    releaseThemeObjects();
+    const auto& p = gateway::themePaletteFor(themeId);
+    bgColor_ = parseHexColor(p.background, RGB(11,14,20));
+    panelColor_ = parseHexColor(p.surface, RGB(21,26,38));
+    sidebarColor_ = blendColor(bgColor_, RGB(0,0,0), 1, 5);
+    fieldColor_ = blendColor(bgColor_, panelColor_, 1, 3);
+    borderColor_ = parseHexColor(p.border, RGB(43,53,74));
+    textColor_ = parseHexColor(p.text, RGB(241,245,249));
+    mutedColor_ = parseHexColor(p.mutedText, RGB(148,163,184));
+    accentColor_ = parseHexColor(p.accent, RGB(168,85,247));
+    primaryColor_ = blendColor(accentColor_, bgColor_, 1, 4);
+    buttonColor_ = blendColor(panelColor_, borderColor_, 1, 2);
+    activeColor_ = blendColor(accentColor_, panelColor_, 2, 3);
+    buttonTextColor_ = parseHexColor(p.buttonText, RGB(255,255,255));
+    background_ = CreateSolidBrush(bgColor_);
+    sidebar_ = CreateSolidBrush(sidebarColor_);
+    panel_ = CreateSolidBrush(panelColor_);
+    field_ = CreateSolidBrush(fieldColor_);
+    button_ = CreateSolidBrush(buttonColor_);
+    active_ = CreateSolidBrush(activeColor_);
+    primary_ = CreateSolidBrush(primaryColor_);
+    border_ = CreatePen(PS_SOLID, 1, borderColor_);
+    accent_ = CreatePen(PS_SOLID, 1, accentColor_);
+}
 void Style::setChip(HWND control,int kind){
     if(!control)return;SetPropW(control,ChipProperty,reinterpret_cast<HANDLE>(static_cast<INT_PTR>(kind)));InvalidateRect(control,nullptr,TRUE);}
 void Style::setToggle(HWND control,bool on){
     if(!control)return;SetPropW(control,ToggleProperty,reinterpret_cast<HANDLE>(static_cast<INT_PTR>(on?2:1)));InvalidateRect(control,nullptr,TRUE);}
 bool Style::toggled(HWND control){return control&&reinterpret_cast<INT_PTR>(GetPropW(control,ToggleProperty))==2;}
 void Style::stepMark(HDC dc,const RECT& bounds,bool done,int number)const{
-    const auto brush=done?chips_[1]:button_;const auto pen=CreatePen(PS_SOLID,1,done?ChipBack[1]:Border);
+    const auto brush=done?chips_[1]:button_;const auto pen=CreatePen(PS_SOLID,1,done?ChipBack[1]:borderColor_);
     const auto oldBrush=SelectObject(dc,brush),oldPen=SelectObject(dc,pen);
     Ellipse(dc,bounds.left,bounds.top,bounds.right,bounds.bottom);
     SelectObject(dc,oldBrush);SelectObject(dc,oldPen);DeleteObject(pen);
-    SetBkMode(dc,TRANSPARENT);SetTextColor(dc,done?ChipText[1]:Muted);const auto oldFont=SelectObject(dc,fonts_[Strong]);
+    SetBkMode(dc,TRANSPARENT);SetTextColor(dc,done?ChipText[1]:mutedColor_);const auto oldFont=SelectObject(dc,fonts_[Strong]);
     const std::wstring label=done?std::wstring(L"\x2713"):std::to_wstring(number);RECT box=bounds;
     DrawTextW(dc,label.c_str(),-1,&box,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX);SelectObject(dc,oldFont);
 }
 Style::~Style(){
     for(auto font:fonts_)if(font)DeleteObject(font);
-    for(auto brush:{background_,sidebar_,panel_,field_,button_,active_,primary_,chips_[0],chips_[1],chips_[2],chips_[3]})DeleteObject(brush);
-    DeleteObject(border_);DeleteObject(accent_);
+    releaseThemeObjects();
+    for(auto brush:{chips_[0],chips_[1],chips_[2],chips_[3]})if(brush)DeleteObject(brush);
 }
 void Style::setDpi(unsigned dpi){
     if(dpi==dpi_&&fonts_[Body])return;
@@ -133,8 +187,8 @@ bool Style::message(UINT message,WPARAM wParam,LPARAM lParam,LRESULT& result){
         const auto dc=reinterpret_cast<HDC>(wParam);const auto node=reinterpret_cast<HWND>(lParam);
         const bool field=message==WM_CTLCOLOREDIT||message==WM_CTLCOLORLISTBOX;
         const bool side=GetPropW(node,L"VibeLightSidebar")!=nullptr;
-        SetTextColor(dc,IsWindowEnabled(node)?Text:Muted);SetBkMode(dc,OPAQUE);
-        SetBkColor(dc,field?Field:side?Sidebar:GetPropW(node,PanelProperty)?Panel:Background);
+        SetTextColor(dc,IsWindowEnabled(node)?textColor_:mutedColor_);SetBkMode(dc,OPAQUE);
+        SetBkColor(dc,field?fieldColor_:side?sidebarColor_:GetPropW(node,PanelProperty)?panelColor_:bgColor_);
         result=reinterpret_cast<LRESULT>(field?field_:side?sidebar_:GetPropW(node,PanelProperty)?panel_:background_);return true;
     }
     if(message!=WM_DRAWITEM)return false;
@@ -168,10 +222,10 @@ bool Style::message(UINT message,WPARAM wParam,LPARAM lParam,LRESULT& result){
         FillRect(item->hDC,&item->rcItem,GetPropW(item->hwndItem,PanelProperty)?panel_:background_);
         const int height=px(22),width=px(42),top=(item->rcItem.top+item->rcItem.bottom-height)/2;
         RECT track{item->rcItem.right-width,top,item->rcItem.right,top+height};
-        const auto pen=CreatePen(PS_SOLID,1,on?Accent:Border);
+        const auto pen=CreatePen(PS_SOLID,1,on?accentColor_:borderColor_);
         const auto oldPen=SelectObject(item->hDC,pen),oldBrush=SelectObject(item->hDC,on?primary_:button_);
         RoundRect(item->hDC,track.left,track.top,track.right,track.bottom,height,height);
-        const auto knob=CreateSolidBrush(enabled?(on?Text:Muted):Border);SelectObject(item->hDC,knob);SelectObject(item->hDC,GetStockObject(NULL_PEN));
+        const auto knob=CreateSolidBrush(enabled?(on?textColor_:mutedColor_):borderColor_);SelectObject(item->hDC,knob);SelectObject(item->hDC,GetStockObject(NULL_PEN));
         const int inset=px(3),size=height-inset*2,left=on?track.right-inset-size:track.left+inset;
         Ellipse(item->hDC,left,track.top+inset,left+size,track.top+inset+size);
         SelectObject(item->hDC,oldBrush);SelectObject(item->hDC,oldPen);DeleteObject(pen);DeleteObject(knob);
@@ -187,7 +241,7 @@ bool Style::message(UINT message,WPARAM wParam,LPARAM lParam,LRESULT& result){
     RoundRect(item->hDC,item->rcItem.left,item->rcItem.top,item->rcItem.right,item->rcItem.bottom,px(5),px(5));
     SelectObject(item->hDC,oldPen);SelectObject(item->hDC,oldBrush);
     wchar_t label[256]{};GetWindowTextW(item->hwndItem,label,256);
-    SetBkMode(item->hDC,TRANSPARENT);SetTextColor(item->hDC,enabled?Text:Muted);
+    SetBkMode(item->hDC,TRANSPARENT);SetTextColor(item->hDC,enabled?(primary?buttonTextColor_:textColor_):mutedColor_);
     const auto oldFont=SelectObject(item->hDC,fonts_[Body]);RECT bounds=item->rcItem;
     DrawTextW(item->hDC,label,-1,&bounds,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX);
     if(item->itemState&ODS_FOCUS){InflateRect(&bounds,-px(3),-px(3));DrawFocusRect(item->hDC,&bounds);}

@@ -1,6 +1,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <iphlpapi.h>
+#include <shellapi.h>
 #include "gateway/WindowsGatewayUi.h"
 #include "gateway/WindowsUiStyle.h"
 #include "gateway/WindowsTray.h"
@@ -73,11 +74,13 @@ enum Id {
     RenameEdit=360,RenameSave,RenameCancel,CertificateLabel,CertificateToggle,CertificateText,
     RowTitle=400,RowDetail=420,RowChip=440,RowRename=460,RowRevoke=480,
     SettingsNote=500,WindowsLabel,StartupToggle,StartupText,StartupHint,MinimizedToggle,MinimizedText,TrayHint,
-    LanguageText,LanguageList,SunshineLabel,HostText,HostEdit,HostHint,HostChip,
-    UpdatesLabel,UpdateToggle,UpdateText,UpdateStatus,LogsText,LogsHint,CopyLogs,AdvancedToggle,AdvancedHint,Recover
+    LanguageText,LanguageList,ThemeText,ThemeList,SunshineLabel,HostText,HostEdit,HostHint,HostChip,
+    UpdatesLabel,UpdateToggle,UpdateText,UpdateStatus,LogsText,LogsHint,OpenLogs,CopyLogs,
+    AdvancedToggle,AdvancedHint,PortLabel,PortEdit,PortSave,Recover
 };
 constexpr int RowsPerPage=6;
 const char* const Languages[]={"auto","en","pt-BR","es"};
+const char* const Themes[]={"prism","emerald","midnight","classic"};
 
 struct Ui{
     HostOperation operation;HostView view;winui::Style style;PcInfo pc;WindowsTray tray;
@@ -141,16 +144,38 @@ struct Ui{
         toggle(MinimizedToggle);staticText(MinimizedText,winui::Style::Body,true);staticText(TrayHint,winui::Style::Small,true);
         staticText(LanguageText,winui::Style::Body,true);
         style.add(window,L"COMBOBOX",L"",WS_TABSTOP|CBS_DROPDOWNLIST|WS_VSCROLL,LanguageList,winui::Style::Body,true);
+        staticText(ThemeText,winui::Style::Body,true);
+        style.add(window,L"COMBOBOX",L"",WS_TABSTOP|CBS_DROPDOWNLIST|WS_VSCROLL,ThemeList,winui::Style::Body,true);
         staticText(SunshineLabel,winui::Style::Small,true);staticText(HostText,winui::Style::Small,true);
         style.add(window,L"EDIT",L"localhost",WS_TABSTOP|WS_BORDER|ES_AUTOHSCROLL,HostEdit,winui::Style::Code,true);
         SendMessageW(node(HostEdit),EM_SETLIMITTEXT,253,0);
         staticText(HostHint,winui::Style::Small,true);chip(HostChip);
         staticText(UpdatesLabel,winui::Style::Small,true);toggle(UpdateToggle);staticText(UpdateText,winui::Style::Body,true);
         staticText(UpdateStatus,winui::Style::Small,true);staticText(LogsText,winui::Style::Body,true);staticText(LogsHint,winui::Style::Small,true);
-        button(CopyLogs,false,true);button(AdvancedToggle,false,true);staticText(AdvancedHint,winui::Style::Small,true);button(Recover,false,true);
-        fillLanguages();
+        button(OpenLogs,false,true);button(CopyLogs,false,true);
+        button(AdvancedToggle,false,true);staticText(AdvancedHint,winui::Style::Small,true);
+        staticText(PortLabel,winui::Style::Small,true);
+        style.add(window,L"EDIT",L"8000",WS_TABSTOP|WS_BORDER|ES_NUMBER,PortEdit,winui::Style::Code,true);
+        SendMessageW(node(PortEdit),EM_SETLIMITTEXT,5,0);
+        button(PortSave,false,true);
+        button(Recover,false,true);
+        applyCurrentTheme();
+        fillLanguages();fillThemes();
         built=true;render();
         SetTimer(window,Tick,1000,nullptr);
+    }
+    void applyCurrentTheme(){
+        const auto id=view.preferences.theme.empty()?std::string("prism"):view.preferences.theme;
+        winui::Style::setActiveThemeId(id);
+        style.applyTheme(id);
+        if(window)RedrawWindow(window,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN);
+    }
+    void fillThemes(){
+        HWND list=node(ThemeList);if(!list)return;SendMessageW(list,CB_RESETCONTENT,0,0);
+        for(const char* name:{"Prisma","Esmeralda","Meia-noite","Clássico"}){
+            const auto value=wide(t(name));SendMessageW(list,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(value.c_str()));}
+        int selected=0;for(int i=0;i<4;++i)if(view.preferences.theme==Themes[i])selected=i;
+        SendMessageW(list,CB_SETCURSEL,selected,0);
     }
     void fillLanguages(){
         HWND list=node(LanguageList);SendMessageW(list,CB_RESETCONTENT,0,0);
@@ -217,17 +242,22 @@ struct Ui{
             if(showCertificate)place(CertificateText,x+20,y+48,cw-40,52);
         }else{
             place(SettingsNote,x,66,cw,22);
-            int y=104;card(x,y,cw,206);place(WindowsLabel,x+20,y+12,200,18);
+            int y=104;card(x,y,cw,246);place(WindowsLabel,x+20,y+12,200,18);
             place(StartupText,x+20,y+38,cw-140,22);place(StartupHint,x+20,y+60,cw-140,20);place(StartupToggle,right-80,y+40,60,30);
             place(MinimizedText,x+20,y+94,cw-140,22);place(TrayHint,x+20,y+116,cw-140,20);place(MinimizedToggle,right-80,y+96,60,30);
-            place(LanguageText,x+20,y+156,200,24);place(LanguageList,right-260,y+152,240,200);
-            y+=206+16;card(x,y,cw,112);place(SunshineLabel,x+20,y+12,200,18);
-            place(HostEdit,x+20,y+36,cw-220,32);place(HostChip,right-180,y+40,160,24);place(HostHint,x+20,y+76,cw-40,20);
-            y+=112+16;card(x,y,cw,150);place(UpdatesLabel,x+20,y+12,300,18);
+            place(LanguageText,x+20,y+152,200,24);place(LanguageList,right-260,y+148,240,200);
+            place(ThemeText,x+20,y+194,200,24);place(ThemeList,right-260,y+190,240,200);
+            y+=246+14;card(x,y,cw,108);place(SunshineLabel,x+20,y+12,200,18);
+            place(HostEdit,x+20,y+34,cw-220,30);place(HostChip,right-180,y+38,160,24);place(HostHint,x+20,y+72,cw-40,20);
+            y+=108+14;card(x,y,cw,146);place(UpdatesLabel,x+20,y+12,300,18);
             place(UpdateText,x+20,y+36,cw-140,22);place(UpdateStatus,x+20,y+58,cw-140,20);place(UpdateToggle,right-80,y+38,60,30);
-            place(LogsText,x+20,y+92,200,22);place(LogsHint,x+20,y+114,cw-220,20);place(CopyLogs,right-180,y+96,160,30);
-            y+=150+16;card(x,y,cw,showAdvanced?96:48);place(AdvancedToggle,x+20,y+10,cw-40,28);
-            if(showAdvanced){place(AdvancedHint,x+20,y+48,cw-240,40);place(Recover,right-200,y+52,180,30);}
+            place(LogsText,x+20,y+90,200,22);place(LogsHint,x+20,y+112,cw-360,20);
+            place(OpenLogs,right-330,y+94,150,30);place(CopyLogs,right-170,y+94,150,30);
+            y+=146+14;card(x,y,cw,showAdvanced?140:46);place(AdvancedToggle,x+20,y+10,cw-40,26);
+            if(showAdvanced){
+                place(PortLabel,x+20,y+48,220,22);place(PortEdit,x+240,y+44,100,28);place(PortSave,x+352,y+44,120,28);
+                place(AdvancedHint,x+20,y+86,cw-240,40);place(Recover,right-200,y+90,180,30);
+            }
         }
         InvalidateRect(window,nullptr,TRUE);
     }
@@ -299,7 +329,8 @@ struct Ui{
         winui::Style::setToggle(node(StartupToggle),view.startWithWindows);winui::Style::setToggle(node(MinimizedToggle),view.startMinimized);
         for(int id:{StartupToggle,MinimizedToggle})EnableWindow(node(id),!working&&view.startupEditable);
         label(LanguageText,t("Language"));EnableWindow(node(LanguageList),!working);
-        label(SunshineLabel,t("SUNSHINE"));label(HostHint,t("Use localhost when Sunshine runs on this PC. Press Enter to save."));
+        label(ThemeText,t("Theme"));EnableWindow(node(ThemeList),!working);
+        label(SunshineLabel,t("VIBESHINE / SUNSHINE"));label(HostHint,t("Use localhost when VibeShine / Sunshine runs on this PC. Press Enter to save."));
         if(GetFocus()!=node(HostEdit))label(HostEdit,view.host.empty()?std::string("localhost"):view.host);
         EnableWindow(node(HostEdit),!working&&view.running);
         if(!screen.steps.empty()){label(HostChip,screen.steps[0].chip);
@@ -307,8 +338,12 @@ struct Ui{
                 screen.steps[0].kind==Chip::Error?winui::Style::ChipError:winui::Style::ChipIdle);}
         label(UpdatesLabel,t("UPDATES AND SUPPORT"));label(UpdateText,t("Check for new versions"));label(UpdateStatus,screen.updateStatus);
         winui::Style::setToggle(node(UpdateToggle),view.preferences.checkUpdates);EnableWindow(node(UpdateToggle),!working);
-        label(LogsText,t("Logs"));label(LogsHint,t("Copy the log folder path for a bug report. Nothing is sent."));label(CopyLogs,t("Copy path"));
+        label(LogsText,t("Logs"));label(LogsHint,t("Open or copy the log folder path for a bug report. Nothing is sent."));
+        label(OpenLogs,t("Open folder"));label(CopyLogs,t("Copy path"));
         label(AdvancedToggle,(showAdvanced?L"\x25BE ":L"\x25B8 ")+wide(t("ADVANCED")));
+        label(PortLabel,t("Signaling port (default 8000)"));
+        if(GetFocus()!=node(PortEdit))label(PortEdit,std::to_string(view.preferences.gatewayPort));
+        label(PortSave,t("Save port"));EnableWindow(node(PortSave),!working);
         label(AdvancedHint,t("Recover an interrupted first-time setup. Existing identities and TV access are preserved."));
         label(Recover,t("Recover setup"));EnableWindow(node(Recover),!working&&!view.running);
         EnableWindow(node(StartStop),!working);
@@ -334,8 +369,11 @@ struct Ui{
         CloseClipboard();return done;
     }
     void say(const std::string& text){notice=text;render();}
-    std::string preferencesArgument(const std::string& languageValue,bool checkUpdates)const{
-        return nlohmann::json{{"language",languageValue},{"checkUpdates",checkUpdates}}.dump();}
+    std::string preferencesArgument(const std::string& languageValue,bool checkUpdates,
+        const std::string& themeValue={},std::uint16_t portValue=0)const{
+        const std::string activeTheme=themeValue.empty()?(view.preferences.theme.empty()?std::string("prism"):view.preferences.theme):themeValue;
+        const std::uint16_t activePort=portValue?portValue:view.preferences.gatewayPort;
+        return nlohmann::json{{"language",languageValue},{"checkUpdates",checkUpdates},{"theme",activeTheme},{"gatewayPort",activePort}}.dump();}
     void run(HostAction action,std::string argument={},bool silent=false){
         if(busy){if(!silent)queued=std::make_pair(action,std::move(argument));return;}
         if(action==HostAction::Start||action==HostAction::List){pc=localPcInfo();label(Address,pc.primary);}
@@ -359,7 +397,7 @@ struct Ui{
         busy=false;quiet=false;
         if(active==HostAction::Stop||active==HostAction::Start||active==HostAction::StartSaved){checkedSunshine=false;finishedSetup=false;}
         if(active==HostAction::RenameTv&&view.status=="TV renamed.")renaming.clear();
-        if(active==HostAction::SaveWindowPreferences)fillLanguages();
+        if(active==HostAction::SaveWindowPreferences){fillLanguages();fillThemes();applyCurrentTheme();}
         if(closing){if(view.running&&active==HostAction::Stop){closing=false;render();}
             else if(view.running)run(HostAction::Stop);else DestroyWindow(window);return;}
         render();
@@ -410,7 +448,18 @@ struct Ui{
         if(id==hostui::Overview||id==hostui::TvAccess||id==hostui::Settings){restore();select(id);return;}
         if(id==CopyAddress){const auto target=pc.primary+(view.gatewayPort==8000?L"":L":"+std::to_wstring(view.gatewayPort));
             say(t(copy(target)?"Address copied.":"Clipboard unavailable. Select and copy the text instead."));return;}
+        if(id==OpenLogs){
+            const auto rc=reinterpret_cast<INT_PTR>(ShellExecuteW(window,L"open",wide(view.logFolder).c_str(),nullptr,nullptr,SW_SHOWNORMAL));
+            say(t(rc>32?"Log folder opened.":"Could not open log folder."));return;}
         if(id==CopyLogs){say(t(copy(wide(view.logFolder))?"Log folder path copied.":"Clipboard unavailable. Select and copy the text instead."));return;}
+        if(id==PortSave){
+            const auto raw=winui::text(node(PortEdit));
+            try{
+                const int parsed=std::stoi(raw);
+                if(parsed<1||parsed>65535){say(t("Port must be between 1 and 65535."));return;}
+                run(HostAction::SaveWindowPreferences,preferencesArgument(view.preferences.language,view.preferences.checkUpdates,view.preferences.theme,static_cast<std::uint16_t>(parsed)));
+            }catch(...){say(t("Port must be between 1 and 65535."));}
+            return;}
         if(id==OtherAddresses){MessageBoxW(window,(wide(t("Enter a local IPv4, ULA IPv6 or LAN hostname on the TV. Use [IPv6]:port for a custom port."))+L"\r\n\r\n"+pc.addresses).c_str(),
             L"VibeLight",MB_OK|MB_ICONINFORMATION);return;}
         if(id==CertificateToggle){showCertificate=!showCertificate;render();return;}
@@ -504,8 +553,17 @@ LRESULT CALLBACK procedure(HWND window,UINT message,WPARAM wParam,LPARAM lParam)
                 if(index>=0&&index<4)ui->run(HostAction::SaveWindowPreferences,ui->preferencesArgument(Languages[index],ui->view.preferences.checkUpdates));}
             return 0;
         }
+        if(id==ThemeList){
+            if(code==CBN_SELCHANGE){const auto index=SendMessageW(ui->node(ThemeList),CB_GETCURSEL,0,0);
+                if(index>=0&&index<4){
+                    ui->view.preferences.theme=Themes[index];
+                    ui->applyCurrentTheme();
+                    ui->run(HostAction::SaveWindowPreferences,ui->preferencesArgument(ui->view.preferences.language,ui->view.preferences.checkUpdates,Themes[index]));
+                }}
+            return 0;
+        }
         if(id==HostEdit){if(code==EN_KILLFOCUS)ui->saveHost();return 0;}
-        if(id==RenameEdit||id==Address)return 0;
+        if(id==RenameEdit||id==Address||id==PortEdit)return 0;
         if(code!=BN_CLICKED&&code!=0)return 0;
         ui->command(id);return 0;
     }
