@@ -173,6 +173,16 @@
               "href": "https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/tv-device.html"
             }
           ]
+        },
+        {
+          "id": "streaming-modes",
+          "title": "Tres formas de transmitir (v5.0.2)",
+          "lead": "Un único .wgt Normal en tu TV Samsung ahora soporta WASM (predeterminado), WebRTC en PC y WebRTC en Android.",
+          "paragraphs": [
+            "1. Jugar en PC con WASM (Predeterminado): Recomendado para la mayoría de los jugadores. Instala VibeShine o Sunshine en el PC y VibeLight v5.0.2 (.wgt) en la TV para máxima fluidez hasta 4K.",
+            "2. Jugar en PC con WebRTC (Windows .exe / Linux .AppImage): Ejecuta VibeLight Gateway en Windows o Linux, empareja con VibeShine/Sunshine y la TV, y cambia entre WASM y WebRTC desde la insignia de la Biblioteca. Recomendado a 1080p60.",
+            "3. Transmitir desde Android a la TV (.apk, Android 10+, sin root): Instala VibeLight Host (.apk), filtra tus apps o usa la tarjeta Pantalla de Android, empareja con la TV y conecta tu mando Bluetooth/USB directamente al teléfono."
+          ]
         }
       ]
     },
