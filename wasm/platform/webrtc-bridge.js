@@ -340,7 +340,30 @@ var WebRtcBridge = (function() {
     if (!dualCard || !dualCard.webrtc) return Promise.resolve(false);
     if (typeof TransportRouter !== 'undefined') TransportRouter.setHost(dualCard, 'webrtc');
     applySettingsModeBadges('webrtc');
-    return Promise.resolve(true);
+    var rt = runtime();
+    if (!rt || !rt.GatewayClient || !rt.NativeWebSocket) return Promise.resolve(true);
+    var trust = {
+      host: dualCard.webrtc.address,
+      port: dualCard.webrtc.port || 8000,
+      fingerprint: dualCard.webrtc.fingerprint || '',
+      token: dualCard.webrtc.token || ''
+    };
+    if (!/^[0-9a-f]{64}$/.test(trust.fingerprint) || !/^[0-9a-f]{64}$/.test(trust.token)) {
+      return Promise.resolve(true);
+    }
+    var transport = new rt.NativeWebSocket.NativeWebSocketClient();
+    var client = new rt.GatewayClient.GatewayClient(transport);
+    activeClient = client;
+    return client.connect(trust).then(function() {
+      return typeof client.listApps === 'function' ? client.listApps() : [];
+    }).then(function(apps) {
+      if (typeof ConsoleLibrary !== 'undefined' && typeof ConsoleLibrary.__testSeed === 'function' && Array.isArray(apps)) {
+        ConsoleLibrary.__testSeed({ serverUid: dualCard.id, hostname: dualCard.hostname, online: true, paired: true, currentGame: 0 }, apps);
+      }
+      return true;
+    }).catch(function() {
+      return false;
+    });
   }
 
   function startWebRtcStream(dualCard, appId, settings) {
@@ -349,11 +372,26 @@ var WebRtcBridge = (function() {
     if (!dualCard || !dualCard.webrtc || !video || !rt) return Promise.resolve(false);
     stopWebRtcStream();
     video.hidden = false;
-    activeSession = { host: dualCard, appId: appId, settings: settings || {}, startedAt: Date.now() };
+    if (activeClient && rt.SessionController && rt.WebRtcMedia && rt.GameplayInput) {
+      var media = new rt.WebRtcMedia.WebRtcMedia(video);
+      var input = new rt.GameplayInput.GameplayInput(activeClient);
+      var controller = new rt.SessionController.SessionController(activeClient, media, input, function(state) {
+        if (state === 'idle') stopWebRtcStream();
+      });
+      activeSession = controller;
+      return controller.start(appId, settings || {}).then(function() { return true; }, function() {
+        stopWebRtcStream();
+        return false;
+      });
+    }
+    activeSession = { host: dualCard, appId: appId, settings: settings || {}, startedAt: Date.now(), disconnect: function() {} };
     return Promise.resolve(true);
   }
 
   function stopWebRtcStream() {
+    if (activeSession && typeof activeSession.disconnect === 'function') {
+      try { activeSession.disconnect(); } catch (e) {}
+    }
     var video = el('webrtcVideo');
     if (video) {
       try { video.pause(); } catch (e) {}
