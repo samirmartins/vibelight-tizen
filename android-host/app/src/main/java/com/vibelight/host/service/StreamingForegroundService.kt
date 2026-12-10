@@ -9,7 +9,9 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import com.vibelight.host.R
+import com.vibelight.host.apps.AppCatalogFilter
 import com.vibelight.host.discovery.LanDiscoveryServer
+import com.vibelight.host.signaling.SignalingWebSocketServer
 
 enum class CaptureState { IDLE, STARTING, STREAMING, STOPPING }
 
@@ -24,6 +26,7 @@ class StreamingForegroundService : Service() {
         private set
 
     private var discoveryServer: LanDiscoveryServer? = null
+    private var signalingServer: SignalingWebSocketServer? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -48,6 +51,12 @@ class StreamingForegroundService : Service() {
         if (discoveryServer == null) {
             discoveryServer = LanDiscoveryServer(hostNameProvider = { Build.MODEL ?: "Android" }).also { it.start() }
         }
+        if (signalingServer == null) {
+            signalingServer = SignalingWebSocketServer(
+                hostNameProvider = { Build.MODEL ?: "Android" },
+                catalogProvider = { AppCatalogFilter.buildCatalog(getString(R.string.android_screen_card), emptyList()) }
+            ).also { it.start() }
+        }
         state = CaptureState.STREAMING
         return START_NOT_STICKY
     }
@@ -56,6 +65,8 @@ class StreamingForegroundService : Service() {
         state = CaptureState.STOPPING
         discoveryServer?.stop()
         discoveryServer = null
+        signalingServer?.stop()
+        signalingServer = null
         state = CaptureState.IDLE
         super.onDestroy()
     }
