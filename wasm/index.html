@@ -471,6 +471,7 @@
   <script type="text/javascript" src="platform/dual-pairing.js"></script>
   <script type="text/javascript" src="platform/transport-router.js"></script>
   <script type="text/javascript" src="platform/webrtc/webrtc-runtime.bundle.js"></script>
+  <script type="text/javascript" src="platform/webrtc-bridge.js"></script>
   <script type="text/javascript" src="platform/app-lifecycle.js"></script>
   <script type="text/javascript" src="static/js/utils.js"></script>
   <script type="text/javascript" src="static/js/mdns-browser/main.js"></script>
@@ -569,6 +570,15 @@
         <button type="button" id="cancelAddHost" class="mdl-button mdl-js-button mdl-button--raised mdl-button--colored mdl-js-ripple-effect">Cancel</button>
         <button type="button" id="continueAddHost" class="mdl-button mdl-js-button mdl-button--raised mdl-button--colored mdl-js-ripple-effect">Continue</button>
       </div>
+    </dialog>
+  </div>
+  <div id="dualPairingDialogOverlay" class="dialog-overlay">
+    <dialog id="dualPairingDialog" class="mdl-dialog">
+      <h3 id="dualPairingTitle" class="mdl-dialog__title" data-i18n-skip="true">WASM / WebRTC</h3>
+      <div class="mdl-dialog__content">
+        <p id="dualPairingBody" data-i18n-skip="true"></p>
+      </div>
+      <div id="dualPairingActions" class="mdl-dialog__actions"></div>
     </dialog>
   </div>
   <div id="pairingDialogOverlay" class="dialog-overlay">

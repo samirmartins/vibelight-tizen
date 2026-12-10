@@ -952,6 +952,7 @@ function addHostToGrid(host, ismDNSDiscovered) {
 
   // Append the host container to the host grid
   $('#host-grid').append(hostContainer);
+  if (typeof WebRtcBridge !== 'undefined') WebRtcBridge.decorateHostCard(hostContainer, host);
 
   // Store the host object in the hosts array using its server UID as the key
   hosts[host.serverUid] = host;
@@ -1020,7 +1021,7 @@ function hostMenuActions(host) {
         setTimeout(() => hostDetailsDialog(host), 100);
       }
     },
-  ];
+  ].concat(typeof WebRtcBridge !== 'undefined' ? WebRtcBridge.extraHostMenuActions(host) : []);
 }
 
 function hostMenuDialog(host) {
@@ -3168,6 +3169,7 @@ function loadHTTPCerts() {
         });
         hosts = revived;
         Object.keys(hosts).forEach(function(key) { addHostToGrid(hosts[key]); });
+        if (typeof WebRtcBridge !== 'undefined') WebRtcBridge.renderStoredWebRtcHosts();
         restoreUiAfterWasmLoad();
         startPollingHosts();
         ConsoleLibrary.ready('hosts');
