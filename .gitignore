@@ -70,5 +70,6 @@ dir.stamp
 
 android-host/.gradle/
 android-host/app/build/
+.gradle-cache/
 dist/
 .win-build/

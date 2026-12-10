@@ -10,14 +10,14 @@ rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons/hicolor/512x512/apps"
 
 g++ -std=c++20 -O2 \
-  -I"$ROOT/src" -I"$ROOT/third_party/json/single_include" \
+  -I"$ROOT/src" -I"$ROOT/shared" -I"$ROOT/third_party/json/single_include" \
   "$ROOT/src/gateway/LinuxGatewayMain.cpp" \
   "$ROOT/src/gateway/ThemePalette.cpp" \
   "$ROOT/src/gateway/UiPreferences.cpp" \
   "$ROOT/src/gateway/PrivateRuntimeFile.cpp" \
   "$ROOT/src/platform/LinuxProcessPolicy.cpp" \
   "$ROOT/src/platform/SocketBufferPolicy.cpp" \
-  $(pkg-config --cflags --libs gtk+-3.0) -lpthread \
+  $(pkg-config --cflags --libs gtk+-3.0) -lcrypto -lpthread \
   -o "$APPDIR/usr/bin/vibelight-gateway"
 
 cp "$ROOT/packaging/linux/vibelight-gateway.desktop" "$APPDIR/vibelight-gateway.desktop"
