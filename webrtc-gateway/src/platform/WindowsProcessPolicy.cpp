@@ -57,6 +57,23 @@ bool WindowsProcessPolicyApi::setThrottlingOptOut(bool optOut)
 
 bool WindowsProcessPolicyApi::setHighResolutionTimer(bool enabled)
 {
+    static HMODULE avrt = LoadLibraryExW(L"avrt.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    using SetFn = HANDLE(WINAPI*)(LPCWSTR, LPDWORD);
+    using RevertFn = BOOL(WINAPI*)(HANDLE);
+    static thread_local HANDLE mmcssHandle = nullptr;
+    if (avrt) {
+        if (enabled && !mmcssHandle) {
+            if (auto fn = reinterpret_cast<SetFn>(GetProcAddress(avrt, "AvSetMmThreadCharacteristicsW"))) {
+                DWORD taskIndex = 0;
+                mmcssHandle = fn(L"Games", &taskIndex);
+            }
+        } else if (!enabled && mmcssHandle) {
+            if (auto fn = reinterpret_cast<RevertFn>(GetProcAddress(avrt, "AvRevertMmThreadCharacteristics"))) {
+                fn(mmcssHandle);
+            }
+            mmcssHandle = nullptr;
+        }
+    }
     return (enabled ? timeBeginPeriod(1) : timeEndPeriod(1)) == TIMERR_NOERROR;
 }
 

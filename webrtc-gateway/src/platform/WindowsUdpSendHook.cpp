@@ -2,7 +2,9 @@
 // into an audio/video flow without editing the vendored library. The hook only reports the socket and the
 // destination to the network priority policy and then calls the real function unchanged.
 #include "platform/WindowsNetworkPriority.h"
+#include "platform/SocketBufferPolicy.h"
 
+#include <atomic>
 #include <winsock2.h>
 #include <ws2tcpip.h>
 
@@ -46,6 +48,12 @@ extern "C" int __real_udp_sendto(std::uintptr_t socket, const char* data, std::s
 extern "C" int __wrap_udp_sendto(std::uintptr_t socket, const char* data, std::size_t size, const void* destination)
 {
     // One atomic read per datagram while no media peer is approved.
+    static std::atomic<std::uintptr_t> lastBufferedSocket{0};
+    if (socket != 0 && lastBufferedSocket.load(std::memory_order_relaxed) != socket) {
+        if (lastBufferedSocket.exchange(socket, std::memory_order_relaxed) != socket) {
+            ::platform::applyMediaUdpSocketBuffers(static_cast<int>(socket));
+        }
+    }
     auto& priority = gateway::platform::windowsNetworkPriority();
     if (priority.armed()) {
         if (const auto parsed = destinationOf(destination)) priority.onSend(socket, *parsed, destination);

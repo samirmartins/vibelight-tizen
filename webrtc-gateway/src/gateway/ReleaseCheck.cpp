@@ -54,10 +54,14 @@ std::optional<std::string> newerRelease(const ReleaseIdentity& identity, const n
             || !latest.contains("assets") || !latest.at("assets").is_array() || latest.at("assets").size() > 128)
             return std::nullopt;
         const auto exe = "VibeLight-WebRTC-" + identity.label + "-" + name + ".exe";
+        const auto unifiedExe = "VibeLight-Gateway-v" + name + "-x64.exe";
         for (const auto& asset : latest.at("assets")) {
-            if (asset.is_object() && asset.value("state", "") == "uploaded" && asset.value("name", "") == exe
-                && asset.contains("size") && asset.at("size").is_number_integer() && asset.at("size").get<long long>() > 0
-                && ownUrl(asset.value("browser_download_url", nlohmann::json()), identity, "releases/download/" + tag + "/" + exe))
+            if (!asset.is_object() || asset.value("state", "") != "uploaded"
+                || !asset.contains("size") || !asset.at("size").is_number_integer() || asset.at("size").get<long long>() <= 0)
+                continue;
+            const auto assetName = asset.value("name", "");
+            if ((assetName == exe || assetName == unifiedExe)
+                && ownUrl(asset.value("browser_download_url", nlohmann::json()), identity, "releases/download/" + tag + "/" + assetName))
                 return name;
         }
     } catch (...) {

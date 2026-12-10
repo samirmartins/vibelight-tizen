@@ -247,6 +247,7 @@ ClientMessage parseClientMessage(std::string_view text)
 Json makeGatewayStatus(const GatewayStatus& status)
 {
     auto message = envelope("gateway-status");
+    message["deviceKind"] = "pc";
     message.update({{"gatewayName", status.gatewayName},
                     {"sunshineDetected", status.sunshineDetected},
                     {"sunshinePaired", status.sunshinePaired},
@@ -275,7 +276,6 @@ Json makeCapabilities()
     }
     message.update({
         {"artworkTransfer", "chunks-v1"},
-        {"sessionRecovery", "resume-v1"},
         {"frameRates", {30, 60}},
         {"codecs", {"h264", "hevc", "av1"}},
         {"hdr", true},
