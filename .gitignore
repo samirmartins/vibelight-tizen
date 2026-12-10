@@ -67,3 +67,8 @@ dir.stamp
 *.insyncdl
 *.insyncdl.*
 .~*
+
+android-host/.gradle/
+android-host/app/build/
+dist/
+.win-build/
