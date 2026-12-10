@@ -15,7 +15,9 @@ g++ -std=c++20 -O2 \
   "$ROOT/src/gateway/ThemePalette.cpp" \
   "$ROOT/src/gateway/UiPreferences.cpp" \
   "$ROOT/src/gateway/PrivateRuntimeFile.cpp" \
-  $(pkg-config --cflags --libs gtk+-3.0) \
+  "$ROOT/src/platform/LinuxProcessPolicy.cpp" \
+  "$ROOT/src/platform/SocketBufferPolicy.cpp" \
+  $(pkg-config --cflags --libs gtk+-3.0) -lpthread \
   -o "$APPDIR/usr/bin/vibelight-gateway"
 
 cp "$ROOT/packaging/linux/vibelight-gateway.desktop" "$APPDIR/vibelight-gateway.desktop"

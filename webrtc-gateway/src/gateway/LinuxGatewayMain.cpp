@@ -1,12 +1,22 @@
-// Native GTK3 Linux UI for VibeLight WebRTC Gateway.
-// Shares ThemePalette (Prism, Emerald, Midnight, Classic) and UiPreferences.
+// Native GTK3 Linux UI + LAN Discovery responder for VibeLight WebRTC Gateway.
+// Shares ThemePalette (Prism, Emerald, Midnight, Classic), UiPreferences and LinuxProcessPolicy.
 #include "gateway/ThemePalette.h"
 #include "gateway/UiPreferences.h"
+#include "platform/LinuxProcessPolicy.h"
+#include "platform/SocketBufferPolicy.h"
 
+#include <arpa/inet.h>
 #include <gtk/gtk.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+#include <atomic>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <string>
+#include <thread>
 
 namespace {
 
@@ -16,7 +26,53 @@ struct AppState {
     std::filesystem::path logsDir;
     GtkCssProvider* cssProvider = nullptr;
     GtkWidget* statusLabel = nullptr;
+    std::atomic<bool> running{true};
+    std::atomic<std::uint16_t> activePort{8000};
 };
+
+void discoveryLoop(AppState* state)
+{
+    int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd < 0) return;
+    int reuse = 1;
+    setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
+    ::platform::applyMediaUdpSocketBuffers(fd);
+    ::platform::applyLinuxMediaQoS(fd);
+
+    timeval tv{0, 250000};
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_ANY);
+    addr.sin_port = htons(8001);
+    if (bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
+        close(fd);
+        return;
+    }
+
+    char hostName[128] = "Linux-PC";
+    gethostname(hostName, sizeof(hostName) - 1);
+    hostName[sizeof(hostName) - 1] = '\0';
+
+    char buf[512];
+    while (state->running.load(std::memory_order_relaxed)) {
+        sockaddr_in peer{};
+        socklen_t peerLen = sizeof(peer);
+        const ssize_t n = recvfrom(fd, buf, sizeof(buf) - 1, 0, reinterpret_cast<sockaddr*>(&peer), &peerLen);
+        if (n <= 0) continue;
+        buf[n] = '\0';
+        const std::string msg(buf, static_cast<std::size_t>(n));
+        if (msg.rfind("VBL-RTC-QUERY/1 ", 0) == 0) {
+            const std::string nonce = msg.substr(16);
+            const std::string reply = "VBL-RTC-HOST/1 nonce=" + nonce +
+                " port=" + std::to_string(state->activePort.load()) +
+                " deviceKind=pc name=" + std::string(hostName);
+            sendto(fd, reply.data(), reply.size(), 0, reinterpret_cast<sockaddr*>(&peer), peerLen);
+        }
+    }
+    close(fd);
+}
 
 void applyTheme(AppState* state, const std::string& themeId)
 {
@@ -29,9 +85,7 @@ void applyTheme(AppState* state, const std::string& themeId)
 void onThemeChanged(GtkComboBoxText* combo, gpointer userData)
 {
     auto* state = static_cast<AppState*>(userData);
-    if (const char* id = gtk_combo_box_get_active_id(GTK_COMBO_BOX(combo))) {
-        applyTheme(state, id);
-    }
+    if (const char* id = gtk_combo_box_get_active_id(GTK_COMBO_BOX(combo))) applyTheme(state, id);
 }
 
 void onOpenLogsClicked(GtkButton*, gpointer userData)
@@ -46,6 +100,7 @@ void onPortChanged(GtkSpinButton* spin, gpointer userData)
 {
     auto* state = static_cast<AppState*>(userData);
     state->prefs.gatewayPort = static_cast<std::uint16_t>(gtk_spin_button_get_value_as_int(spin));
+    state->activePort.store(state->prefs.gatewayPort);
     gateway::saveUiPreferences(state->prefsFile, state->prefs);
 }
 
@@ -53,6 +108,7 @@ void onPortChanged(GtkSpinButton* spin, gpointer userData)
 
 int main(int argc, char** argv)
 {
+    ::platform::LinuxProcessPolicyScope processPolicy;
     gtk_init(&argc, &argv);
 
     AppState state;
@@ -62,6 +118,9 @@ int main(int argc, char** argv)
     state.prefsFile = base / "ui-preferences.private";
     state.logsDir = base / "logs";
     state.prefs = gateway::loadUiPreferences(state.prefsFile);
+    state.activePort.store(state.prefs.gatewayPort);
+
+    std::thread discoveryThread(discoveryLoop, &state);
 
     state.cssProvider = gtk_css_provider_new();
     gtk_style_context_add_provider_for_screen(
@@ -83,20 +142,17 @@ int main(int argc, char** argv)
     GtkWidget* notebook = gtk_notebook_new();
     gtk_box_pack_start(GTK_BOX(root), notebook, TRUE, TRUE, 0);
 
-    // Tab 1: Status
     GtkWidget* statusBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     gtk_container_set_border_width(GTK_CONTAINER(statusBox), 14);
-    state.statusLabel = gtk_label_new("Ready for VibeShine / Sunshine and Samsung TV (WebRTC)");
+    state.statusLabel = gtk_label_new("Ready for VibeShine / Sunshine and Samsung TV (WebRTC · UDP 8001 active)");
     gtk_box_pack_start(GTK_BOX(statusBox), state.statusLabel, FALSE, FALSE, 0);
     gtk_notebook_append_page(GTK_NOTEBOOK(notebook), statusBox, gtk_label_new("Status"));
 
-    // Tab 2: TVs
     GtkWidget* tvsBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     gtk_container_set_border_width(GTK_CONTAINER(tvsBox), 14);
     gtk_box_pack_start(GTK_BOX(tvsBox), gtk_label_new("Authorized Samsung TVs appear here after pairing."), FALSE, FALSE, 0);
     gtk_notebook_append_page(GTK_NOTEBOOK(notebook), tvsBox, gtk_label_new("TVs"));
 
-    // Tab 3: Settings
     GtkWidget* settingsBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
     gtk_container_set_border_width(GTK_CONTAINER(settingsBox), 14);
 
@@ -129,5 +185,8 @@ int main(int argc, char** argv)
 
     gtk_widget_show_all(window);
     gtk_main();
+
+    state.running.store(false);
+    if (discoveryThread.joinable()) discoveryThread.join();
     return 0;
 }
