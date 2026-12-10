@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Preferences,defaults,streamRequest} from '../src/preferences.mjs';
-import {NetworkWorker} from '../src/network-worker.mjs';
-import {GatewayClient,PC_CHECK_REACH_MS} from '../src/gateway-client.mjs';
-import {WebRtcMedia} from '../src/webrtc-media.mjs';
-import {applyLowLatencyPlayout,VIDEO_PLAYOUT_FLOOR_MS} from '../src/webrtc-media.mjs';
-import {SessionController} from '../src/session-controller.mjs';
-import {WakeService} from '../src/wake-service.mjs';
+import {Preferences,defaults,streamRequest} from '../platform/webrtc/src/preferences.mjs';
+import {NetworkWorker} from '../platform/webrtc/src/network-worker.mjs';
+import {GatewayClient,PC_CHECK_REACH_MS} from '../platform/webrtc/src/gateway-client.mjs';
+import {WebRtcMedia} from '../platform/webrtc/src/webrtc-media.mjs';
+import {applyLowLatencyPlayout,VIDEO_PLAYOUT_FLOOR_MS} from '../platform/webrtc/src/webrtc-media.mjs';
+import {SessionController} from '../platform/webrtc/src/session-controller.mjs';
+import {WakeService} from '../platform/webrtc/src/wake-service.mjs';
 
 class Clock {
   constructor(){this.tasks=new Map();this.next=1;}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DiagnosticsStore,DiagnosticsSession,MAX_DIAGNOSTICS,validDiagnostic,diagnosticId} from '../src/diagnostics-store.mjs';
+import {DiagnosticsStore,DiagnosticsSession,MAX_DIAGNOSTICS,validDiagnostic,diagnosticId} from '../platform/webrtc/src/diagnostics-store.mjs';
 
 function storage(){const data=new Map();return {data,getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};}
 function context(){return {version:'4.0.4',build:'local',variant:'Normal',appId:'7',title:'Alpha',durationMs:600000,

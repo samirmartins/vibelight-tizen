@@ -2,7 +2,7 @@
 // old WebRTC default of its resolution and frame rate moves to the new default, once; any other value is the user's own.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Preferences,defaults} from '../src/preferences.mjs';
+import {Preferences,defaults} from '../platform/webrtc/src/preferences.mjs';
 
 const memory=(record)=>{let saved=record===undefined?null:JSON.stringify(record);return {getItem:()=>saved,setItem:(_,value)=>{saved=value;},read:()=>JSON.parse(saved)};};
 const stored=(width,height,fps,bitrateKbps,extra={})=>({version:1,...extra,value:{...defaults,width,height,fps,bitrateKbps}});

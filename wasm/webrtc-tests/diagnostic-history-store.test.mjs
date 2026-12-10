@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {WasmHistoryStore,migrateWebRtcRecords} from '../src/diagnostic-history-store.mjs';
-import {DiagnosticHistory} from '../src/diagnostic-history.mjs';
+import {WasmHistoryStore,migrateWebRtcRecords} from '../platform/webrtc/src/diagnostic-history-store.mjs';
+import {DiagnosticHistory} from '../platform/webrtc/src/diagnostic-history.mjs';
 
 const OLD_KEY='vibelight.webrtc.diagnostics.v1';
 const storage=()=>{const map=new Map();return {getItem:k=>map.has(k)?map.get(k):null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k),map};};

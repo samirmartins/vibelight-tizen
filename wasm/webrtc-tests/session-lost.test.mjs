@@ -2,8 +2,8 @@
 // ("Connection terminated"); there is no automatic reconnection.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SessionController} from '../src/session-controller.mjs';
-import {defaults} from '../src/preferences.mjs';
+import {SessionController} from '../platform/webrtc/src/session-controller.mjs';
+import {defaults} from '../platform/webrtc/src/preferences.mjs';
 
 const flush=async()=>{for(let i=0;i<8;i++)await Promise.resolve();};
 class Clock {

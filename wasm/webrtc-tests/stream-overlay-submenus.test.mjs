@@ -1,7 +1,7 @@
 // The stream menu of WASM 4.0.7: Shortcuts and Type text between Statistics and Disconnect.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {StreamOverlay} from '../src/stream-overlay.mjs';
+import {StreamOverlay} from '../platform/webrtc/src/stream-overlay.mjs';
 
 class Clock{constructor(){this.now=0;this.tasks=new Map();this.next=0;}
   setTimeout(fn,ms){const id=++this.next;this.tasks.set(id,{fn,at:this.now+ms});return id;}

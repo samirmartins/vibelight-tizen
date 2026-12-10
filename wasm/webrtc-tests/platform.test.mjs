@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {isBackKey,exitCurrentApplication} from '../src/tv-platform.mjs';
+import {isBackKey,exitCurrentApplication} from '../platform/webrtc/src/tv-platform.mjs';
 
 test('TV Return and Escape use one shared back policy, not gamepad or text Backspace',()=>{
   for(const event of [{key:'Escape'},{key:'GoBack'},{key:'BrowserBack'},{key:'10009'},{key:'Unidentified',keyCode:10009}])

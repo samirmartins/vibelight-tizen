@@ -1,9 +1,9 @@
 // The bridge between the saved Settings, a resolved streaming profile and the stream request of this client.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {defaults,streamRequest} from '../src/preferences.mjs';
-import {createStreamProfiles} from '../src/stream-profiles.mjs';
-import {globalValues,applyProfile,profileSuffix} from '../src/stream-profile-settings.mjs';
+import {defaults,streamRequest} from '../platform/webrtc/src/preferences.mjs';
+import {createStreamProfiles} from '../platform/webrtc/src/stream-profiles.mjs';
+import {globalValues,applyProfile,profileSuffix} from '../platform/webrtc/src/stream-profile-settings.mjs';
 
 const storage=()=>{const data=new Map();return {getItem:key=>data.has(key)?data.get(key):null,setItem:(key,value)=>data.set(key,String(value))};};
 

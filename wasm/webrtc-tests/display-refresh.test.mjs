@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DisplayRefresh,snapRefreshRate} from '../src/display-refresh.mjs';
+import {DisplayRefresh,snapRefreshRate} from '../platform/webrtc/src/display-refresh.mjs';
 
 class Frames {
   constructor(){this.queue=[];this.next=1;this.timestamp=0;this.clock=0;}
@@ -72,7 +72,7 @@ test('common panel rates snap within tolerance and stay bounded',()=>{
 });
 
 test('disposing the session controller cancels refresh sampling and cannot start a new callback',async()=>{
-  const {SessionController}=await import('../src/session-controller.mjs');
+  const {SessionController}=await import('../platform/webrtc/src/session-controller.mjs');
   const pending=new Map();let id=0;
   const refresh=new DisplayRefresh({raf:fn=>{pending.set(++id,fn);return id;},cancel:key=>pending.delete(key),now:()=>0});
   refresh.start(); // The menu owns an injected sampler.

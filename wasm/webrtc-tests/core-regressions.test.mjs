@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SessionController} from '../src/session-controller.mjs';
-import {Preferences,defaults,streamRequest} from '../src/preferences.mjs';
+import {SessionController} from '../platform/webrtc/src/session-controller.mjs';
+import {Preferences,defaults,streamRequest} from '../platform/webrtc/src/preferences.mjs';
 
 function fixture() {
   const tasks=new Map(),listeners=new Set(),errors=[],requests=[];let next=0;

@@ -3,7 +3,7 @@
 // PC; one search at a time, never during a stream, and a search that did not find the PC waits a minute.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createMovedPcSearch,MOVED_RETRY_MS} from '../src/moved-pc.mjs';
+import {createMovedPcSearch,MOVED_RETRY_MS} from '../platform/webrtc/src/moved-pc.mjs';
 
 const FP='a'.repeat(64);
 const entry={host:'192.168.0.5',port:8000,fingerprint:FP,token:'t'.repeat(64),deviceId:'c'.repeat(32)};

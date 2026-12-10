@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ControllerMapping,mappingDefaults,assignMapping,validMapping,controllerState,physicalShortcut} from '../src/controller-mapping.mjs';
-import {GameplayInput} from '../src/gameplay-input.mjs';
-import {RumbleExecutor,haptics} from '../src/rumble.mjs';
-import {PointerKeyboard,virtualKey} from '../src/pointer-keyboard.mjs';
-import {StreamOverlay} from '../src/stream-overlay.mjs';
+import {ControllerMapping,mappingDefaults,assignMapping,validMapping,controllerState,physicalShortcut} from '../platform/webrtc/src/controller-mapping.mjs';
+import {GameplayInput} from '../platform/webrtc/src/gameplay-input.mjs';
+import {RumbleExecutor,haptics} from '../platform/webrtc/src/rumble.mjs';
+import {PointerKeyboard,virtualKey} from '../platform/webrtc/src/pointer-keyboard.mjs';
+import {StreamOverlay} from '../platform/webrtc/src/stream-overlay.mjs';
 
 class Clock {
   constructor(){this.now=0;this.tasks=new Map();this.frames=new Map();this.next=0;}

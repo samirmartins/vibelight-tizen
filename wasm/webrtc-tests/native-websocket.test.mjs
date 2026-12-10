@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
-import {NativeWebSocketNetwork,lanWebSocketUrl} from '../src/native-websocket.mjs';
-import {GatewayClient} from '../src/gateway-client.mjs';
-import {PairingController} from '../src/pairing-controller.mjs';
-import {TrustStore} from '../src/trust-store.mjs';
+import {NativeWebSocketNetwork,lanWebSocketUrl} from '../platform/webrtc/src/native-websocket.mjs';
+import {GatewayClient} from '../platform/webrtc/src/gateway-client.mjs';
+import {PairingController} from '../platform/webrtc/src/pairing-controller.mjs';
+import {TrustStore} from '../platform/webrtc/src/trust-store.mjs';
 
 const fingerprint='a'.repeat(64),token='b'.repeat(64),deviceId='c'.repeat(32),requestId='d'.repeat(32);
 const target={host:'192.168.50.10',port:8000,fingerprint};

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {StreamOverlay,normalizeOverlayConfig,padsNeutral,RELEASE_TIMEOUT_MS} from '../src/stream-overlay.mjs';
+import {StreamOverlay,normalizeOverlayConfig,padsNeutral,RELEASE_TIMEOUT_MS} from '../platform/webrtc/src/stream-overlay.mjs';
 
 class Clock {
   constructor(){this.now=0;this.tasks=new Map();this.next=0;}

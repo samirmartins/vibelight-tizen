@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {WebRtcDiagnosticsSampler} from '../src/diagnostics-sampler.mjs';
-import {DiagnosticsStore,DiagnosticsSession,validDiagnostic} from '../src/diagnostics-store.mjs';
-import {DiagnosticWindow,WindowSummary,PresentationDiagnostics,EncodedDiagnostics,encodedDiagnosticsWorker} from '../src/diagnostic-frames.mjs';
+import {WebRtcDiagnosticsSampler} from '../platform/webrtc/src/diagnostics-sampler.mjs';
+import {DiagnosticsStore,DiagnosticsSession,validDiagnostic} from '../platform/webrtc/src/diagnostics-store.mjs';
+import {DiagnosticWindow,WindowSummary,PresentationDiagnostics,EncodedDiagnostics,encodedDiagnosticsWorker} from '../platform/webrtc/src/diagnostic-frames.mjs';
 
 test('bounded histogram reports window percentiles honestly, including overflow',()=>{
   const window=new DiagnosticWindow(0.25,20);

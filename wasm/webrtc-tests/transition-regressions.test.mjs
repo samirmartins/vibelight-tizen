@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
-import {defaults,Preferences} from '../src/preferences.mjs';
-import {GatewayClient} from '../src/gateway-client.mjs';
-import {SessionController} from '../src/session-controller.mjs';
-import {WebRtcMedia} from '../src/webrtc-media.mjs';
-import {NativeWebSocketNetwork} from '../src/native-websocket.mjs';
-import {NativeGatewayDiscovery} from '../src/lan-discovery.mjs';
-import {DiscoveryController} from '../src/discovery-controller.mjs';
+import {defaults,Preferences} from '../platform/webrtc/src/preferences.mjs';
+import {GatewayClient} from '../platform/webrtc/src/gateway-client.mjs';
+import {SessionController} from '../platform/webrtc/src/session-controller.mjs';
+import {WebRtcMedia} from '../platform/webrtc/src/webrtc-media.mjs';
+import {NativeWebSocketNetwork} from '../platform/webrtc/src/native-websocket.mjs';
+import {NativeGatewayDiscovery} from '../platform/webrtc/src/lan-discovery.mjs';
+import {DiscoveryController} from '../platform/webrtc/src/discovery-controller.mjs';
 
 const fingerprint='a'.repeat(64),token='b'.repeat(64),deviceId='c'.repeat(32);
 const target={host:'192.168.50.10',port:8000,fingerprint,token,deviceId};

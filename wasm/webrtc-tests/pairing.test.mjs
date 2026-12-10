@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
-import {TrustStore} from '../src/trust-store.mjs';
-import {PairingController} from '../src/pairing-controller.mjs';
-import {GatewayClient} from '../src/gateway-client.mjs';
-import {ConnectionError,connectionMessage} from '../src/connection-errors.mjs';
+import {TrustStore} from '../platform/webrtc/src/trust-store.mjs';
+import {PairingController} from '../platform/webrtc/src/pairing-controller.mjs';
+import {GatewayClient} from '../platform/webrtc/src/gateway-client.mjs';
+import {ConnectionError,connectionMessage} from '../platform/webrtc/src/connection-errors.mjs';
 
 const fingerprint='b'.repeat(64),requestId='c'.repeat(32),token='d'.repeat(64),deviceId='e'.repeat(32);
 const record={host:'gateway.test',port:8000,fingerprint,token,deviceId};

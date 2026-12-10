@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ConnectionWarnings,CONNECTION_WARNING_TEXT} from '../src/connection-warnings.mjs';
-import {Preferences,defaults,streamRequest} from '../src/preferences.mjs';
-import {SessionController} from '../src/session-controller.mjs';
+import {ConnectionWarnings,CONNECTION_WARNING_TEXT} from '../platform/webrtc/src/connection-warnings.mjs';
+import {Preferences,defaults,streamRequest} from '../platform/webrtc/src/preferences.mjs';
+import {SessionController} from '../platform/webrtc/src/session-controller.mjs';
 
 class Clock {
   constructor(){this.tasks=new Map();this.next=1;}

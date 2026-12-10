@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SessionController} from '../src/session-controller.mjs';
-import {defaults} from '../src/preferences.mjs';
+import {SessionController} from '../platform/webrtc/src/session-controller.mjs';
+import {defaults} from '../platform/webrtc/src/preferences.mjs';
 
 class Clock {
   constructor(){this.tasks=new Map();this.next=1;}

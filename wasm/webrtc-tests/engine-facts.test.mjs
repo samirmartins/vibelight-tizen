@@ -3,9 +3,9 @@
 // above 1080p is shown at 1080p. Values come from getStats and the page; nothing is sent anywhere.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {WebRtcDiagnosticsSampler,engineFactsText} from '../src/diagnostics-sampler.mjs';
-import {reportFromRecord} from '../src/diagnostic-report.mjs';
-import {validDiagnostic} from '../src/diagnostics-store.mjs';
+import {WebRtcDiagnosticsSampler,engineFactsText} from '../platform/webrtc/src/diagnostics-sampler.mjs';
+import {reportFromRecord} from '../platform/webrtc/src/diagnostic-report.mjs';
+import {validDiagnostic} from '../platform/webrtc/src/diagnostics-store.mjs';
 
 class Clock{
   constructor(){this.time=0;this.tasks=new Map();this.id=0;this.performance={now:()=>this.time};

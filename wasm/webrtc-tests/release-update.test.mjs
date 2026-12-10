@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ReleaseUpdate,releaseForProduct,releaseIdentity} from '../src/release-update.mjs';
+import {ReleaseUpdate,releaseForProduct,releaseIdentity} from '../platform/webrtc/src/release-update.mjs';
 
 const info={product:'vibelight-webrtc',applicationId:'VibeLightR.WebRTC',version:'0.1.0',variant:'Normal',
   update:{repository:'samirmartins/vibelight-tizen-webrtc',tagPrefix:'v',candidateLabel:'SamirMartins'}};
