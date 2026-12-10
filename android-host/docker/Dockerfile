@@ -1,8 +1,9 @@
-FROM eclipse-temurin:17-jdk-jammy
+FROM ubuntu22-ldfix
 ARG DEBIAN_FRONTEND=noninteractive
+ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 ENV ANDROID_SDK_ROOT=/opt/android-sdk
-ENV PATH="${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin:${ANDROID_SDK_ROOT}/platform-tools:/opt/gradle/bin:${PATH}"
-RUN apt-get update && apt-get install -y curl unzip aapt && rm -rf /var/lib/apt/lists/* \
+ENV PATH="${JAVA_HOME}/bin:${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin:${ANDROID_SDK_ROOT}/platform-tools:/opt/gradle/bin:${PATH}"
+RUN apt-get update && apt-get install -y openjdk-17-jdk-headless curl unzip && rm -rf /var/lib/apt/lists/* \
     && mkdir -p "${ANDROID_SDK_ROOT}/cmdline-tools" \
     && curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmd.zip \
     && unzip -q /tmp/cmd.zip -d "${ANDROID_SDK_ROOT}/cmdline-tools" \
