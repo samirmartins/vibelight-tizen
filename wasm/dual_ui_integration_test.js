@@ -14,37 +14,34 @@ assert(html.includes('platform/webrtc-bridge.js'), 'index.html must load platfor
 const indexJs = fs.readFileSync(path.resolve(__dirname, 'platform/index.js'), 'utf8');
 assert(indexJs.includes('WebRtcBridge'), 'index.js must wire short hooks to WebRtcBridge');
 
-// Verify zero side effects on load + settings badges + host card tag helpers
+// What index.js, navigation.js and the page must do for the bridge to be reachable at all (behaviour is tested by
+// webrtc-tests/webrtc-bridge-ui.test.mjs against the real engine; these are the connections it cannot see).
+for (const hook of ['WebRtcBridge.probeForAddHost', 'WebRtcBridge.routeAddHost', 'WebRtcBridge.discoverGateways', 'WebRtcBridge.onWasmHostRemoved',
+    'WebRtcBridge.onAllHostsRemoved', 'WebRtcBridge.menuActionsFor', 'WebRtcBridge.extraHostMenuActions', 'WebRtcBridge.renderStoredWebRtcHosts', 'WebRtcBridge.decorateHostCard']) {
+  assert(indexJs.includes(hook), 'index.js must call ' + hook);
+}
+const navigation = fs.readFileSync(path.resolve(__dirname, 'platform/navigation.js'), 'utf8');
+assert(/DualPairingDialog:\s*\{/.test(navigation), 'the pairing dialog needs its own D-pad view');
+assert(navigation.includes("button.host-menu-button"), 'the host menu list must come from the buttons it really has, so added items are reachable');
+assert(html.indexOf('platform/webrtc-pairing.js') > html.indexOf('platform/dual-pairing.js') && html.indexOf('platform/webrtc-pairing.js') < html.indexOf('platform/webrtc-bridge.js'),
+  'webrtc-pairing.js loads after dual-pairing.js and before the bridge');
+
+// Zero side effects on load, and the surface the rest of the app calls
 const sideEffects = [];
-const classes = new Set();
-const attrs = {};
-const nodes = {
-  framePacingMenu: { dataset: {}, querySelector: () => null, appendChild: n => { nodes._appended = n; } },
-  gameModeMenu: { dataset: {}, querySelector: () => null, appendChild: () => {} },
-  audioJitterMenu: { dataset: {}, querySelector: () => null, appendChild: () => {} },
-  webrtcVideo: { hidden: true, srcObject: null, pause: () => {} }
-};
 const ctx = {
   console,
   setTimeout: () => { sideEffects.push('setTimeout'); return 1; },
   clearTimeout: () => {},
   WebSocket: function() { sideEffects.push('WebSocket'); },
   RTCPeerConnection: function() { sideEffects.push('RTCPeerConnection'); },
-  document: {
-    getElementById: id => nodes[id] || null,
-    createElement: tag => ({ tagName: tag, className: '', textContent: '', remove: () => {}, setAttribute: (k, v) => { attrs[k] = v; }, classList: { add: c => classes.add(c), remove: c => classes.delete(c) } })
-  }
+  document: { getElementById: () => null, createElement: () => ({}) }
 };
 vm.runInNewContext(fs.readFileSync(bridgePath, 'utf8'), ctx);
 assert.deepStrictEqual(sideEffects, [], 'loading webrtc-bridge.js must have zero side effects');
-assert(ctx.WebRtcBridge && typeof ctx.WebRtcBridge.applySettingsModeBadges === 'function');
-assert(typeof ctx.WebRtcBridge.probeGateway === 'function');
-assert(typeof ctx.WebRtcBridge.startWebRtcStream === 'function');
-assert(typeof ctx.WebRtcBridge.stopWebRtcStream === 'function');
-assert(typeof ctx.WebRtcBridge.handleAddHostProbe === 'function');
-assert(typeof ctx.WebRtcBridge.extraHostMenuActions === 'function');
+for (const name of ['enabled', 'probeForAddHost', 'routeAddHost', 'pairWebRtc', 'openDualModeDialog', 'decorateHostCard', 'renderStoredWebRtcHosts',
+    'menuActionsFor', 'extraHostMenuActions', 'discoverGateways', 'onWasmHostRemoved', 'onAllHostsRemoved', 'count', 'openWebRtcLibrary']) {
+  assert.strictEqual(typeof ctx.WebRtcBridge[name], 'function', name);
+}
+assert.strictEqual(ctx.WebRtcBridge.enabled(), false, 'without the engine bundle the bridge reports it is off');
 
-ctx.WebRtcBridge.applySettingsModeBadges('webrtc');
-assert(nodes._appended && nodes._appended.className === 'wasm-only-setting-note', 'WASM-only settings get badge in WebRTC mode');
-
-console.log('dual_ui_integration_test: WebRtcBridge zero-cost load, #dualPairingDialog, index.js hooks and WASM-only badges PASS');
+console.log('dual_ui_integration_test: bridge zero-cost load, hooks in index.js and navigation.js, dialog markup and script order PASS');

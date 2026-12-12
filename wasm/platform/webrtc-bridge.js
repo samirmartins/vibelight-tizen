@@ -1,247 +1,257 @@
-// Bridges the v0.1.2 WebRTC runtime bundle with the TV menu, Hosts grid, Library and Settings.
-// Strictly lazy: loading this script creates no sockets, timers, workers or peer connections.
+// The TV's glue for WebRTC hosts: Add Host routing, the pairing dialog, the mode selector, the cards and menus of hosts
+// that only speak WebRTC. The conversation itself belongs to the engine (VibeLightWebRtc, see webrtc-pairing.js); this file
+// shows it and keeps the host list. Strictly lazy: loading it creates no sockets, timers, workers or peer connections.
 var WebRtcBridge = (function() {
   'use strict';
-  var activeClient = null;
-  var activeSession = null;
+  var PROBE_MS = 1500;
+  var flow = null;
+  var cachedTrust = null;
+  var viewOpen = false;
 
   function el(id) {
     return typeof document !== 'undefined' && document ? document.getElementById(id) : null;
   }
 
   function tr(text) {
-    return typeof MenuI18n !== 'undefined' && typeof MenuI18n.text === 'function' ? MenuI18n.text(text) : text;
+    return typeof MenuI18n !== 'undefined' && MenuI18n && typeof MenuI18n.text === 'function' ? MenuI18n.text(text) : text;
+  }
+
+  function say(text) {
+    if (typeof snackbarLogLong === 'function') snackbarLogLong(text);
   }
 
   function runtime() {
     return typeof VibeLightWebRtc !== 'undefined' ? VibeLightWebRtc : null;
   }
 
-  // Probes a WebRTC Gateway (PC or Android) over WebSocket on the specified port (default 8000).
-  function probeGateway(address, port, timeoutMs) {
-    var targetPort = Number(port) > 0 && Number(port) <= 65535 ? Number(port) : 8000;
-    var limit = Number(timeoutMs) > 0 ? Number(timeoutMs) : 2500;
-    if (!address || typeof WebSocket === 'undefined') return Promise.resolve(null);
-    return new Promise(function(resolve) {
-      var settled = false;
-      var ws = null;
-      var timer = setTimeout(function() { finish(null); }, limit);
-      function finish(result) {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        if (ws) {
-          try { ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null; ws.close(); } catch (e) {}
-        }
-        resolve(result);
+  function enabled() {
+    return !!runtime() && typeof DualHostStore !== 'undefined' && typeof WebRtcPairing !== 'undefined';
+  }
+
+  function inGame() {
+    return typeof isInGame !== 'undefined' && isInGame === true;
+  }
+
+  // The engine's own store of credentials (deviceId + token per gateway): the single place a secret lives.
+  function trust() {
+    var rt = runtime();
+    if (!rt) return null;
+    if (!cachedTrust) cachedTrust = new rt.TrustStore.TrustStore(localStorage);
+    return cachedTrust;
+  }
+
+  function hasCredential(fingerprint) {
+    try { return !!trust().load(fingerprint); } catch (e) { return false; }
+  }
+
+  // ---- the dialog (#dualPairingDialog of index.html) -----------------------------------------------------------------
+
+  function parts() {
+    return { overlay: el('dualPairingDialogOverlay'), dialog: el('dualPairingDialog'), title: el('dualPairingTitle'), body: el('dualPairingBody'), actions: el('dualPairingActions') };
+  }
+
+  function line(className, text) {
+    var node = document.createElement('span');
+    node.className = className;
+    node.textContent = text;
+    return node;
+  }
+
+  // spec: { title, lines: [text], groups: [text], code: text, actions: [{id, label, primary, onClick}] }
+  function show(spec) {
+    var d = parts();
+    if (!d.dialog || !d.body || !d.actions) return false;
+    if (d.title) d.title.textContent = spec.title || 'WebRTC';
+    d.body.textContent = '';
+    (spec.lines || []).forEach(function(text) { d.body.appendChild(line('pairing-line', text)); });
+    if (spec.groups) {
+      var wrap = document.createElement('span');
+      wrap.className = 'pairing-fingerprint';
+      spec.groups.forEach(function(group) { wrap.appendChild(line('pairing-fingerprint-group', group)); });
+      d.body.appendChild(wrap);
+    }
+    if (spec.code) d.body.appendChild(line('pairing-code', spec.code));
+    d.actions.textContent = '';
+    (spec.actions || []).forEach(function(action, index) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.id = action.id;
+      button.className = 'mdl-button mdl-js-button mdl-button--raised' + (action.primary ? ' mdl-button--colored' : '');
+      button.textContent = action.label;
+      button.onclick = action.onClick;
+      d.actions.appendChild(button);
+    });
+    if (!viewOpen) {
+      viewOpen = true;
+      if (d.overlay) d.overlay.style.display = 'flex';
+      if (typeof window !== 'undefined') window.isDialogOpen = true;
+      if (typeof MenuDialogs !== 'undefined' && typeof Views !== 'undefined' && Views.DualPairingDialog) {
+        try { MenuDialogs.prepare(d.dialog, 'dualPairCancel', Views.DualPairingDialog); } catch (e) {}
       }
-      try {
-        var hostPart = address.indexOf(':') !== -1 && address[0] !== '[' ? '[' + address + ']' : address;
-        ws = new WebSocket('ws://' + hostPart + ':' + targetPort);
-        ws.onopen = function() {
-          try { ws.send(JSON.stringify({ type: 'probe', protocolVersion: 1 })); } catch (e) { finish(null); }
-        };
-        ws.onmessage = function(ev) {
-          try {
-            var msg = JSON.parse(String(ev.data || '{}'));
-            if (msg && (msg.type === 'gateway-status' || msg.type === 'authentication-required' || msg.gatewayId || msg.hostname)) {
-              finish({
-                address: address,
-                port: targetPort,
-                gatewayId: String(msg.gatewayId || ('gw-' + address + '-' + targetPort)),
-                hostname: String(msg.hostname || address),
-                deviceKind: msg.deviceKind === 'android' ? 'android' : 'pc',
-                fingerprint: String(msg.fingerprint || '')
-              });
-            }
-          } catch (e) {}
-        };
-        ws.onerror = function() { finish(null); };
-        ws.onclose = function() { finish(null); };
-      } catch (e) {
-        finish(null);
-      }
+      try { d.dialog.showModal(); } catch (e) {}
+      if (typeof Navigation !== 'undefined' && typeof Views !== 'undefined' && Views.DualPairingDialog) Navigation.push(Views.DualPairingDialog);
+    }
+    var first = d.actions.querySelector('button');
+    if (first && typeof first.focus === 'function') first.focus();
+    return true;
+  }
+
+  function closeDialog() {
+    var d = parts();
+    if (!viewOpen) return;
+    viewOpen = false;
+    if (d.overlay) d.overlay.style.display = 'none';
+    if (d.dialog && d.dialog.open) { try { d.dialog.close(); } catch (e) {} }
+    if (typeof window !== 'undefined') window.isDialogOpen = false;
+    if (typeof Navigation !== 'undefined' && typeof Views !== 'undefined' && Views.DualPairingDialog && Navigation.isCurrent && Navigation.isCurrent(Views.DualPairingDialog)) Navigation.pop();
+  }
+
+  function buttonLabel(text) { return tr(text); }
+
+  // ---- the pairing view -----------------------------------------------------------------------------------------------
+
+  function errorText(code) {
+    if (code === 'pairing-busy') return tr('A pairing is already open.');
+    if (code === 'pairing-not-now') return tr('Pairing is available only outside a game.');
+    var rt = runtime();
+    try { return tr(new rt.ConnectionErrors.ConnectionError(code).message); } catch (e) { return tr('Gateway connection failed. Close and reopen the app, then retry.'); }
+  }
+
+  function pairingView() {
+    function cancelButton() {
+      return { id: 'dualPairCancel', label: buttonLabel('Cancel'), onClick: function() { if (flow) flow.cancel(); } };
+    }
+    return {
+      probing: function(target) {
+        show({ title: tr('Pair with WebRTC'), lines: [(target.name || target.address) + ' (' + target.address + ')', tr('Checking the host...')], actions: [cancelButton()] });
+      },
+      compare: function(info, go, stop) {
+        show({
+          title: tr('Compare the certificate'),
+          lines: [info.name + ' (' + info.address + ')', tr('The same SHA-256 must be shown on the host. Continue only if it matches.')],
+          groups: info.groups,
+          actions: [
+            { id: 'dualPairContinue', label: buttonLabel('Continue'), primary: true, onClick: go },
+            { id: 'dualPairCancel', label: buttonLabel('Cancel'), onClick: stop }
+          ]
+        });
+      },
+      connecting: function() {
+        show({ title: tr('Pair with WebRTC'), lines: [tr('Connecting...')], actions: [cancelButton()] });
+      },
+      code: function(info) {
+        show({ title: tr('Approve on the host'), lines: [tr('On the host, approve the request that shows this code.')], code: String(info.code || '').toUpperCase(), actions: [cancelButton()] });
+      },
+      paired: function(record) {
+        say(tr('Paired with {0}.').replace('{0}', record && record.hostname ? record.hostname : ''));
+      },
+      failed: function(code) {
+        show({ title: tr('Pairing did not finish'), lines: [errorText(code)], actions: [{ id: 'dualPairCancel', label: buttonLabel('OK'), primary: true, onClick: closeDialog }] });
+      },
+      close: closeDialog
+    };
+  }
+
+  function getFlow() {
+    if (!flow) {
+      flow = WebRtcPairing.create({ runtime: runtime(), store: DualHostStore, trust: trust(), ui: pairingView(), canPair: function() { return !inGame(); } });
+    }
+    return flow;
+  }
+
+  // Tests replace the flow to exercise routing without a network.
+  function setFlowForTest(replacement) { flow = replacement; }
+
+  // Pairs with a WebRTC host: {address, port, name?} -> {status, ...}. The card appears when it is done.
+  function pairWebRtc(target) {
+    return getFlow().pair(target).then(function(result) {
+      if (result && result.status === 'paired') renderStoredWebRtcHosts();
+      return result;
     });
   }
 
-  function closeDualDialog() {
-    var overlay = el('dualPairingDialogOverlay');
-    var dialog = el('dualPairingDialog');
-    if (overlay) overlay.style.display = 'none';
-    if (dialog && dialog.open) {
-      try { dialog.close(); } catch (e) {}
-    }
-    if (typeof window !== 'undefined') window.isDialogOpen = false;
+  // ---- finding out whether an address also speaks WebRTC ------------------------------------------------------------
+
+  // Never throws and never waits longer than PROBE_MS: a host without a gateway is simply "no WebRTC". Only private
+  // addresses are probed (the engine refuses the rest).
+  function probeForAddHost(address, port) {
+    var rt = runtime();
+    if (!rt || !address) return Promise.resolve(null);
+    var target = Number(port) > 0 && Number(port) <= 65535 ? Number(port) : 8000;
+    var network = new rt.NativeWebSocket.NativeWebSocketNetwork();
+    return network.request('probe', { host: String(address), port: target }, PROBE_MS).then(function(hello) {
+      return { address: String(address), port: target, fingerprint: hello.fingerprint, deviceKind: hello.deviceKind === 'android' ? 'android' : 'pc', name: hello.name || null };
+    }, function() {
+      return null;
+    }).then(function(result) {
+      try { network.close(); } catch (e) {}
+      return result;
+    });
   }
+
+  // ---- choosing how to pair ---------------------------------------------------------------------------------------------
 
   function openDualModeDialog(candidate, callbacks) {
-    var overlay = el('dualPairingDialogOverlay');
-    var dialog = el('dualPairingDialog');
-    var body = el('dualPairingBody');
-    var actions = el('dualPairingActions');
-    if (!overlay || !dialog || !body || !actions) {
-      if (callbacks && typeof callbacks.onWasm === 'function') callbacks.onWasm();
-      return;
-    }
-    body.textContent = (candidate.hostname || candidate.address) + ' (' + candidate.address + ')';
-    actions.textContent = '';
     var options = typeof DualPairing !== 'undefined' ? DualPairing.modeOptions(candidate) : [];
-    options.forEach(function(opt, idx) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.id = 'dualPairOpt-' + opt.id;
-      btn.className = 'mdl-button mdl-js-button mdl-button--raised' + (idx === 0 ? ' mdl-button--colored' : '');
-      btn.textContent = opt.label;
-      btn.onclick = function() {
-        closeDualDialog();
-        if (opt.id === 'wasm' && callbacks.onWasm) callbacks.onWasm();
-        else if (opt.id === 'webrtc' && callbacks.onWebRtc) callbacks.onWebRtc();
-        else if (opt.id === 'both' && callbacks.onBoth) callbacks.onBoth();
-      };
-      actions.appendChild(btn);
-    });
-    var cancelBtn = document.createElement('button');
-    cancelBtn.type = 'button';
-    cancelBtn.id = 'dualPairCancel';
-    cancelBtn.className = 'mdl-button mdl-js-button mdl-button--raised';
-    cancelBtn.textContent = tr('Cancel');
-    cancelBtn.onclick = function() {
-      closeDualDialog();
-      if (callbacks && callbacks.onCancel) callbacks.onCancel();
-    };
-    actions.appendChild(cancelBtn);
-    overlay.style.display = 'flex';
-    if (typeof window !== 'undefined') window.isDialogOpen = true;
-    try { dialog.showModal(); } catch (e) {}
-    var first = actions.querySelector('button');
-    if (first && typeof first.focus === 'function') first.focus();
-  }
-
-  function startWebRtcPairing(candidate, onPaired, onCancel) {
-    var overlay = el('dualPairingDialogOverlay');
-    var dialog = el('dualPairingDialog');
-    var body = el('dualPairingBody');
-    var actions = el('dualPairingActions');
-    var target = candidate && candidate.webrtc ? candidate.webrtc : candidate;
-    if (!target || !target.address) {
-      if (onCancel) onCancel();
-      return Promise.resolve(null);
-    }
-    var hostPart = target.address.indexOf(':') !== -1 && target.address[0] !== '[' ? '[' + target.address + ']' : target.address;
-    var wsUrl = 'ws://' + hostPart + ':' + (target.port || 8000);
-    return new Promise(function(resolve) {
-      var done = false;
-      var ws = null;
-      function finish(record) {
-        if (done) return;
-        done = true;
-        closeDualDialog();
-        if (ws) { try { ws.close(); } catch (e) {} }
-        if (record) {
-          if (typeof DualHostStore !== 'undefined') DualHostStore.upsertWebRtc(record);
-          renderStoredWebRtcHosts();
-          if (onPaired) onPaired(record);
-        } else if (onCancel) {
-          onCancel();
+    var actions = options.map(function(option, index) {
+      return {
+        id: 'dualPairOpt-' + option.id, label: buttonLabel(option.label), primary: index === 0,
+        onClick: function() {
+          closeDialog();
+          if (option.id === 'wasm' && callbacks.onWasm) callbacks.onWasm();
+          else if (option.id === 'webrtc' && callbacks.onWebRtc) callbacks.onWebRtc();
+          else if (option.id === 'both' && callbacks.onBoth) callbacks.onBoth();
         }
-        resolve(record);
-      }
-      if (overlay && dialog && body && actions) {
-        body.textContent = 'WebRTC · ' + (target.hostname || target.address) +
-          (target.fingerprint ? ' · SHA-256: ' + target.fingerprint.slice(0, 16) : '') + ' — Waiting for approval...';
-        actions.textContent = '';
-        var cancelBtn = document.createElement('button');
-        cancelBtn.type = 'button';
-        cancelBtn.className = 'mdl-button mdl-js-button mdl-button--raised';
-        cancelBtn.textContent = tr('Cancel');
-        cancelBtn.onclick = function() { finish(null); };
-        actions.appendChild(cancelBtn);
-        overlay.style.display = 'flex';
-        if (typeof window !== 'undefined') window.isDialogOpen = true;
-        try { dialog.showModal(); } catch (e) {}
-      }
-      try {
-        ws = new WebSocket(wsUrl);
-        ws.onopen = function() {
-          ws.send(JSON.stringify({ type: 'pair-tv', protocolVersion: 1, tvName: 'Samsung TV' }));
-        };
-        ws.onmessage = function(ev) {
-          try {
-            var msg = JSON.parse(String(ev.data || '{}'));
-            if (msg.type === 'pairing-pending' && body && msg.code) {
-              body.textContent = 'WebRTC · ' + (target.hostname || target.address) + ' · Code: ' + msg.code;
-            } else if (msg.type === 'pairing-approved') {
-              finish({
-                gatewayId: String(msg.gatewayId || target.gatewayId || ('gw-' + target.address)),
-                hostname: String(msg.hostname || target.hostname || target.address),
-                address: target.address,
-                port: target.port || 8000,
-                deviceKind: msg.deviceKind === 'android' ? 'android' : (target.deviceKind || 'pc'),
-                fingerprint: String(msg.fingerprint || target.fingerprint || ''),
-                paired: true
-              });
-            } else if (msg.type === 'pairing-rejected') {
-              finish(null);
-            }
-          } catch (e) {}
-        };
-        ws.onerror = function() { finish(null); };
-      } catch (e) {
-        finish(null);
-      }
-    });
-  }
-
-  // Used by Add Host when a user enters an IP/hostname: probes WebRTC in parallel with WASM.
-  function handleAddHostProbe(address, port, wasmPromise, callbacks) {
-    var rtcPort = port && port !== 47989 ? port : 8000;
-    return Promise.all([
-      Promise.resolve(wasmPromise).then(function(ok) { return { ok: true, value: ok }; }, function() { return { ok: false }; }),
-      probeGateway(address, rtcPort, 2500)
-    ]).then(function(results) {
-      var wasmOk = results[0].ok;
-      var rtc = results[1];
-      var candidate = {
-        address: address,
-        hostname: (rtc && rtc.hostname) || address,
-        hasWasm: wasmOk,
-        hasWebRtc: !!rtc,
-        wasm: wasmOk ? { address: address, httpPort: port || 47989 } : null,
-        webrtc: rtc
       };
-      var flow = typeof DualPairing !== 'undefined' ? DualPairing.decideFlow(candidate) : (wasmOk ? 'direct-wasm' : 'none');
-      if (flow === 'direct-wasm') {
-        if (callbacks.onWasm) callbacks.onWasm();
-      } else if (flow === 'direct-webrtc') {
-        startWebRtcPairing(candidate, callbacks.onWebRtcPaired, callbacks.onCancel);
-      } else if (flow === 'choose') {
-        openDualModeDialog(candidate, {
-          onWasm: callbacks.onWasm,
-          onWebRtc: function() { startWebRtcPairing(candidate, callbacks.onWebRtcPaired, callbacks.onCancel); },
-          onBoth: function() {
-            if (callbacks.onBoth) callbacks.onBoth(candidate);
-          },
-          onCancel: callbacks.onCancel
-        });
-      } else if (callbacks.onNone) {
-        callbacks.onNone();
-      }
-      return flow;
+    });
+    actions.push({ id: 'dualPairCancel', label: buttonLabel('Cancel'), onClick: function() { closeDialog(); if (callbacks.onCancel) callbacks.onCancel(); } });
+    if (!show({ title: tr('How do you want to pair?'), lines: [(candidate.hostname || candidate.address) + ' (' + candidate.address + ')'], actions: actions })) {
+      if (callbacks.onWasm) callbacks.onWasm();
+    }
+  }
+
+  function outcomeMessage(code) {
+    if (code === 'cancelled') return tr('WASM is paired. WebRTC was not paired; use Add WebRTC sync in the PC menu to try again.');
+    return tr('WASM is paired. WebRTC did not pair:') + ' ' + errorText(code) + ' ' + tr('Use Add WebRTC sync in the PC menu to try again.');
+  }
+
+  // What Add Host does once it knows what answered. ctx: {address, wasmOk, rtc, startWasm(): Promise<host|null>, onNone()}.
+  // WASM-only PCs behave exactly as before; nothing here runs unless a WebRTC host also answered.
+  function routeAddHost(ctx) {
+    var rtc = ctx.rtc || null;
+    var candidate = {
+      address: ctx.address, hostname: (rtc && rtc.name) || ctx.address, hasWasm: !!ctx.wasmOk, hasWebRtc: !!rtc,
+      wasm: ctx.wasmOk ? { address: ctx.address } : null, webrtc: rtc
+    };
+    var kind = typeof DualPairing !== 'undefined' ? DualPairing.decideFlow(candidate) : (ctx.wasmOk ? 'direct-wasm' : 'none');
+    var target = rtc ? { address: rtc.address || ctx.address, port: rtc.port || 8000, name: rtc.name || null } : null;
+    if (kind === 'direct-wasm') return Promise.resolve(ctx.startWasm()).then(function(host) { return { status: 'wasm', wasm: host }; });
+    if (kind === 'direct-webrtc') return pairWebRtc(target).then(function(result) { return { status: result.status === 'paired' ? 'webrtc' : result.status, webrtc: result }; });
+    if (kind === 'none') {
+      if (typeof ctx.onNone === 'function') ctx.onNone();
+      return Promise.resolve({ status: 'none' });
+    }
+    return new Promise(function(resolve) {
+      openDualModeDialog(candidate, {
+        onWasm: function() { Promise.resolve(ctx.startWasm()).then(function(host) { resolve({ status: 'wasm', wasm: host }); }); },
+        onWebRtc: function() { pairWebRtc(target).then(function(result) { resolve({ status: result.status === 'paired' ? 'webrtc' : result.status, webrtc: result }); }); },
+        onBoth: function() {
+          DualPairing.runDualPair({
+            pairWasm: function() { return ctx.startWasm(); },
+            pairWebRtc: function() { return pairWebRtc(target); }
+          }).then(function(outcome) {
+            if (outcome.status === 'wasm-only' && outcome.code !== undefined) say(outcomeMessage(outcome.code));
+            resolve(outcome);
+          });
+        },
+        onCancel: function() { resolve({ status: 'cancelled' }); }
+      });
     });
   }
 
-  function decorateHostCard(cardElement, wasmHost) {
-    if (!cardElement || !wasmHost) return;
-    var node = cardElement[0] || cardElement;
-    var dual = typeof DualHostStore !== 'undefined'
-      ? DualHostStore.upsertWasm({
-          serverUid: wasmHost.serverUid,
-          hostname: wasmHost.hostname,
-          address: wasmHost.address,
-          httpPort: wasmHost.httpPort,
-          paired: wasmHost.paired
-        })
-      : { badge: 'WASM' };
+  // ---- cards -------------------------------------------------------------------------------------------------------------
+
+  function setBadge(node, badge) {
     var tag = node.querySelector && node.querySelector('.host-transport-tag');
     if (!tag && typeof document !== 'undefined') {
       tag = document.createElement('span');
@@ -249,191 +259,256 @@ var WebRtcBridge = (function() {
       tag.setAttribute('data-i18n-skip', 'true');
       node.appendChild(tag);
     }
-    if (tag) tag.textContent = dual ? dual.badge : 'WASM';
+    if (tag) tag.textContent = badge;
   }
 
-  function renderStoredWebRtcHosts() {
+  // PC cards made by the WASM code get their badge from the shared list.
+  function decorateHostCard(cardElement, wasmHost) {
+    if (!cardElement || !wasmHost) return;
+    var node = cardElement[0] || cardElement;
+    var dual = typeof DualHostStore !== 'undefined'
+      ? DualHostStore.upsertWasm({ serverUid: wasmHost.serverUid, hostname: wasmHost.hostname, address: wasmHost.address, httpPort: wasmHost.httpPort, paired: wasmHost.paired })
+      : null;
+    setBadge(node, dual ? dual.badge : 'WASM');
+  }
+
+  // A host that only speaks WebRTC is not an NvHTTP object, but its menu and card are built like a PC's, so styles and the
+  // D-pad treat them alike.
+  function rtcHost(entry) {
+    return { serverUid: 'rtc-' + entry.webrtc.fingerprint.slice(0, 16), hostname: entry.hostname, address: entry.address, online: true, paired: true, webrtcOnly: true, dualId: entry.id, deviceKind: entry.deviceKind };
+  }
+
+  function buildCard(entry) {
+    var host = rtcHost(entry);
+    var card = document.createElement('div');
+    card.id = 'host-container-' + host.serverUid;
+    card.className = 'host-container mdl-card mdl-shadow--4dp webrtc-host-card';
+    card.setAttribute('role', 'link');
+    card.tabIndex = 0;
+    card.setAttribute('aria-label', entry.hostname);
+    card.setAttribute('data-webrtc-host', entry.id);
+    var cell = document.createElement('div');
+    cell.id = 'host-' + host.serverUid;
+    cell.className = 'mdl-card__title mdl-card--expand';
+    var title = document.createElement('div');
+    title.className = 'host-title mdl-card__title-text';
+    var text = document.createElement('span');
+    text.className = 'host-text' + (entry.hostname.length <= 26 ? ' disable-animation' : '');
+    text.textContent = entry.hostname;
+    title.appendChild(text);
+    cell.appendChild(title);
+    var menu = document.createElement('div');
+    menu.id = 'hostMenuButton-' + host.serverUid;
+    menu.className = 'host-menu';
+    menu.setAttribute('role', 'button');
+    menu.tabIndex = 0;
+    menu.setAttribute('aria-label', entry.hostname + ' menu');
+    var status = document.createElement('i');
+    status.id = 'host-status-' + host.serverUid;
+    status.className = 'material-icons host-center-icon';
+    card.appendChild(cell);
+    card.appendChild(menu);
+    card.appendChild(status);
+    setBadge(card, entry.badge);
+    card.onclick = function() { openWebRtcLibrary(DualHostStore.get(entry.id) || entry); };
+    menu.onclick = function(event) {
+      if (event && event.stopPropagation) event.stopPropagation();
+      if (typeof hostMenuDialog === 'function') hostMenuDialog(rtcHost(DualHostStore.get(entry.id) || entry));
+    };
+    return card;
+  }
+
+  // Keeps the Hosts grid in step with the shared list: cards for WebRTC-only hosts, the badge of the others, nothing
+  // for a host whose credential the TV no longer holds.
+  function renderStoredWebRtcHosts(options) {
     if (typeof DualHostStore === 'undefined') return;
     var grid = el('host-grid');
     if (!grid) return;
+    var judge = options && typeof options.hasCredential === 'function' ? options.hasCredential : (runtime() ? hasCredential : null);
+    if (judge) DualHostStore.reconcile(judge);
+    var wanted = {};
     DualHostStore.list().forEach(function(entry) {
       if (entry.wasm) {
         var existing = el('host-container-' + entry.wasm.serverUid);
-        if (existing) {
-          var tag = existing.querySelector('.host-transport-tag');
-          if (tag) tag.textContent = entry.badge;
-        }
+        if (existing) setBadge(existing, entry.badge);
         return;
       }
       if (!entry.webrtc) return;
-      var cardId = 'webrtc-host-' + entry.id;
-      if (el(cardId)) return;
-      var card = document.createElement('div');
-      card.id = cardId;
-      card.className = 'host-container mdl-card mdl-shadow--4dp';
-      card.setAttribute('role', 'link');
-      card.tabIndex = 0;
-      card.setAttribute('aria-label', entry.hostname);
-      var titleWrap = document.createElement('div');
-      titleWrap.className = 'mdl-card__title mdl-card--expand';
-      var title = document.createElement('div');
-      title.className = 'host-title mdl-card__title-text';
-      var span = document.createElement('span');
-      span.className = 'host-text disable-animation';
-      span.textContent = entry.hostname;
-      title.appendChild(span);
-      titleWrap.appendChild(title);
-      var tag = document.createElement('span');
-      tag.className = 'host-transport-tag';
-      tag.setAttribute('data-i18n-skip', 'true');
-      tag.textContent = entry.badge;
-      card.appendChild(titleWrap);
-      card.appendChild(tag);
-      card.onclick = function() { openWebRtcLibrary(entry); };
-      grid.appendChild(card);
+      var id = 'host-container-rtc-' + entry.webrtc.fingerprint.slice(0, 16);
+      wanted[id] = true;
+      var current = el(id);
+      if (current) {
+        var name = current.querySelector('.host-text');
+        if (name && name.textContent !== entry.hostname) name.textContent = entry.hostname;
+        setBadge(current, entry.badge);
+        return;
+      }
+      grid.appendChild(buildCard(entry));
+    });
+    grid.querySelectorAll('.webrtc-host-card').forEach(function(card) {
+      if (!wanted[card.id]) card.remove();
     });
   }
 
+  // ---- menus -------------------------------------------------------------------------------------------------------------
+
+  function forgetAndRefresh(entryId) {
+    DualHostStore.removeHost(entryId);
+    renderStoredWebRtcHosts();
+  }
+
+  // The menu of a card that only speaks WebRTC (hostMenuDialog shows it).
+  function menuActionsFor(host) {
+    var entry = host && (host.webrtc ? host : (host.dualId ? DualHostStore.get(host.dualId) : null));
+    if (!entry) return [];
+    var key = (entry.hostname || 'host');
+    return [
+      { id: 'openWebRtc-' + key, class: 'host-menu-button', text: 'Open via WebRTC', action: function() { openWebRtcLibrary(entry); } },
+      { id: 'forgetWebRtc-' + key, class: 'host-menu-button', text: 'Forget this host', action: function() { forgetAndRefresh(entry.id); } }
+    ];
+  }
+
+  // The owner deleted a PC the WASM way: its WASM side goes, a WebRTC side keeps its own card and credential.
+  function onWasmHostRemoved(wasmHost) {
+    if (typeof DualHostStore === 'undefined' || !wasmHost) return;
+    var dual = DualHostStore.list().find(function(h) { return h.wasm && h.wasm.serverUid === wasmHost.serverUid; });
+    if (dual) DualHostStore.removeTransport(dual.id, 'wasm');
+    renderStoredWebRtcHosts();
+  }
+
+  // "Delete all hosts" empties the grid, WebRTC hosts included (their credentials go with them).
+  function onAllHostsRemoved() {
+    if (typeof DualHostStore === 'undefined') return;
+    DualHostStore.list().forEach(function(entry) { DualHostStore.removeHost(entry.id); });
+    renderStoredWebRtcHosts();
+  }
+
+  function count() {
+    return typeof DualHostStore === 'undefined' ? 0 : DualHostStore.list().filter(function(h) { return !h.wasm && h.webrtc; }).length;
+  }
+
+  // Extra items on the menu of a WASM PC card.
   function extraHostMenuActions(wasmHost) {
     if (!wasmHost || typeof DualHostStore === 'undefined') return [];
-    var dual = DualHostStore.list().find(function(h) {
-      return h.wasm && h.wasm.serverUid === wasmHost.serverUid;
+    var dual = DualHostStore.list().find(function(h) { return h.wasm && h.wasm.serverUid === wasmHost.serverUid; });
+    var key = wasmHost.hostname;
+    if (dual && dual.webrtc) {
+      return [
+        { id: 'openWebRtc-' + key, class: 'host-menu-button', text: 'Open via WebRTC', action: function() { openWebRtcLibrary(dual); } },
+        { id: 'removeWebRtc-' + key, class: 'host-menu-button', text: 'Remove WebRTC', action: function() { DualHostStore.removeTransport(dual.id, 'webrtc'); renderStoredWebRtcHosts(); } }
+      ];
+    }
+    if (!wasmHost.address) return [];
+    return [{
+      id: 'addWebRtcSync-' + key, class: 'host-menu-button', text: 'Add WebRTC sync',
+      action: function() {
+        probeForAddHost(wasmHost.address, wasmHost.rtcPort || 8000).then(function(found) {
+          if (!found) { say(tr('No WebRTC gateway was found on this PC.')); return; }
+          pairWebRtc({ address: found.address, port: found.port, name: found.name });
+        });
+      }
+    }];
+  }
+
+  // ---- Find PCs: gateways on the TV's own network ------------------------------------------------------------------
+
+  // The TV's address and mask, never guessed: without them the scan is refused and manual pairing stays available.
+  function tvNetworkInfo() {
+    return Promise.resolve().then(function() {
+      var network = webapis.network;
+      return { ip: String(network.getIp()), mask: String(network.getSubnetMask()) };
     });
-    if (!dual) return [];
-    var items = [];
-    if (dual.webrtc) {
-      items.push({
-        id: 'openWebRtc-' + wasmHost.hostname,
-        class: 'host-menu-button',
-        text: 'Open via WebRTC',
-        action: function() { openWebRtcLibrary(dual); }
-      });
-      items.push({
-        id: 'removeWebRtc-' + wasmHost.hostname,
-        class: 'host-menu-button',
-        text: 'Remove WebRTC',
-        action: function() {
-          DualHostStore.removeTransport(dual.id, 'webrtc');
-          renderStoredWebRtcHosts();
+  }
+
+  var discovered = [];
+
+  function foundCardId(host) { return 'host-container-found-' + host.fingerprint.slice(0, 16); }
+
+  function renderDiscovered() {
+    var grid = el('host-grid');
+    if (!grid) return;
+    var wanted = {};
+    discovered.forEach(function(host) {
+      var id = foundCardId(host);
+      wanted[id] = true;
+      if (el(id)) return;
+      var card = document.createElement('div');
+      card.id = id;
+      card.className = 'host-container mdl-card mdl-shadow--4dp webrtc-found-card';
+      card.setAttribute('role', 'link');
+      card.tabIndex = 0;
+      card.setAttribute('aria-label', host.name);
+      var cell = document.createElement('div');
+      cell.className = 'mdl-card__title mdl-card--expand';
+      var title = document.createElement('div');
+      title.className = 'host-title mdl-card__title-text';
+      var text = document.createElement('span');
+      text.className = 'host-text disable-animation';
+      text.textContent = host.name;
+      title.appendChild(text);
+      cell.appendChild(title);
+      var status = document.createElement('i');
+      status.className = 'material-icons host-center-icon';
+      card.appendChild(cell);
+      card.appendChild(status);
+      setBadge(card, host.deviceKind === 'android' ? 'Android · WebRTC' : 'WebRTC');
+      card.onclick = function() { pairWebRtc({ address: host.host, port: host.port, name: host.name }).then(function(result) {
+        if (result && result.status === 'paired') { discovered = discovered.filter(function(item) { return item.fingerprint !== host.fingerprint; }); renderDiscovered(); }
+      }); };
+      grid.appendChild(card);
+    });
+    grid.querySelectorAll('.webrtc-found-card').forEach(function(card) { if (!wanted[card.id]) card.remove(); });
+  }
+
+  // Looks for gateways on the TV's network. Ones already paired are only brought up to date (a PC that moved keeps its card
+  // and its credential, at its new address); new ones appear as cards to pair. Resolves with how many new ones were found.
+  function discoverGateways(options) {
+    var rt = runtime();
+    if (!rt || typeof DualHostStore === 'undefined') return Promise.resolve(0);
+    var controller = new rt.DiscoveryController.DiscoveryController((options && options.network) || new rt.LanDiscovery.NativeGatewayDiscovery(),
+      (options && options.networkInfo) || tvNetworkInfo, function() { return !inGame(); }, {});
+    return Promise.resolve(controller.search()).then(function(hosts) {
+      hosts = hosts || [];
+      var fresh = [];
+      hosts.forEach(function(host) {
+        var known = host.fingerprint && DualHostStore.list().some(function(entry) { return entry.webrtc && entry.webrtc.fingerprint === host.fingerprint; });
+        if (known) {
+          DualHostStore.updateAddress(host.fingerprint, host.host, host.port);
+          try {
+            var saved = trust().load(host.fingerprint);
+            if (saved && (saved.host !== host.host || saved.port !== host.port)) trust().save({ host: host.host, port: host.port, fingerprint: saved.fingerprint, deviceId: saved.deviceId, token: saved.token });
+          } catch (e) {}
+        } else if (host.fingerprint) {
+          fresh.push(host);
         }
       });
-    } else if (wasmHost.address) {
-      items.push({
-        id: 'addWebRtcSync-' + wasmHost.hostname,
-        class: 'host-menu-button',
-        text: 'Add WebRTC sync',
-        action: function() {
-          probeGateway(wasmHost.address, 8000, 2500).then(function(found) {
-            if (!found) {
-              if (typeof snackbarLogLong === 'function') snackbarLogLong('WebRTC Gateway not found on ' + wasmHost.hostname + '.');
-              return;
-            }
-            startWebRtcPairing(found);
-          });
-        }
-      });
-    }
-    return items;
+      discovered = fresh;
+      renderDiscovered();
+      renderStoredWebRtcHosts();
+      return fresh.length;
+    }, function() { return 0; });
   }
 
-  function openWebRtcLibrary(dualCard) {
-    if (!dualCard || !dualCard.webrtc) return Promise.resolve(false);
-    if (typeof TransportRouter !== 'undefined') TransportRouter.setHost(dualCard, 'webrtc');
-    applySettingsModeBadges('webrtc');
-    var rt = runtime();
-    if (!rt || !rt.GatewayClient || !rt.NativeWebSocket) return Promise.resolve(true);
-    var trust = {
-      host: dualCard.webrtc.address,
-      port: dualCard.webrtc.port || 8000,
-      fingerprint: dualCard.webrtc.fingerprint || '',
-      token: dualCard.webrtc.token || ''
-    };
-    if (!/^[0-9a-f]{64}$/.test(trust.fingerprint) || !/^[0-9a-f]{64}$/.test(trust.token)) {
-      return Promise.resolve(true);
-    }
-    var transport = new rt.NativeWebSocket.NativeWebSocketClient();
-    var client = new rt.GatewayClient.GatewayClient(transport);
-    activeClient = client;
-    return client.connect(trust).then(function() {
-      return typeof client.listApps === 'function' ? client.listApps() : [];
-    }).then(function(apps) {
-      if (typeof ConsoleLibrary !== 'undefined' && typeof ConsoleLibrary.__testSeed === 'function' && Array.isArray(apps)) {
-        ConsoleLibrary.__testSeed({ serverUid: dualCard.id, hostname: dualCard.hostname, online: true, paired: true, currentGame: 0 }, apps);
-      }
-      return true;
-    }).catch(function() {
-      return false;
-    });
-  }
-
-  function startWebRtcStream(dualCard, appId, settings) {
-    var video = el('webrtcVideo');
-    var rt = runtime();
-    if (!dualCard || !dualCard.webrtc || !video || !rt) return Promise.resolve(false);
-    stopWebRtcStream();
-    video.hidden = false;
-    if (activeClient && rt.SessionController && rt.WebRtcMedia && rt.GameplayInput) {
-      var media = new rt.WebRtcMedia.WebRtcMedia(video);
-      var input = new rt.GameplayInput.GameplayInput(activeClient);
-      var controller = new rt.SessionController.SessionController(activeClient, media, input, function(state) {
-        if (state === 'idle') stopWebRtcStream();
-      });
-      activeSession = controller;
-      return controller.start(appId, settings || {}).then(function() { return true; }, function() {
-        stopWebRtcStream();
-        return false;
-      });
-    }
-    activeSession = { host: dualCard, appId: appId, settings: settings || {}, startedAt: Date.now(), disconnect: function() {} };
-    return Promise.resolve(true);
-  }
-
-  function stopWebRtcStream() {
-    if (activeSession && typeof activeSession.disconnect === 'function') {
-      try { activeSession.disconnect(); } catch (e) {}
-    }
-    var video = el('webrtcVideo');
-    if (video) {
-      try { video.pause(); } catch (e) {}
-      try { video.srcObject = null; } catch (e) {}
-      video.hidden = true;
-    }
-    if (activeClient && typeof activeClient.close === 'function') {
-      try { activeClient.close(); } catch (e) {}
-    }
-    activeClient = null;
-    activeSession = null;
-  }
-
-  function applySettingsModeBadges(transport) {
-    var isWebRtc = transport === 'webrtc';
-    ['framePacingMenu', 'gameModeMenu', 'audioJitterMenu'].forEach(function(menuId) {
-      var container = el(menuId);
-      if (!container) return;
-      var existing = container.querySelector('.wasm-only-setting-note');
-      if (isWebRtc && !existing && typeof document !== 'undefined') {
-        var note = document.createElement('span');
-        note.className = 'wasm-only-setting-note';
-        note.setAttribute('data-i18n-skip', 'true');
-        note.textContent = 'WASM';
-        container.appendChild(note);
-      } else if (!isWebRtc && existing) {
-        existing.remove();
-      }
-    });
+  // The library and the stream arrive with the next step; until then the card opens nothing.
+  function openWebRtcLibrary(card) {
+    return Promise.resolve(false);
   }
 
   return {
-    probeGateway: probeGateway,
+    enabled: enabled,
+    probeForAddHost: probeForAddHost,
+    routeAddHost: routeAddHost,
+    pairWebRtc: pairWebRtc,
     openDualModeDialog: openDualModeDialog,
-    startWebRtcPairing: startWebRtcPairing,
-    handleAddHostProbe: handleAddHostProbe,
     decorateHostCard: decorateHostCard,
     renderStoredWebRtcHosts: renderStoredWebRtcHosts,
+    menuActionsFor: menuActionsFor,
     extraHostMenuActions: extraHostMenuActions,
     openWebRtcLibrary: openWebRtcLibrary,
-    startWebRtcStream: startWebRtcStream,
-    stopWebRtcStream: stopWebRtcStream,
-    applySettingsModeBadges: applySettingsModeBadges
+    discoverGateways: discoverGateways,
+    onWasmHostRemoved: onWasmHostRemoved,
+    onAllHostsRemoved: onAllHostsRemoved,
+    count: count,
+    __setFlowForTest: setFlowForTest
   };
 })();

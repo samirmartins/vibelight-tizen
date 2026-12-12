@@ -610,14 +610,20 @@ function parseHostAndPortInput(rawInput) {
 function searchForPcsCard() {
   var card = document.getElementById('scanHostsContainer');
   if (!card || isInGame || card.getAttribute('aria-disabled') === 'true' || typeof searchForPcs !== 'function') return;
+  // WebRTC gateways (a PC with the gateway, a phone) are looked for at the same time, on the same network.
+  var gatewayScan = null;
   var started = searchForPcs(function(found) {
-    card.setAttribute('aria-disabled', 'false');
-    card.classList.remove('host-cell-inactive');
-    if (found === null) return;
-    snackbarLogLong(found > 0 ? found + ' new PC(s) found. Select one to pair.' :
-      'No new PC found. Check that the PC is on and on the same network, or use Add Host.');
+    Promise.resolve(gatewayScan).then(function(gateways) { return gateways || 0; }).then(function(gateways) {
+      card.setAttribute('aria-disabled', 'false');
+      card.classList.remove('host-cell-inactive');
+      if (found === null && !gateways) return;
+      var total = (found || 0) + gateways;
+      snackbarLogLong(total > 0 ? total + ' new PC(s) found. Select one to pair.' :
+        'No new PC found. Check that the PC is on and on the same network, or use Add Host.');
+    });
   });
   if (!started) return;
+  if (typeof WebRtcBridge !== 'undefined' && WebRtcBridge.enabled()) gatewayScan = WebRtcBridge.discoverGateways();
   card.setAttribute('aria-disabled', 'true');
   card.classList.add('host-cell-inactive');
   snackbarLog('Scanning the local network to discover new hosts...');
@@ -699,14 +705,24 @@ function addHostDialog() {
     var _nvhttpHost = new NvHTTP(parsedHostInput.addr, myUniqueid, parsedHostInput.addr);
     _nvhttpHost.httpPort = parsedHostInput.port;
     console.log('%c[index.js, addHostDialog]', 'color: gray;', 'Operation recorded; private details omitted.');
-    _nvhttpHost.refreshServerInfoAtAddress(parsedHostInput.addr).then(function(success) {
-      snackbarLog('Connecting to ' + _nvhttpHost.hostname + '...');
-      // Close the dialog if the user has provided the IP address
+    var closeAddHostDialog = function() {
       console.log('%c[index.js, addHostDialog]', 'color: green;', 'Closing app dialog and returning.');
       addHostOverlay.style.display = 'none';
       addHostDialog.close();
       isDialogOpen = false;
       Navigation.pop();
+    };
+    var resetAddHostDialog = function() {
+      // Re-enable the Continue button and clear the input field
+      $('#continueAddHost').removeClass('mdl-button--disabled').prop('disabled', false);
+      $('#ipAddressTextInput').val('');
+      updateIpAddressInputValidationState();
+      initIpAddressFields();
+    };
+    // The WASM side of pairing, once the PC answered: the dialog closes and the PIN dialog opens. `callbacks` lets the
+    // dual flow wait for the result; the WASM-only path passes nothing and behaves as always.
+    var pairWasmHost = function(callbacks) {
+      snackbarLog('Connecting to ' + _nvhttpHost.hostname + '...');
       // Check if we already have record of this host. If so, we'll
       // need the PPK string to ensure our pairing status is accurate.
       if (hosts[_nvhttpHost.serverUid] != null) {
@@ -717,31 +733,47 @@ function addHostDialog() {
         // Use the host in the array directly to ensure the PPK propagates after pairing
         pairingDialog(hosts[_nvhttpHost.serverUid], function() {
           saveHosts();
-        });
+          if (callbacks) callbacks.paired(hosts[_nvhttpHost.serverUid]);
+        }, callbacks ? callbacks.failed : undefined);
       } else {
         pairingDialog(_nvhttpHost, function() {
           // Host must be in the grid before starting background polling
           addHostToGrid(_nvhttpHost);
           beginBackgroundPollingOfHost(_nvhttpHost);
           saveHosts();
-        });
+          if (callbacks) callbacks.paired(_nvhttpHost);
+        }, callbacks ? callbacks.failed : undefined);
       }
-      // Re-enable the Continue button after successful processing
-      $('#continueAddHost').removeClass('mdl-button--disabled').prop('disabled', false);
-      // Clear the input field after successful processing
-      $('#ipAddressTextInput').val('');
-      updateIpAddressInputValidationState();
-      initIpAddressFields();
-    }.bind(this), function(failure) {
-      console.error('%c[index.js, addHostDialog]', 'color: gray;', 'Operation failed; private details omitted.'); // Logging both object (for console) and toString-ed object (for text logs)
-      snackbarLogLong('Failed to connect to ' + (_nvhttpHost.hostname || 'the host') + '. Ensure Sunshine is running on your PC or GameStream is enabled in GeForce Experience SHIELD settings.');
-      // Re-enable the Continue button after failure processing
-      $('#continueAddHost').removeClass('mdl-button--disabled').prop('disabled', false);
-      // Clear the input field after failure processing
-      $('#ipAddressTextInput').val('');
-      updateIpAddressInputValidationState();
-      initIpAddressFields();
-    }.bind(this));
+    };
+    var wasmAttempt = _nvhttpHost.refreshServerInfoAtAddress(parsedHostInput.addr).then(function() { return { ok: true }; }, function(failure) { return { ok: false, failure: failure }; });
+    // A WebRTC gateway at the same address (a PC with the gateway, or a phone) answers in parallel. For a PC without one the
+    // probe is a refused connection: nothing changes for WASM.
+    var rtcPort = parsedHostInput.port && parsedHostInput.port !== 47989 ? parsedHostInput.port : 8000;
+    var webRtcAttempt = (typeof WebRtcBridge !== 'undefined' && WebRtcBridge.enabled()) ? WebRtcBridge.probeForAddHost(parsedHostInput.addr, rtcPort) : Promise.resolve(null);
+    Promise.all([wasmAttempt, webRtcAttempt]).then(function(results) {
+      var wasm = results[0], rtc = results[1];
+      if (!rtc && wasm.ok) {
+        // Close the dialog if the user has provided the IP address
+        closeAddHostDialog();
+        pairWasmHost();
+        resetAddHostDialog();
+      } else if (!rtc) {
+        console.error('%c[index.js, addHostDialog]', 'color: gray;', 'Operation failed; private details omitted.'); // Logging both object (for console) and toString-ed obj
+        snackbarLogLong('Failed to connect to ' + (_nvhttpHost.hostname || 'the host') + '. Ensure Sunshine is running on your PC or GameStream is enabled in GeForce Experience.');
+        resetAddHostDialog();
+      } else {
+        // A WebRTC host answered: pairing continues in the selector or straight in the WebRTC dialog.
+        closeAddHostDialog();
+        WebRtcBridge.routeAddHost({
+          address: parsedHostInput.addr, wasmOk: wasm.ok, rtc: rtc,
+          startWasm: function() {
+            return new Promise(function(resolve) {
+              pairWasmHost({ paired: function(host) { resolve(host); }, failed: function() { resolve(null); } });
+            });
+          }
+        }).then(resetAddHostDialog, resetAddHostDialog);
+      }
+    });
   });
 }
 
@@ -975,6 +1007,8 @@ function updateMacAddress(host) {
 // Show the Host Menu dialog with host button options
 // Actions of a PC card menu, in display order (also the controller order).
 function hostMenuActions(host) {
+  // A host that only speaks WebRTC has its own short menu.
+  if (host && host.webrtcOnly && typeof WebRtcBridge !== 'undefined') return WebRtcBridge.menuActionsFor(host);
   return [
     {
       id: 'refreshApps-' + host.hostname,
@@ -1154,6 +1188,7 @@ function deleteHostDialog(host) {
     delete hosts[host.serverUid];
     // Save the updated hosts
     saveHosts();
+    if (typeof WebRtcBridge !== 'undefined') WebRtcBridge.onWasmHostRemoved(host);
     // The PC's streaming profiles go with it
     if (typeof StreamProfiles !== 'undefined') StreamProfiles.forgetHost(String(host.serverUid));
     // If host removed, show snackbar message
@@ -1170,7 +1205,7 @@ function deleteHostDialog(host) {
 
 // Show a confirmation with the Delete Host dialog before removing all hosts objects
 function deleteAllHostsDialog() {
-  if (Object.keys(hosts).length === 0) {
+  if (Object.keys(hosts).length === 0 && !(typeof WebRtcBridge !== 'undefined' && WebRtcBridge.count() > 0)) {
     // If there are no hosts, show snackbar message
     snackbarLog('No host exists.');
     return;
@@ -1221,6 +1256,7 @@ function deleteAllHostsDialog() {
       }
       // Without PCs no profile applies
       if (typeof StreamProfiles !== 'undefined') StreamProfiles.clearAll();
+      if (typeof WebRtcBridge !== 'undefined') WebRtcBridge.onAllHostsRemoved();
       // If all hosts removed, show snackbar message
       snackbarLog('All hosts have been deleted successfully.');
       deleteHostOverlay.style.display = 'none';

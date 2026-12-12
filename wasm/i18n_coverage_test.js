@@ -35,7 +35,7 @@ for (const m of html.matchAll(/\s(title|aria-label|placeholder|alt)="([^"]*)"/g)
 // Messages the app builds in JavaScript.
 for (const file of fs.readdirSync('wasm/platform').filter(name => name.endsWith('.js') && !/^menu-(translations|i18n)\.js$/.test(name))) {
   const source = fs.readFileSync('wasm/platform/' + file, 'utf8');
-  for (const m of source.matchAll(/(?:snackbarLog(?:Long)?|status|errorDialog|confirmDialog)\(\s*'((?:[^'\\]|\\.)+)'(?!\s*\+)\s*[,)]/g)) check(m[1].replace(/\\'/g, "'"), file);
+  for (const m of source.matchAll(/(?:snackbarLog(?:Long)?|status|errorDialog|confirmDialog|(?<![\w$.])tr)\(\s*'((?:[^'\\]|\\.)+)'(?!\s*\+)\s*[,)]/g)) check(m[1].replace(/\\'/g, "'"), file);
   for (const m of source.matchAll(/warningDialog\(\s*'((?:[^'\\]|\\.)+)'\s*,\s*'((?:[^'\\]|\\.)+)'(?!\s*\+)/g)) { check(m[1].replace(/\\'/g, "'"), file); check(m[2].replace(/\\'/g, "'"), file); }
 }
 assert.deepStrictEqual([...missing].map(([text, where]) => where + ': ' + text), [], 'texts without a translation row');

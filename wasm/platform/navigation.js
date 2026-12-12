@@ -689,6 +689,10 @@ const Views = {
   },
   HostMenuDialog: {
     view: new ListView(() => {
+      // The buttons the open menu really has, in the order shown: items added by other modules (WebRTC) are reachable too.
+      const open = typeof document.querySelector === 'function' ? document.querySelector('dialog[id^="hostMenuDialog-"]') : null;
+      const shown = open ? Array.from(open.querySelectorAll('button.host-menu-button')).map(button => button.id) : [];
+      if (shown.length) return shown.concat('closeHostMenu');
       const actions = ['refreshApps', 'wakeHost', 'streamProfile', 'deleteHost', 'viewDetails', 'closeHostMenu'];
       return actions.map(action => action === 'closeHostMenu' ? action : action + '-' + Views.HostMenuDialog.hostname);
     }),
@@ -718,6 +722,43 @@ const Views = {
     leave: function() {
       unmark(this.view.current());
       setTimeout(() => { if (!Navigation.isCurrent(this)) blurElement(this.view.current()); }, 100);
+    },
+  },
+  // The WebRTC pairing dialog: its buttons change with the step (compare, code, error), so the list is read from the page.
+  DualPairingDialog: {
+    view: new ListView(() => Array.from(document.querySelectorAll('#dualPairingActions button')).map(button => button.id)),
+    up: function() {
+      this.view.prevOption();
+      focusElement(this.view.current());
+    },
+    down: function() {
+      this.view.nextOption();
+      focusElement(this.view.current());
+    },
+    left: function() {
+      this.view.prevOption();
+      focusElement(this.view.current());
+    },
+    right: function() {
+      this.view.nextOption();
+      focusElement(this.view.current());
+    },
+    accept: function() {
+      clickElement(this.view.current());
+    },
+    back: function() {
+      const cancel = document.getElementById('dualPairCancel');
+      if (cancel) cancel.click();
+    },
+    press: function() {
+      focusElement(this.view.current());
+    },
+    enter: function() {
+      mark(this.view.current());
+      setTimeout(() => { if (Navigation.isCurrent(this)) focusElement(this.view.current()); }, 100);
+    },
+    leave: function() {
+      unmark(this.view.current());
     },
   },
   DeleteHostDialog: {

@@ -1,0 +1,207 @@
+// The TV's glue (platform/webrtc-bridge.js) over a small DOM: the pairing dialog, the mode selector, Add Host routing,
+// the cards of WebRTC hosts and their menus, with the real engine and, where it matters, the real phone-side host.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {loadTv,MemoryStorage} from './helpers/tv-env.mjs';
+import {FakeDocument,pairingPage} from './helpers/fake-dom.mjs';
+import {harnessAvailable,startHarness} from './helpers/harness.mjs';
+
+const skip=!harnessAvailable&&'needs the android-host/core harness';
+const SCRIPTS=['platform/dual-host-store.js','platform/dual-pairing.js','platform/webrtc-pairing.js','platform/transport-router.js','platform/webrtc-bridge.js'];
+const FP1='a'.repeat(64),FP2='b'.repeat(64);
+const PT={'Continue':'Continuar','Cancel':'Cancelar','WASM (Default)':'WASM (Padrão)','Both (WASM + WebRTC)':'Ambos (WASM + WebRTC)'};
+const tick=(ms=0)=>new Promise(r=>setTimeout(r,ms));
+async function until(check,what,ms=8000){const end=Date.now()+ms;while(Date.now()<end){if(check())return;await tick(10);}assert.fail('timed out waiting for '+what);}
+
+function tv({translate=false,storage=new MemoryStorage(),inGame=false}={}){
+  const doc=new FakeDocument(),page=pairingPage(doc),snacks=[];
+  const globals={document:doc,isInGame:inGame,snackbarLogLong:t=>snacks.push(t),snackbarLog:t=>snacks.push(t),
+    MenuI18n:translate?{text:s=>PT[s]||s}:undefined};
+  const {context}=loadTv({scripts:SCRIPTS,globals,storage});
+  return {doc,page,snacks,context,bridge:context.WebRtcBridge,store:context.DualHostStore,storage,
+    dialogTexts:()=>page.dialog.texts(),buttons:()=>page.dialog.querySelectorAll('button'),
+    button:label=>page.dialog.querySelectorAll('button').find(b=>b.textContent===label),
+    trust:()=>new context.VibeLightWebRtc.TrustStore.TrustStore(context.localStorage)};
+}
+
+test('loading the bridge changes nothing: no sockets, no timers, no cards',()=>{
+  const t=tv();assert.equal(t.page.dialog.open,false);assert.equal(t.doc.getElementById('host-grid').children.length,0);
+  for(const name of ['probeForAddHost','routeAddHost','pairWebRtc','renderStoredWebRtcHosts','extraHostMenuActions','menuActionsFor','decorateHostCard','enabled'])
+    assert.equal(typeof t.bridge[name],'function',name);
+  assert.equal(t.bridge.enabled(),true);
+});
+
+test('the mode selector lists WASM first and recommended, then WebRTC, then both, in the owner\'s language, focusing the first',()=>{
+  const t=tv({translate:true});let chosen=null;
+  t.bridge.openDualModeDialog({address:'192.0.2.10',hostname:'Gaming PC',hasWasm:true,hasWebRtc:true},{onWasm:()=>chosen='wasm',onWebRtc:()=>chosen='webrtc',onBoth:()=>chosen='both'});
+  assert.equal(t.page.dialog.open,true);
+  assert.deepEqual(t.buttons().map(b=>b.textContent),['WASM (Padrão)','WebRTC','Ambos (WASM + WebRTC)','Cancelar']);
+  assert.equal(t.doc.activeElement,t.buttons()[0]);
+  t.buttons()[2].click();assert.equal(chosen,'both');assert.equal(t.page.dialog.open,false);
+});
+
+test('Add Host: a PC that only answers WASM goes straight to WASM pairing, with no extra step',async()=>{
+  const t=tv();const calls=[];
+  await t.bridge.routeAddHost({address:'192.0.2.10',wasmOk:true,rtc:null,startWasm:()=>{calls.push('wasm');return Promise.resolve({serverUid:'u'});}});
+  assert.deepEqual(calls,['wasm']);assert.equal(t.page.dialog.open,false);
+});
+
+test('Add Host: nothing answers, so the caller is told and no dialog opens',async()=>{
+  const t=tv();let none=0;
+  await t.bridge.routeAddHost({address:'192.0.2.10',wasmOk:false,rtc:null,startWasm:()=>assert.fail('no WASM host'),onNone:()=>none++});
+  assert.equal(none,1);assert.equal(t.page.dialog.open,false);
+});
+
+test('Add Host: a host that answers both asks which to pair; "Both" pairs WASM first and keeps it if WebRTC fails',async()=>{
+  const t=tv();const order=[];
+  const rtc={address:'192.0.2.10',port:8000,fingerprint:FP1,deviceKind:'pc',name:'Gaming PC'};
+  // WebRTC pairing is replaced by a refusal; WASM pairs.
+  t.bridge.__setFlowForTest({pair:async()=>{order.push('webrtc');return {status:'failed',code:'pairing-denied'};},cancel(){}});
+  const done=t.bridge.routeAddHost({address:'192.0.2.10',wasmOk:true,rtc,startWasm:()=>{order.push('wasm');return Promise.resolve({serverUid:'u'});}});
+  await until(()=>t.button('Both (WASM + WebRTC)'),'the selector');
+  t.button('Both (WASM + WebRTC)').click();
+  const outcome=await done;
+  assert.deepEqual(order,['wasm','webrtc']);assert.equal(outcome.status,'wasm-only');assert.equal(outcome.code,'pairing-denied');
+  assert.ok(t.snacks.some(s=>/WebRTC/.test(s)&&/declined/i.test(s)),'the owner is told WASM stays paired and why WebRTC did not: '+t.snacks.join('|'));
+});
+
+test('Add Host: only WebRTC answers (a phone): pairing opens directly',async()=>{
+  const t=tv();let target=null;
+  t.bridge.__setFlowForTest({pair:async x=>{target=x;return {status:'paired',record:{}};},cancel(){}});
+  await t.bridge.routeAddHost({address:'192.0.2.25',wasmOk:false,rtc:{address:'192.0.2.25',port:8000,fingerprint:FP2,deviceKind:'android',name:'Pixel 8'},startWasm:()=>assert.fail('no WASM here')});
+  assert.equal(target.address,'192.0.2.25');assert.equal(target.port,8000);assert.equal(target.name,'Pixel 8');
+});
+
+test('cards: a WebRTC-only host gets a card made like a PC card (menu button, status icon, badge), once, and loses it when removed',()=>{
+  const t=tv();
+  t.store.upsertWebRtc({fingerprint:FP2,hostname:'Pixel 8',address:'192.0.2.25',port:8000,deviceKind:'android',paired:true});
+  t.bridge.renderStoredWebRtcHosts({hasCredential:()=>true});t.bridge.renderStoredWebRtcHosts({hasCredential:()=>true});
+  const grid=t.doc.getElementById('host-grid'),cards=grid.querySelectorAll('.host-container');
+  assert.equal(cards.length,1);const card=cards[0];
+  assert.equal(card.getAttribute('role'),'link');assert.equal(card.tabIndex,0);assert.equal(card.getAttribute('aria-label'),'Pixel 8');
+  assert.ok(card.querySelector('.host-menu')&&card.querySelector('.host-center-icon')&&card.querySelector('.host-transport-tag'));
+  assert.equal(card.querySelector('.host-transport-tag').textContent,'Android · WebRTC');assert.equal(card.querySelector('.host-text').textContent,'Pixel 8');
+  t.store.removeHost(t.store.list()[0].id);t.bridge.renderStoredWebRtcHosts({hasCredential:()=>true});
+  assert.equal(grid.querySelectorAll('.host-container').length,0,'a removed host leaves no card');
+});
+
+test('cards: a PC that also has WASM keeps its single WASM card; only its badge says WebRTC too',()=>{
+  const t=tv();
+  const wasmCard=t.doc.page('div','host-container-uid1',t.doc.getElementById('host-grid'));wasmCard.className='host-container';
+  const tag=t.doc.createElement('span');tag.className='host-transport-tag';wasmCard.appendChild(tag);
+  t.store.upsertWasm({serverUid:'uid1',hostname:'PC',address:'192.0.2.10',paired:true});
+  t.store.upsertWebRtc({fingerprint:FP1,hostname:'PC',address:'192.0.2.10',port:8000,deviceKind:'pc',paired:true});
+  t.bridge.renderStoredWebRtcHosts({hasCredential:()=>true});
+  assert.equal(t.doc.getElementById('host-grid').querySelectorAll('.host-container').length,1);assert.equal(tag.textContent,'WASM · WebRTC');
+});
+
+test('start-up forgets a WebRTC host whose credential is gone, instead of showing a card that cannot connect',()=>{
+  const t=tv();
+  t.store.upsertWebRtc({fingerprint:FP2,hostname:'Pixel 8',address:'192.0.2.25',port:8000,deviceKind:'android',paired:true});
+  t.bridge.renderStoredWebRtcHosts(); // asks the engine's trust store, which holds nothing
+  assert.equal(t.store.list().length,0);assert.equal(t.doc.getElementById('host-grid').querySelectorAll('.host-container').length,0);
+});
+
+test('menus: a WebRTC-only host can be opened and forgotten; a PC with only WASM is offered WebRTC sync',()=>{
+  const t=tv();
+  t.store.upsertWebRtc({fingerprint:FP2,hostname:'Pixel 8',address:'192.0.2.25',port:8000,deviceKind:'android',paired:true});
+  const rtcOnly=t.bridge.menuActionsFor(t.store.list()[0]);
+  assert.deepEqual(Array.from(rtcOnly.map(a=>a.text)),['Open via WebRTC','Forget this host']);
+  rtcOnly[1].action();assert.equal(t.store.list().length,0);
+  const wasm={serverUid:'uid1',hostname:'PC',address:'192.0.2.10'};
+  assert.deepEqual(Array.from(t.bridge.extraHostMenuActions(wasm).map(a=>a.text)),['Add WebRTC sync']);
+  t.store.upsertWasm({serverUid:'uid1',hostname:'PC',address:'192.0.2.10',paired:true});
+  t.store.upsertWebRtc({fingerprint:FP1,hostname:'PC',address:'192.0.2.10',port:8000,deviceKind:'pc',paired:true});
+  assert.deepEqual(Array.from(t.bridge.extraHostMenuActions(wasm).map(a=>a.text)),['Open via WebRTC','Remove WebRTC']);
+});
+
+test('Find PCs: a gateway nobody paired yet shows up as a card that starts pairing; paired ones are not duplicated',async()=>{
+  const t=tv();let paired=null;
+  t.bridge.__setFlowForTest({pair:async x=>{paired=x;return {status:'cancelled'};},cancel(){}});
+  const found=[{host:'192.168.50.25',port:8000,name:'Pixel 8',deviceKind:'android',fingerprint:FP2}];
+  const network={request:()=>Promise.resolve({hosts:found,complete:true}),close(){}};
+  assert.equal(await t.bridge.discoverGateways({network,networkInfo:async()=>({ip:'192.168.50.9',mask:'255.255.255.0'})}),1);
+  const card=t.doc.getElementById('host-grid').querySelector('.webrtc-found-card');
+  assert.ok(card);assert.equal(card.querySelector('.host-text').textContent,'Pixel 8');assert.equal(card.querySelector('.host-transport-tag').textContent,'Android · WebRTC');
+  card.click();assert.deepEqual({address:paired.address,port:paired.port,name:paired.name},{address:'192.168.50.25',port:8000,name:'Pixel 8'});
+  // once paired, the same gateway is "known": no new card, but a changed address is followed
+  t.store.upsertWebRtc({fingerprint:FP2,hostname:'Pixel 8',address:'192.168.50.20',port:8000,deviceKind:'android',paired:true});
+  t.trust().save({host:'192.168.50.20',port:8000,fingerprint:FP2,deviceId:'e'.repeat(32),token:'f'.repeat(64)});
+  assert.equal(await t.bridge.discoverGateways({network,networkInfo:async()=>({ip:'192.168.50.9',mask:'255.255.255.0'})}),0);
+  assert.equal(t.doc.getElementById('host-grid').querySelectorAll('.webrtc-found-card').length,0);
+  assert.equal(t.store.list()[0].address,'192.168.50.25','the card follows the host to its new address');
+  assert.equal(t.trust().load(FP2).host,'192.168.50.25','and so does the credential, unchanged otherwise');assert.equal(t.trust().load(FP2).token,'f'.repeat(64));
+});
+
+test('Find PCs: no network information means no scan and no cards, never a guess',async()=>{
+  const t=tv();
+  const network={request(){assert.fail('must not scan');},close(){}};
+  assert.equal(await t.bridge.discoverGateways({network,networkInfo:async()=>{throw new Error('no network');}}),0);
+});
+
+// ---- with the real phone-side host ------------------------------------------------------------------------------
+test('pairing for real: the owner compares the 16 groups, continues, approves the code, and a card appears',{skip},async()=>{
+  const host=await startHarness();
+  try{
+    await host.send('open-pairing');await host.send('auto approve');
+    const t=tv({translate:true});
+    const paired=t.bridge.pairWebRtc({address:'127.0.0.1',port:host.port});
+    await until(()=>t.button('Continuar'),'the comparison screen');
+    const groups=t.page.dialog.querySelectorAll('.pairing-fingerprint-group');
+    assert.equal(groups.length,16);assert.ok(groups.every(g=>/^[0-9a-f]{4}$/.test(g.textContent)));
+    assert.ok(t.dialogTexts().some(x=>x.includes('Harness Phone')),'the host is named');
+    t.button('Continuar').click();
+    const result=await paired;
+    assert.equal(result.status,'paired');assert.equal(t.page.dialog.open,false);
+    const card=t.doc.getElementById('host-grid').querySelector('.host-container');
+    assert.equal(card.querySelector('.host-text').textContent,'Harness Phone');assert.equal(card.querySelector('.host-transport-tag').textContent,'Android · WebRTC');
+    assert.ok(t.trust().load(t.store.list()[0].webrtc.fingerprint));assert.equal(await host.settle(0),0);
+  }finally{await host.stop();}
+});
+
+test('cancelling on the comparison screen closes the dialog and keeps nothing',{skip},async()=>{
+  const host=await startHarness();
+  try{
+    await host.send('open-pairing');
+    const t=tv();const paired=t.bridge.pairWebRtc({address:'127.0.0.1',port:host.port});
+    await until(()=>t.button('Cancel'),'the comparison screen');t.button('Cancel').click();
+    assert.equal((await paired).status,'cancelled');assert.equal(t.page.dialog.open,false);assert.equal(t.store.list().length,0);
+    assert.equal(host.events.filter(e=>e.startsWith('PROMPT')).length,0,'the owner of the host was never bothered');
+  }finally{await host.stop();}
+});
+
+test('declined on the host: the TV explains it in plain words and the dialog waits for OK',{skip},async()=>{
+  const host=await startHarness();
+  try{
+    await host.send('open-pairing');await host.send('auto decline');
+    const t=tv();const paired=t.bridge.pairWebRtc({address:'127.0.0.1',port:host.port});
+    await until(()=>t.button('Continue'),'the comparison screen');t.button('Continue').click();
+    assert.equal((await paired).code,'pairing-denied');
+    assert.ok(t.dialogTexts().some(x=>/declined/i.test(x)));assert.equal(t.page.dialog.open,true);
+    t.button('OK').click();assert.equal(t.page.dialog.open,false);
+  }finally{await host.stop();}
+});
+
+test('Add WebRTC sync on a WASM card finds the gateway on that PC and pairs',{skip},async()=>{
+  const host=await startHarness();
+  try{
+    await host.send('open-pairing');await host.send('auto approve');
+    const t=tv();t.store.upsertWasm({serverUid:'uid1',hostname:'PC',address:'127.0.0.1',paired:true});
+    const action=t.bridge.extraHostMenuActions({serverUid:'uid1',hostname:'PC',address:'127.0.0.1',rtcPort:host.port})[0];
+    action.action();
+    await until(()=>t.button('Continue'),'the comparison screen');t.button('Continue').click();
+    await until(()=>t.store.list()[0].badge==='WASM · WebRTC','the dual badge');
+    assert.equal(t.store.list().length,1);
+  }finally{await host.stop();}
+});
+
+test('probing for Add Host reports what the host is, and a closed port is simply "no WebRTC"',{skip},async()=>{
+  const host=await startHarness();
+  try{
+    const t=tv();
+    const found=await t.bridge.probeForAddHost('127.0.0.1',host.port);
+    assert.equal(found.deviceKind,'android');assert.equal(found.name,'Harness Phone');assert.match(found.fingerprint,/^[0-9a-f]{64}$/);assert.equal(found.port,host.port);
+    assert.equal(await t.bridge.probeForAddHost('127.0.0.1',1),null);
+    assert.equal(await t.bridge.probeForAddHost('8.8.8.8',8000),null,'a public address is never probed');
+  }finally{await host.stop();}
+});

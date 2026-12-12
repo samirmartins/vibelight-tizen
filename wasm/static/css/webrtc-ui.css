@@ -71,3 +71,9 @@
   opacity: 0.8;
   border: 1px solid currentColor;
 }
+
+/* The pairing dialog: what the owner compares and what they approve. */
+.pairing-line { display: block; margin: 4px 0; }
+.pairing-fingerprint { display: grid; grid-template-columns: repeat(8, auto); gap: 4px 12px; margin: 14px 0; font-family: monospace; font-size: 18px; letter-spacing: 0.06em; }
+.pairing-fingerprint-group { text-align: center; }
+.pairing-code { display: block; margin: 14px 0; font-size: 40px; font-weight: 700; letter-spacing: 0.12em; text-align: center; }
