@@ -12,6 +12,12 @@ mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/i
 g++ -std=c++20 -O2 \
   -I"$ROOT/src" -I"$ROOT/shared" -I"$ROOT/third_party/json/single_include" \
   "$ROOT/src/gateway/LinuxGatewayMain.cpp" \
+  "$ROOT/src/gateway/LinuxGatewayUi.cpp" \
+  "$ROOT/src/gateway/HostViewModel.cpp" \
+  "$ROOT/src/gateway/HostText.cpp" \
+  "$ROOT/src/gateway/HostWindowLayout.cpp" \
+  "$ROOT/src/gateway/HostWindowStyle.cpp" \
+  "$ROOT/src/gateway/TvLabels.cpp" \
   "$ROOT/src/gateway/ThemePalette.cpp" \
   "$ROOT/src/gateway/UiPreferences.cpp" \
   "$ROOT/src/gateway/PrivateRuntimeFile.cpp" \
