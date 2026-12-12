@@ -490,6 +490,19 @@ int main()
                     && capabilities.at("hdr").get<bool>()
                     && capabilities.at("audio") == "stereo",
                 "Advertised capabilities are incorrect");
+
+        // The greeting every socket gets: what the TV pins, what kind of host this is and its name, so a card can say
+        // "Gaming PC" before any credential exists. The name is shown, so it is cleaned or left out, never passed raw.
+        const auto hello = gateway::protocol::makeAuthenticationRequired(std::string(64, 'a'), "Gaming PC");
+        require(hello.size() == 6 && hello.at("version") == 1 && hello.at("type") == "authentication-required"
+                    && hello.at("transport") == "lan-ws" && hello.at("fingerprint") == std::string(64, 'a')
+                    && hello.at("deviceKind") == "pc" && hello.at("name") == "Gaming PC",
+                "The greeting does not carry the host kind and name");
+        require(!gateway::protocol::makeAuthenticationRequired(std::string(64, 'a'), "").contains("name")
+                    && !gateway::protocol::makeAuthenticationRequired(std::string(64, 'a'), "bad\nname").contains("name")
+                    && !gateway::protocol::makeAuthenticationRequired(std::string(64, 'a'), std::string(97, 'x')).contains("name")
+                    && gateway::protocol::makeAuthenticationRequired(std::string(64, 'a'), std::string(96, 'x')).contains("name"),
+                "An unusable name reached the greeting");
         require(capabilities.at("videoModes").at(2).at("experimental") == true
                     && capabilities.at("videoModes").at(2).at("defaultCodec")
                         == "hevc"

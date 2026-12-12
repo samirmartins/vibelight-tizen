@@ -168,8 +168,13 @@ object Protocol {
 
     // ---- building ------------------------------------------------------------------------------------------------
 
-    fun authenticationRequired(fingerprint: String): JSONObject =
-        envelope("authentication-required").put("transport", "lan-ws").put("fingerprint", fingerprint)
+    /** The first message on every socket: the identity to pin, the kind of host and, when it can be shown, its name. */
+    fun authenticationRequired(fingerprint: String, name: String): JSONObject {
+        val message = envelope("authentication-required").put("transport", "lan-ws").put("fingerprint", fingerprint).put("deviceKind", "android")
+        // Shown on the TV's card: at most 96 bytes and no control characters, or it is left out.
+        if (name.isNotEmpty() && name.toByteArray(Charsets.UTF_8).size <= 96 && name.none { it.code < 32 || it.code == 127 }) message.put("name", name)
+        return message
+    }
 
     fun gatewayStatus(name: String, sessionActive: Boolean, runningAppId: String?): JSONObject =
         envelope("gateway-status").put("deviceKind", "android").put("gatewayName", name)

@@ -388,6 +388,17 @@ Json makeMediaFacts(bool playoutDelayNegotiated, std::string_view networkPriorit
     return message;
 }
 
+Json makeAuthenticationRequired(std::string_view fingerprint, std::string_view hostName)
+{
+    auto message = envelope("authentication-required");
+    message.update({{"transport", "lan-ws"}, {"fingerprint", fingerprint}, {"deviceKind", "pc"}});
+    // The name is shown on the TV's card: at most 96 bytes and no control characters, or it is left out.
+    const bool usable = !hostName.empty() && hostName.size() <= 96
+        && std::none_of(hostName.begin(), hostName.end(), [](unsigned char c) { return c < 32 || c == 127; });
+    if (usable) message["name"] = hostName;
+    return message;
+}
+
 Json makeError(std::string_view requestType,
                std::string_view code,
                std::string_view detail)

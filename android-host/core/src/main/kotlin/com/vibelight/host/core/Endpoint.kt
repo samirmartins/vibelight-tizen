@@ -100,7 +100,7 @@ class GatewayEndpoint(
         connection.attachment = session
         synchronized(lock) { sessions[session.clientId] = session }
         log("TV connection opened")
-        try { send(session, Protocol.authenticationRequired(identity.fingerprint)) } catch (_: IOException) { return }
+        try { send(session, Protocol.authenticationRequired(identity.fingerprint, hostName())) } catch (_: IOException) { return }
         scheduler.schedule({
             // A socket that neither authenticated nor asked to pair is not kept open.
             if (!session.authorized && !session.pairingRequested) connection.close(1008)

@@ -112,6 +112,8 @@ nlohmann::json makeConnectionStatus(bool poor);
 nlohmann::json makeMediaFacts(bool playoutDelayNegotiated, std::string_view networkPriority);
 // The PC's per-frame encode time over a window, in ms rounded to 0.1, for the TV's diagnosis (0.1.2).
 nlohmann::json makeHostStats(std::uint32_t frames, double processingMeanMs, double processingMaxMs);
+// The first message on every socket: the identity to pin, the kind of host and, when it can be shown, its name.
+nlohmann::json makeAuthenticationRequired(std::string_view fingerprint, std::string_view hostName);
 nlohmann::json makeError(std::string_view requestType,
                          std::string_view code,
                          std::string_view message);

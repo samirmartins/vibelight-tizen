@@ -579,8 +579,8 @@ private:
         session->socket->onOpen([this, weakSession] {
             if (const auto currentSession = weakSession.lock()) {
                 log("WebSocket client connected");
-                Json hello{{"version", 1}, {"type", "authentication-required"}};
-                if(lanWebSocket_){hello["transport"]="lan-ws";hello["fingerprint"]=tvApproval_->fingerprint();}
+                Json hello=lanWebSocket_?gateway::protocol::makeAuthenticationRequired(tvApproval_->fingerprint(),computerName())
+                    :Json{{"version", 1}, {"type", "authentication-required"}};
                 sendJson(currentSession,hello);
             }
         });

@@ -86,6 +86,7 @@ class EndpointTest {
             val hello = c.receiveJson()!!
             assertEquals("authentication-required", hello.getString("type")); assertEquals("lan-ws", hello.getString("transport"))
             assertEquals(r.identity.fingerprint, hello.getString("fingerprint"))
+            assertEquals("android", hello.getString("deviceKind")); assertEquals("Test Phone", hello.getString("name"))
         }
     }
 

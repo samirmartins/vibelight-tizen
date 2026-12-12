@@ -67,10 +67,17 @@ class ProtocolTest {
         assertEquals("what the TV asked for is kept", "hevc", request.settings.codec)
     }
 
-    @Test fun theAuthenticationChallengeCarriesTheFingerprint() {
-        val hello = Protocol.authenticationRequired("a".repeat(64))
+    @Test fun theAuthenticationChallengeCarriesTheFingerprintTheKindAndTheName() {
+        val hello = Protocol.authenticationRequired("a".repeat(64), "Pixel 8")
         assertEquals(1, hello.getInt("version")); assertEquals("authentication-required", hello.getString("type"))
         assertEquals("lan-ws", hello.getString("transport")); assertEquals("a".repeat(64), hello.getString("fingerprint"))
+        assertEquals("android", hello.getString("deviceKind")); assertEquals("Pixel 8", hello.getString("name")); assertEquals(6, hello.length())
+    }
+
+    @Test fun anUnusableNameIsLeftOutOfTheChallenge() {
+        for (bad in listOf("", "bad\nname", "x".repeat(97), "tab\there")) assertFalse(bad, Protocol.authenticationRequired("a".repeat(64), bad).has("name"))
+        assertTrue(Protocol.authenticationRequired("a".repeat(64), "x".repeat(96)).has("name"))
+        assertTrue("96 bytes, not 96 characters", !Protocol.authenticationRequired("a".repeat(64), "é".repeat(60)).has("name"))
     }
 
     @Test fun statusAndCapabilitiesDescribeThePhone() {
