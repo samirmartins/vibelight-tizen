@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gateway/HostView.h"
+#include "gateway/WindowsGatewayUi.h" // HostUiOptions, shared by both windows
 
 #include <gtk/gtk.h>
 
@@ -14,8 +15,9 @@ namespace gateway {
 // Windows window, so that both look alike.
 class LinuxGatewayUi {
 public:
-    // `operation` answers every action synchronously on the GTK thread; `quit` ends the program.
-    LinuxGatewayUi(HostOperation operation, HostView initial, std::function<void()> quit);
+    // `operation` answers every action; `quit` ends the program. With `background` the operation runs on a worker thread and
+    // its answer comes back to the GTK thread (a gateway that talks to the network); without it, it runs at once.
+    LinuxGatewayUi(HostOperation operation, HostView initial, std::function<void()> quit, bool background = false);
     ~LinuxGatewayUi();
     LinuxGatewayUi(const LinuxGatewayUi&) = delete;
     LinuxGatewayUi& operator=(const LinuxGatewayUi&) = delete;
@@ -23,6 +25,8 @@ public:
     GtkWidget* window() const;
     // hostlayout::Overview, TvAccess or Settings.
     void showPage(int page);
+    // An action the window itself starts, such as the saved start-up.
+    void perform(HostAction action);
     // For tests and screenshots: the state to draw, and the optional sections of the pages.
     void setView(const HostView& view);
     void setSections(bool showCertificate, bool showAdvanced);
@@ -31,5 +35,8 @@ private:
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };
+
+// Opens the window over the gateway's operation and returns when the window closes (the Windows window's counterpart).
+int runLinuxGatewayUi(HostOperation operation, const HostUiOptions& options);
 
 } // namespace gateway

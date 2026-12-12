@@ -90,6 +90,39 @@ if(BUILD_TESTING)
     set_tests_properties(AudioLocalLoss PROPERTIES TIMEOUT 30)
 endif()
 
+# The Linux gateway: the same gateway program as the Windows one (src/main.cpp) with the desktop's own window, approval
+# dialog, discovery and startup entry. Dependencies come from the system (curl, pugixml, dav1d, GTK 3) and from libdatachannel
+# built as static libraries at the commit the Windows gateway uses (tools/linux/Dockerfile.host builds them into /opt).
+option(VIBELIGHT_BUILD_LINUX_HOST "Build the Linux gateway program" OFF)
+set(VIBELIGHT_LINUX_VERSION "5.0.2" CACHE STRING "Product version shown by the Linux gateway")
+if(VIBELIGHT_BUILD_LINUX_HOST)
+    if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        message(FATAL_ERROR "The Linux gateway builds on Linux")
+    endif()
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(GTK3 REQUIRED IMPORTED_TARGET gtk+-3.0)
+    pkg_check_modules(PUGIXML REQUIRED IMPORTED_TARGET pugixml)
+    find_package(CURL REQUIRED)
+    find_package(LibDataChannel CONFIG REQUIRED)
+    add_library(vg_webrtc src/webrtc/WebRtcMediaSender.cpp)
+    target_link_libraries(vg_webrtc PUBLIC vg_core LibDataChannel::LibDataChannel)
+    add_library(vg_host_control src/moonlight/HdrMetadata.cpp src/moonlight/control/SunshineLaunchQuery.cpp
+        src/moonlight/control/MoonlightStreamConfiguration.cpp src/moonlight/control/MoonlightIdentity.cpp
+        src/moonlight/control/MoonlightPairing.cpp src/moonlight/control/MoonlightSession.cpp
+        src/moonlight/control/SunshineHttpClient.cpp src/platform/LinuxDisplayState.cpp src/platform/LinuxPlatformPolicy.cpp)
+    target_link_libraries(vg_host_control PUBLIC vg_media vg_input CURL::libcurl PkgConfig::PUGIXML OpenSSL::SSL)
+    add_executable(vibelight_gateway_linux src/main.cpp src/H264AnnexBReader.cpp src/OpusFileReader.cpp
+        src/gateway/LinuxEntry.cpp src/gateway/LinuxGatewayUi.cpp src/gateway/LinuxTvApproval.cpp
+        src/gateway/LinuxGatewayDiscovery.cpp src/gateway/LinuxStartupSettings.cpp
+        # Compiled into the executable itself: nothing references them directly (the linker's --wrap does).
+        src/platform/WindowsUdpSendHook.cpp src/platform/SrtpProfileHook.cpp)
+    target_include_directories(vibelight_gateway_linux PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/shared)
+    target_compile_definitions(vibelight_gateway_linux PRIVATE VIBELIGHT_VERSION="${VIBELIGHT_LINUX_VERSION}"
+        VIBELIGHT_RELEASE_REPOSITORY="samirmartins/vibelight-tizen" VIBELIGHT_CANDIDATE_LABEL="")
+    target_link_libraries(vibelight_gateway_linux PRIVATE vg_host_control vg_webrtc PkgConfig::GTK3 Threads::Threads)
+    target_link_options(vibelight_gateway_linux PRIVATE -Wl,--wrap=udp_sendto -Wl,--wrap=SSL_set_tlsext_use_srtp)
+endif()
+
 if(VIBELIGHT_BUILD_WINDOWS_HOST)
     if(NOT WIN32)
         message(FATAL_ERROR "The Linux host port is deferred; select a Windows toolchain")
@@ -213,7 +246,7 @@ if(VIBELIGHT_RTC_LOOPBACK_TEST)
     endfunction()
     add_loopback_rtc()
     add_library(vg_loopback_media STATIC src/webrtc/WebRtcMediaSender.cpp)
-    target_link_libraries(vg_loopback_media PUBLIC vg_core LibDataChannel::LibDataChannelStatic)
+    target_link_libraries(vg_loopback_media PUBLIC vg_core LibDataChannel::LibDataChannel)
     add_executable(WebRtcMediaSenderTest tests/WebRtcMediaSenderTest.cpp)
     target_link_libraries(WebRtcMediaSenderTest PRIVATE vg_loopback_media)
     add_test(NAME WebRtcMediaSender COMMAND WebRtcMediaSenderTest)

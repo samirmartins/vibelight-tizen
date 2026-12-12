@@ -8,9 +8,13 @@
 #include <sstream>
 #include <stdexcept>
 
+#ifdef _WIN32
 #include <shlobj.h>
 #include <sddl.h>
 #include <windows.h>
+#else
+#include <sys/stat.h>
+#endif
 
 #include <nlohmann/json.hpp>
 #include <openssl/bio.h>
@@ -112,6 +116,13 @@ std::filesystem::path migrationStagingDirectory(const std::filesystem::path& des
 
 void restrictMigrationStagingDirectory(const std::filesystem::path& directory)
 {
+#ifndef _WIN32
+    // Only the owner may read the identity material while the copy is assembled.
+    if (::chmod(directory.c_str(), 0700) != 0) {
+        throw std::runtime_error("Unable to secure Gateway migration staging directory");
+    }
+    return;
+#else
     // Keep private identity material out of the inherited ProgramData ACL while
     // the migration copy is being assembled. The installer adds the service SID
     // after publishing the directory and before the service can start.
@@ -131,6 +142,7 @@ void restrictMigrationStagingDirectory(const std::filesystem::path& directory)
         throw std::runtime_error("Unable to secure Gateway migration staging directory: "
                                  + std::to_string(error));
     }
+#endif
 }
 
 bool isProgramDataParent(const std::filesystem::path& directory)
@@ -190,15 +202,26 @@ MoonlightIdentity::MoonlightIdentity(std::filesystem::path storageDirectory)
 
 std::filesystem::path MoonlightIdentity::defaultStorageDirectory()
 {
+#ifndef _WIN32
+    const char* configHome = std::getenv("XDG_CONFIG_HOME");
+    const char* home = std::getenv("HOME");
+    if (configHome && *configHome) return std::filesystem::path(configHome) / "vibelight-gateway";
+    if (!home || !*home) throw std::runtime_error("HOME is not available");
+    return std::filesystem::path(home) / ".config" / "vibelight-gateway";
+#else
     const char* localAppData = std::getenv("LOCALAPPDATA");
     if (!localAppData || !*localAppData) {
         throw std::runtime_error("LOCALAPPDATA is not available");
     }
     return std::filesystem::path(localAppData) / "MoonlightWebRTC";
+#endif
 }
 
 std::filesystem::path MoonlightIdentity::serviceStorageDirectory()
 {
+#ifndef _WIN32
+    return std::filesystem::path("/var/lib/vibelight-gateway");
+#else
     PWSTR programData = nullptr;
     const HRESULT result = SHGetKnownFolderPath(FOLDERID_ProgramData, 0, nullptr, &programData);
     if (FAILED(result) || !programData) {
@@ -208,6 +231,7 @@ std::filesystem::path MoonlightIdentity::serviceStorageDirectory()
     const std::filesystem::path directory = std::filesystem::path(programData) / "MoonlightWebRTC";
     CoTaskMemFree(programData);
     return directory;
+#endif
 }
 
 std::filesystem::path MoonlightIdentity::resolveStorageDirectory(

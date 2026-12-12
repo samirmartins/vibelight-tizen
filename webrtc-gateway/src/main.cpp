@@ -9,23 +9,32 @@
 #include "gateway/SignalingConfiguration.h"
 #include "gateway/GatewayArguments.h"
 #include "gateway/TvPairing.h"
-#include "gateway/WindowsTvApproval.h"
+#include "gateway/PlatformShell.h"
+#include "platform/PlatformPolicy.h"
 #include "gateway/HostIdentity.h"
 #include "gateway/PrivateRuntimeFile.h"
 #include "gateway/WindowsGatewayUi.h"
-#include "gateway/WindowsStartupSettings.h"
-#include "gateway/WindowsGatewayDiscovery.h"
+#ifdef _WIN32
 #include "gateway/WindowsUiStyle.h"
+#else
+#include "gateway/LinuxGatewayUi.h"
+#endif
 #include "gateway/SessionLease.h"
+#include "gateway/ManagementIpcProtocol.h"
+#include "gateway/ServiceIpcProtocol.h"
+#ifdef _WIN32
 #include "gateway/ManagementIpcClient.h"
 #include "gateway/ServiceIpcServer.h"
+#endif
 #include "gateway/HostText.h"
 #include "gateway/HostViewModel.h"
 #include "gateway/LogRedaction.h"
 #include "gateway/ReleaseCheck.h"
 #include "gateway/TvLabels.h"
 #include "gateway/UiPreferences.h"
+#ifdef _WIN32
 #include "gateway/WindowsServiceHost.h"
+#endif
 #include "media/MediaSender.h"
 #include "media/OpusLayout.h"
 #include "moonlight/MoonlightMediaBridge.h"
@@ -36,8 +45,6 @@
 #include "moonlight/control/SunshineHttpClient.h"
 #include "moonlight/input/MoonlightInputBridge.h"
 #include "platform/StreamingProcessPolicy.h"
-#include "platform/WindowsNetworkPriority.h"
-#include "platform/WindowsProcessPolicy.h"
 #include "session/StreamSettings.h"
 #include "webrtc/SamsungSdp.h"
 #include "webrtc/WebRtcMediaSender.h"
@@ -74,12 +81,33 @@
 #include <nlohmann/json.hpp>
 #include <openssl/evp.h>
 #include <rtc/rtc.hpp>
+#ifdef _WIN32
 #include <shlobj.h>
+#else
+#include <unistd.h>
+#endif
 #include <curl/curl.h>
 
 namespace {
 
 using Json = nlohmann::json;
+
+// What differs between the operating systems for the code below.
+#ifdef _WIN32
+using ReadyCallback = gateway::WindowsServiceHost::ReadyCallback;
+std::string computerName() {
+    wchar_t name[256]{};DWORD count=256;
+    return GetComputerNameExW(ComputerNameDnsHostname,name,&count)?gateway::winui::utf8(name):"VibeLight PC";
+}
+std::string pathText(const std::filesystem::path& path) { return gateway::winui::utf8(path.wstring()); }
+#else
+using ReadyCallback = std::function<void()>;
+std::string computerName() {
+    char name[256]{};
+    return gethostname(name,sizeof name-1)==0&&name[0]?std::string(name):std::string("VibeLight PC");
+}
+std::string pathText(const std::filesystem::path& path) { return path.string(); }
+#endif
 
 // Whether Sunshine has reported this PC's network adapter (its MAC) over an authenticated request: -1 not known,
 // 0 not reported, 1 reported. Shared by every gateway run in this process, so stopping and starting the gateway does
@@ -382,7 +410,7 @@ public:
             std::make_optional(gateway::ClientAuthorization::fromFile(options.clientTokenFile)))
         , tvPairing_(options.tvTrustFile.empty() ? nullptr : std::make_unique<gateway::TvPairing>(options.tvTrustFile))
         , tvLabels_(options.tvTrustFile.empty() ? nullptr : std::make_unique<gateway::TvLabels>(options.tvTrustFile.parent_path() / "tv-labels.private"))
-        , tvApproval_(options.pairTv||options.managedUi||options.lanWebSocket ? std::make_unique<gateway::WindowsTvApproval>(options.tlsCertificate) : nullptr)
+        , tvApproval_(options.pairTv||options.managedUi||options.lanWebSocket ? std::make_unique<gateway::TvApproval>(options.tlsCertificate) : nullptr)
         , lanWebSocket_(options.lanWebSocket)
         , server_(makeServerConfiguration(options))
     {
@@ -419,13 +447,13 @@ public:
             log("Moonlight source selected");
         }
         log(lanWebSocket_?"Authenticated LAN WebSocket signaling server started":"Authenticated TLS signaling server started");
-        gateway::platform::setWindowsNetworkPriorityLogger([this](const std::string& message) { log(message); });
+        gateway::platform::setStreamNetworkPriorityLogger([this](const std::string& message) { log(message); });
     }
 
     ~SignalingServer()
     {
-        gateway::platform::windowsNetworkPriority().setDestination(std::nullopt);
-        gateway::platform::setWindowsNetworkPriorityLogger({});
+        gateway::platform::streamNetworkPriority().setDestination(std::nullopt);
+        gateway::platform::setStreamNetworkPriorityLogger({});
         discovery_.stop();
         pairingCancel_.store(true);
         if (tvApproval_) tvApproval_->shutdown();
@@ -478,7 +506,7 @@ private:
     // the diagnostics log tells whether the system accepted it). The peer is forgotten when the connection ends.
     void markMediaPeer(const std::shared_ptr<Session>& session, rtc::PeerConnection::State state)
     {
-        auto& priority = gateway::platform::windowsNetworkPriority();
+        auto& priority = gateway::platform::streamNetworkPriority();
         try {
             if (state == rtc::PeerConnection::State::Connected) {
                 std::shared_ptr<rtc::PeerConnection> peerConnection;
@@ -1428,8 +1456,7 @@ public:
     void openTvPairing(){
         if(!tvPairing_||!tvApproval_)throw std::runtime_error("TV pairing unavailable");
         tvPairing_->open(gateway::TvPairing::Clock::now());
-        wchar_t name[256]{};DWORD count=256;
-        const auto label=GetComputerNameExW(ComputerNameDnsHostname,name,&count)?gateway::winui::utf8(name):"VibeLight PC";
+        const auto label=computerName();
         discoveryAvailable_=discovery_.start(label,std::chrono::milliseconds(tvPairingRemaining()),[this]{return tvPairingRemaining()>0;},server_.port());
     }
     void closeTvPairing(){discovery_.stop();if(tvPairing_)tvPairing_->close();}
@@ -2393,18 +2420,18 @@ private:
     std::optional<gateway::ClientAuthorization> authorization_;
     std::unique_ptr<gateway::TvPairing> tvPairing_;
     std::unique_ptr<gateway::TvLabels> tvLabels_; // Names and times only; never an authorization.
-    std::unique_ptr<gateway::WindowsTvApproval> tvApproval_;
+    std::unique_ptr<gateway::TvApproval> tvApproval_;
     bool lanWebSocket_ = false;
-    gateway::WindowsGatewayDiscovery discovery_;bool discoveryAvailable_=false;
+    gateway::GatewayDiscovery discovery_;bool discoveryAvailable_=false;
     std::mutex pairingMutex_;
     std::thread pairingThread_;
     bool pairingInProgress_ = false;
     std::atomic<bool> pairingCancel_{false};
     gateway::managementipc::Result pairingResult_{false, "not-started", "No pairing operation is active"};
     std::atomic<std::uint64_t> nextSessionId_ = 1;
-    gateway::platform::WindowsProcessPolicyApi processPolicyApi_;
+    std::unique_ptr<gateway::platform::ProcessPolicyApi> processPolicyApi_ = gateway::platform::makeProcessPolicyApi();
     gateway::platform::StreamingProcessPolicy streamingPolicy_{
-        processPolicyApi_, [this](const std::string& message) { log(message); }};
+        *processPolicyApi_, [this](const std::string& message) { log(message); }};
     rtc::WebSocketServer server_;
 
 };
@@ -2576,9 +2603,10 @@ private:
 int runGatewayRuntime(const ProgramOptions& options,
                       gateway::GatewayShutdownSignal& shutdown,
                       RuntimeLogger& logger,
-                      const gateway::WindowsServiceHost::ReadyCallback& ready)
+                      const ReadyCallback& ready)
 {
     SignalingServer server(options, std::ref(logger));
+#ifdef _WIN32
     std::unique_ptr<gateway::serviceipc::ServiceIpcServer> serviceIpc;
     std::unique_ptr<gateway::managementipc::ManagementIpcClient> managementIpc;
     if (options.hostMode == ProgramHostMode::Service) {
@@ -2593,14 +2621,17 @@ int runGatewayRuntime(const ProgramOptions& options,
         managementIpc->start();
         logger("Management IPC client reconnecting to the interactive tray");
     }
+#endif
     ready();
     server.wait(shutdown);
+#ifdef _WIN32
     if (serviceIpc) {
         serviceIpc->stop();
     }
     if (managementIpc) {
         managementIpc->stop();
     }
+#endif
     logger("Gateway runtime stopped");
     return 0;
 }
@@ -2638,9 +2669,34 @@ private:
     std::filesystem::path path_;std::mutex mutex_;std::ofstream file_;std::size_t written_=0;
 };
 
+// The desktop's display language, for the automatic choice.
 std::string windowsLanguageTag(){
+#ifdef _WIN32
     wchar_t name[LOCALE_NAME_MAX_LENGTH]{};
     return GetUserDefaultUILanguage()&&GetUserDefaultLocaleName(name,LOCALE_NAME_MAX_LENGTH)>0?gateway::winui::utf8(name):std::string("en-US");
+#else
+    for(const char* variable:{"LC_ALL","LC_MESSAGES","LANG"}){
+        const char* value=std::getenv(variable);if(!value||!*value)continue;
+        std::string tag(value);tag=tag.substr(0,tag.find_first_of(".@"));
+        for(char& character:tag)if(character=='_')character='-';
+        return tag;
+    }
+    return "en-US";
+#endif
+}
+
+// Where the managed gateway keeps its private files when no folder was given.
+std::filesystem::path defaultDataRoot(){
+#ifdef _WIN32
+    PWSTR folder=nullptr;if(FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&folder))||!folder)
+        throw std::runtime_error("Unable to find private application storage");
+    const auto root=std::filesystem::path(folder)/"VibeLightWebRTC";CoTaskMemFree(folder);return root;
+#else
+    const char* config=std::getenv("XDG_CONFIG_HOME");const char* home=std::getenv("HOME");
+    if(config&&*config)return std::filesystem::path(config)/"vibelight-gateway";
+    if(!home||!*home)throw std::runtime_error("Unable to find private application storage");
+    return std::filesystem::path(home)/".config"/"vibelight-gateway";
+#endif
 }
 
 #ifndef VIBELIGHT_VERSION
@@ -2668,7 +2724,11 @@ std::optional<std::string> fetchNewerRelease(){
     curl_easy_setopt(handle.get(),CURLOPT_URL,url.c_str());
     curl_easy_setopt(handle.get(),CURLOPT_HTTPHEADER,headers);
     curl_easy_setopt(handle.get(),CURLOPT_USERAGENT,"VibeLight-WebRTC-Gateway");
+#if LIBCURL_VERSION_NUM >= 0x075500
     curl_easy_setopt(handle.get(),CURLOPT_PROTOCOLS_STR,"https");
+#else
+    curl_easy_setopt(handle.get(),CURLOPT_PROTOCOLS,static_cast<long>(CURLPROTO_HTTPS));
+#endif
     curl_easy_setopt(handle.get(),CURLOPT_FOLLOWLOCATION,0L);
     curl_easy_setopt(handle.get(),CURLOPT_SSL_VERIFYPEER,1L);
     curl_easy_setopt(handle.get(),CURLOPT_SSL_VERIFYHOST,2L);
@@ -2685,14 +2745,12 @@ std::optional<std::string> fetchNewerRelease(){
 int runManagedGateway(const ProgramOptions& initial){
     std::filesystem::path root;
     if(initial.dataDirectory)root=std::filesystem::absolute(*initial.dataDirectory);
-    else{PWSTR folder=nullptr;if(FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&folder))||!folder)
-        throw std::runtime_error("Unable to find private application storage");
-        root=std::filesystem::path(folder)/"VibeLightWebRTC";CoTaskMemFree(folder);}
+    else root=defaultDataRoot();
     gateway::ensurePrivateRuntimeDirectory(root);
     std::unique_ptr<gateway::PrivateRuntimeLock> lock;
     try{lock=std::make_unique<gateway::PrivateRuntimeLock>(root/"gateway.lock");}
-    catch(...){if(gateway::WindowsStartupSettings::showExisting(root,!initial.startupLaunch))return 0;throw;}
-    gateway::WindowsStartupSettings startup(root,gateway::currentWindowsExecutable());
+    catch(...){if(gateway::StartupSettings::showExisting(root,!initial.startupLaunch))return 0;throw;}
+    gateway::StartupSettings startup(root,gateway::currentExecutablePath());
     gateway::WindowsStartupPreferences preferences;bool startupEditable=true;std::string startupWarning;
     try{preferences=startup.load();}catch(...){
         preferences={false,false,false};startupEditable=false;
@@ -2831,20 +2889,24 @@ int runManagedGateway(const ProgramOptions& initial){
             }
         }
         view.running=!!server;view.fingerprint=fingerprint;view.pin=currentPin;view.sunshineState=sunshineState;
-        startupView(view);view.version=VIBELIGHT_VERSION;view.logFolder=gateway::winui::utf8(root.wstring());
+        startupView(view);view.version=VIBELIGHT_VERSION;view.logFolder=pathText(root);
         {const std::lock_guard lock(preferencesMutex);view.preferences=uiPreferences;}
         if(server){view.tvs=server->tvInfos();view.stream=server->streamSummary();view.hostMacReported=server->hostMacReported();}
         if(server){view.devices=server->authorizedTvs();view.host=server->configuredHostAddress();view.pairingRemainingMs=server->tvPairingRemaining();}return view;
     };
     gateway::HostUiOptions ui;startupView(ui.initial);ui.initial.version=VIBELIGHT_VERSION;ui.initial.preferences=uiPreferences;
-    ui.initial.logFolder=gateway::winui::utf8(root.wstring());ui.profileName=startup.valueName();ui.startupLaunch=initial.startupLaunch;
+    ui.initial.logFolder=pathText(root);ui.profileName=startup.valueName();ui.startupLaunch=initial.startupLaunch;
     // Saved host identity, not TV enrollment, decides automatic startup. Partial
     // setups take the guarded StartSaved path and fail visibly without regeneration.
     ui.startSaved=startupEditable&&(preferences.setupComplete||std::filesystem::exists(root/"tls")||
         std::filesystem::exists(root/"tls-initializing")||std::filesystem::exists(root/"sunshine")||
         std::filesystem::exists(root/"tvs.private"));
     ui.initial.status="Start the gateway, then pair Sunshine and your TV. Startup does not require a paired TV.";
+#ifdef _WIN32
     return gateway::runWindowsGatewayUi(operation,ui);
+#else
+    return gateway::runLinuxGatewayUi(operation,ui);
+#endif
 }
 
 } // namespace
@@ -2876,13 +2938,17 @@ int vibelightGatewayMain(int argc, char** argv)
         }
         gateway::GatewayShutdownSignal shutdown;
         const auto runtime = [&options, &shutdown, &logger](
-                                 const gateway::WindowsServiceHost::ReadyCallback& ready) {
+                                 const ReadyCallback& ready) {
             return runGatewayRuntime(options, shutdown, logger, ready);
         };
 
         if (options.hostMode == ProgramHostMode::Service) {
+#ifdef _WIN32
             return gateway::WindowsServiceHost::run(
                 L"MoonlightWebRTCGateway", shutdown, runtime);
+#else
+            throw std::runtime_error("Service mode is only available on Windows");
+#endif
         }
 
         std::signal(SIGINT, requestShutdown);

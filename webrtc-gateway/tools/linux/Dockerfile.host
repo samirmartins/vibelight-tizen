@@ -1,0 +1,19 @@
+# Everything the Linux gateway needs to be built from source: the gateway's own tool image plus libdatachannel at the
+# commit the Windows gateway uses (with its pinned submodules: libjuice, libsrtp, usrsctp, plog), built as static
+# libraries, and pugixml. Build once: docker build -t vibelight-linux-host:local -f tools/linux/Dockerfile.host tools/linux
+FROM ubuntu:22.04
+ARG DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y \
+    build-essential cmake ninja-build pkg-config git ca-certificates \
+    libgtk-3-dev libssl-dev libcurl4-openssl-dev libdav1d-dev libpugixml-dev \
+    file fuse3 xvfb gdb \
+    && rm -rf /var/lib/apt/lists/*
+ARG DATACHANNEL_COMMIT=443f6934d9007eb7076ab7825ba330f355fcbead
+RUN git clone https://github.com/paullouisageneau/libdatachannel.git /opt/libdatachannel-src \
+    && cd /opt/libdatachannel-src && git checkout "$DATACHANNEL_COMMIT" && git submodule update --init --recursive \
+    && test "$(git rev-parse HEAD)" = "$DATACHANNEL_COMMIT"
+RUN cmake -S /opt/libdatachannel-src -B /opt/libdatachannel-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+      -DBUILD_SHARED_LIBS=OFF -DNO_EXAMPLES=ON -DNO_TESTS=ON -DUSE_NICE=OFF -DUSE_SYSTEM_JUICE=OFF -DUSE_SYSTEM_SRTP=OFF \
+      -DLIBSRTP_TEST_APPS=OFF -DCMAKE_INSTALL_PREFIX=/opt/libdatachannel \
+    && cmake --build /opt/libdatachannel-build -j4 && cmake --install /opt/libdatachannel-build
+WORKDIR /work

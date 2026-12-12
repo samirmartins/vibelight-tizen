@@ -1,12 +1,18 @@
 // Link-time interception of libjuice's datagram send (-Wl,--wrap=udp_sendto), so the media socket can be put
 // into an audio/video flow without editing the vendored library. The hook only reports the socket and the
 // destination to the network priority policy and then calls the real function unchanged.
-#include "platform/WindowsNetworkPriority.h"
+#include "platform/PlatformPolicy.h"
 #include "platform/SocketBufferPolicy.h"
 
 #include <atomic>
+#ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#else
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#endif
 
 #include <cstdint>
 #include <cstring>
@@ -54,7 +60,7 @@ extern "C" int __wrap_udp_sendto(std::uintptr_t socket, const char* data, std::s
             ::platform::applyMediaUdpSocketBuffers(static_cast<int>(socket));
         }
     }
-    auto& priority = gateway::platform::windowsNetworkPriority();
+    auto& priority = gateway::platform::streamNetworkPriority();
     if (priority.armed()) {
         if (const auto parsed = destinationOf(destination)) priority.onSend(socket, *parsed, destination);
     }

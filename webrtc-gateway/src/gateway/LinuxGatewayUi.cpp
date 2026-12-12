@@ -3,6 +3,7 @@
 #include "gateway/HostWindowController.h"
 #include "gateway/HostWindowLayout.h"
 #include "gateway/HostWindowStyle.h"
+#include "gateway/LinuxTvApproval.h"
 #include "gateway/LanSignaling.h"
 
 #include <arpa/inet.h>
@@ -17,7 +18,10 @@
 #include <ctime>
 #include <filesystem>
 #include <map>
+#include <mutex>
+#include <optional>
 #include <set>
+#include <thread>
 
 namespace gateway {
 namespace {
@@ -151,6 +155,12 @@ std::string systemLanguageTag()
 // The GTK controls of the window and the drawing of them; what they show and what they do comes from the controller.
 struct LinuxGatewayUi::Impl {
     GtkPlatform platform;
+    HostOperation operation;
+    bool background = false;
+    std::thread worker;
+    std::mutex mutex;
+    std::optional<HostView> completed;
+    std::function<void(HostView)> pending;
     std::unique_ptr<hostwindow::Controller> controller;
     hoststyle::WindowColors colors;
     hostlayout::Result placed;
@@ -328,6 +338,7 @@ struct LinuxGatewayUi::Impl {
     void applyTheme()
     {
         appliedTheme = controller->themeId();
+        setApprovalTheme(appliedTheme);
         colors = hoststyle::colorsFor(appliedTheme);
         const auto sheet = hoststyle::windowCss(appliedTheme);
         gtk_css_provider_load_from_data(css, sheet.c_str(), static_cast<gssize>(sheet.size()), nullptr);
@@ -441,14 +452,47 @@ struct LinuxGatewayUi::Impl {
     static gboolean onDelete(GtkWidget*, GdkEvent*, gpointer data) { static_cast<Impl*>(data)->controller->requestExit(); return TRUE; }
 
     // ---- construction
-    void build(HostOperation operation, HostView initial, std::function<void()> quit)
+    // A gateway action on a worker thread; the answer is handed back to the GTK thread, like the Windows window does.
+    void startAction(HostAction action, const std::string& argument, std::function<void(HostView)> done)
     {
+        if (!background) { done(operation(action, argument)); return; }
+        pending = std::move(done);
+        const auto previous = controller->view();
+        if (worker.joinable()) worker.join();
+        worker = std::thread([this, action, argument, previous] {
+            HostView result;
+            try { result = operation(action, argument); }
+            catch (...) {
+                result = previous; result.pin.clear();
+                result.status = action == HostAction::SaveStartup || action == HostAction::FinishSetup ?
+                    "Windows options were not saved. Check permissions and use a shorter application path." :
+                    action == HostAction::StartSaved ? "Saved setup could not start. Check the private setup, then press Start gateway." :
+                    action == HostAction::Poll ? previous.status : "Operation failed. Private files were preserved. Check the gateway setup.";
+            }
+            { const std::lock_guard lock(mutex); completed = std::move(result); }
+            g_main_context_invoke(nullptr, onCompleted, this);
+        });
+    }
+    static gboolean onCompleted(gpointer data)
+    {
+        auto* self = static_cast<Impl*>(data);
+        HostView result = self->controller->view();
+        { const std::lock_guard lock(self->mutex); if (self->completed) { result = std::move(*self->completed); self->completed.reset(); } }
+        auto done = std::move(self->pending);
+        self->pending = nullptr;
+        if (done) done(std::move(result));
+        return G_SOURCE_REMOVE;
+    }
+
+    void build(HostOperation gatewayOperation, HostView initial, std::function<void()> quit)
+    {
+        operation = std::move(gatewayOperation);
         platform.window = &window;
         platform.quitProgram = std::move(quit);
         hostwindow::Options options;
         options.system = hostwindow::System::Linux;
         options.platform = &platform;
-        options.run = [operation = std::move(operation)](HostAction action, const std::string& argument, std::function<void(HostView)> done) { done(operation(action, argument)); };
+        options.run = [this](HostAction action, const std::string& argument, std::function<void(HostView)> done) { startAction(action, argument, std::move(done)); };
         options.clock = {[] { return static_cast<std::int64_t>(g_get_monotonic_time() / 1000); }, [] { return static_cast<std::int64_t>(std::time(nullptr)); },
             [] { const auto now = std::time(nullptr); std::tm local{}; localtime_r(&now, &local); return static_cast<std::int64_t>(local.tm_gmtoff); }};
         options.pc = [] { return localPcInfo(); };
@@ -520,19 +564,31 @@ struct LinuxGatewayUi::Impl {
     }
 };
 
-LinuxGatewayUi::LinuxGatewayUi(HostOperation operation, HostView initial, std::function<void()> quit) : impl_(std::make_unique<Impl>())
+LinuxGatewayUi::LinuxGatewayUi(HostOperation operation, HostView initial, std::function<void()> quit, bool background) : impl_(std::make_unique<Impl>())
 {
+    impl_->background = background;
     impl_->build(std::move(operation), std::move(initial), std::move(quit));
 }
 
 LinuxGatewayUi::~LinuxGatewayUi()
 {
     if (impl_->timer) g_source_remove(impl_->timer);
+    if (impl_->worker.joinable()) impl_->worker.join();
 }
 
 GtkWidget* LinuxGatewayUi::window() const { return impl_->window; }
 void LinuxGatewayUi::showPage(int page) { impl_->controller->select(page); }
+void LinuxGatewayUi::perform(HostAction action) { impl_->controller->perform(action); }
 void LinuxGatewayUi::setView(const HostView& view) { impl_->controller->setView(view); }
 void LinuxGatewayUi::setSections(bool showCertificate, bool showAdvanced) { impl_->controller->setSections(showCertificate, showAdvanced); }
+
+int runLinuxGatewayUi(HostOperation operation, const HostUiOptions& options)
+{
+    LinuxGatewayUi ui(std::move(operation), options.initial, [] { gtk_main_quit(); }, true);
+    gtk_widget_show_all(ui.window());
+    if (options.startSaved) ui.perform(HostAction::StartSaved);
+    gtk_main();
+    return 0;
+}
 
 } // namespace gateway

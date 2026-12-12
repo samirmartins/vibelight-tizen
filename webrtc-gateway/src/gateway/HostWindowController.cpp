@@ -57,7 +57,7 @@ void Controller::render()
     screen_ = hostview::describe(view_, language(), options_.clock.wallSeconds(), options_.clock.utcOffsetSeconds());
     theme_ = view_.preferences.theme.empty() ? std::string("prism") : view_.preferences.theme;
     const bool working = busy_ && !quiet_;
-    const bool linux = options_.system == System::Linux;
+    const bool onLinux = options_.system == System::Linux; // `linux` is a predefined macro with GNU extensions
     const bool running = view_.running;
 
     // Sidebar
@@ -115,7 +115,7 @@ void Controller::render()
     set(CertificateText, view_.fingerprint.empty() ? t("Start the gateway to create this PC's private identity.") : certificate);
     // Settings
     set(SettingsNote, t("Changes apply at once."));
-    if (linux) {
+    if (onLinux) {
         set(WindowsLabel, t("LINUX"));
         set(StartupText, t("Start with the desktop session")); set(StartupHint, t(LinuxNote));
         set(MinimizedText, t("Start minimized")); set(TrayHint, t(LinuxNote));
@@ -124,8 +124,8 @@ void Controller::render()
         set(StartupText, t("Start with Windows")); set(StartupHint, t("The gateway waits in the tray, ready for the TV."));
         set(MinimizedText, t("Start minimized to tray")); set(TrayHint, t("Closing the window keeps the gateway in the tray. Use Exit to close it."));
     }
-    at(StartupToggle).toggle = !linux && view_.startWithWindows; at(MinimizedToggle).toggle = !linux && view_.startMinimized;
-    for (int id : {StartupToggle, MinimizedToggle}) at(id).enabled = !linux && !working && view_.startupEditable;
+    at(StartupToggle).toggle = !onLinux && view_.startWithWindows; at(MinimizedToggle).toggle = !onLinux && view_.startMinimized;
+    for (int id : {StartupToggle, MinimizedToggle}) at(id).enabled = !onLinux && !working && view_.startupEditable;
     set(LanguageText, t("Language")); at(LanguageList).enabled = !working;
     set(ThemeText, t("Theme")); at(ThemeList).enabled = !working;
     {
