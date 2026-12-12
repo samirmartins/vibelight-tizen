@@ -17,6 +17,7 @@ g++ -std=c++20 -O2 \
   "$ROOT/src/gateway/HostText.cpp" \
   "$ROOT/src/gateway/HostWindowLayout.cpp" \
   "$ROOT/src/gateway/HostWindowStyle.cpp" \
+  "$ROOT/src/gateway/HostWindowController.cpp" \
   "$ROOT/src/gateway/TvLabels.cpp" \
   "$ROOT/src/gateway/ThemePalette.cpp" \
   "$ROOT/src/gateway/UiPreferences.cpp" \

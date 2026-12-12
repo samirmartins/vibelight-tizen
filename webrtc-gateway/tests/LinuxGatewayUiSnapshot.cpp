@@ -23,12 +23,14 @@ void pump(int milliseconds)
 void save(GtkWidget* window, const std::string& path)
 {
     pump(150);
-    auto* gdkWindow = gtk_widget_get_window(window);
-    auto* pixbuf = gdk_pixbuf_get_from_window(gdkWindow, 0, 0, gdk_window_get_width(gdkWindow), gdk_window_get_height(gdkWindow));
-    if (pixbuf) {
-        gdk_pixbuf_save(pixbuf, path.c_str(), "png", nullptr, nullptr);
-        g_object_unref(pixbuf);
-    }
+    // Draw the window's widgets into an image, which does not depend on the display server's backing store.
+    const int width = gtk_widget_get_allocated_width(window), height = gtk_widget_get_allocated_height(window);
+    auto* surface = cairo_image_surface_create(CAIRO_FORMAT_RGB24, width, height);
+    auto* cr = cairo_create(surface);
+    gtk_widget_draw(window, cr);
+    cairo_destroy(cr);
+    cairo_surface_write_to_png(surface, path.c_str());
+    cairo_surface_destroy(surface);
 }
 
 HostView ready(const std::string& theme, bool full)
@@ -59,7 +61,9 @@ int main(int argc, char** argv)
     const std::string directory = argc > 1 ? argv[1] : ".";
     for (const char* theme : {"prism", "emerald", "midnight", "classic"}) {
         for (const bool full : {false, true}) {
-            LinuxGatewayUi ui([](HostAction, const std::string&) { return HostView{}; }, ready(theme, full), [] {});
+            // The gateway answers every action with the state it is in, like a gateway that has nothing new to report.
+            const HostView current = ready(theme, full);
+            LinuxGatewayUi ui([current](HostAction, const std::string&) { return current; }, current, [] {});
             gtk_widget_show_all(ui.window());
             pump(300);
             const std::string prefix = directory + "/" + theme + (full ? "-full-" : "-setup-");
