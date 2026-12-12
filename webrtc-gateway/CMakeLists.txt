@@ -17,6 +17,7 @@ add_library(vg_core src/gateway/ClientAuthorization.cpp
     src/gateway/HostViewModel.cpp
     src/gateway/HostWindowLayout.cpp
     src/gateway/HostWindowStyle.cpp
+    src/gateway/HostWindowController.cpp
     src/gateway/ApplicationArtworkCache.cpp src/gateway/GatewayLifecycle.cpp
     src/gateway/GatewayProtocol.cpp src/gateway/ServiceIpcProtocol.cpp
     src/gateway/ManagementIpcProtocol.cpp src/session/StreamSettings.cpp
@@ -44,7 +45,7 @@ target_include_directories(vg_input PUBLIC src)
 target_link_libraries(vg_input PUBLIC vg_core moonlight-common-c)
 
 if(BUILD_TESTING)
-    foreach(name IN ITEMS MediaFormats CorePolicies HostIdentity HostMac LogRedaction UiPreferences TvLabels ReleaseCheck HostText HostViewModel HostWindowLayout HostWindowStyle TvPairing
+    foreach(name IN ITEMS MediaFormats CorePolicies HostIdentity HostMac LogRedaction UiPreferences TvLabels ReleaseCheck HostText HostViewModel HostWindowLayout HostWindowStyle HostWindowController TvPairing
             DiagnosticsOff GatewayLifecycle GatewayProtocol MoonlightMediaBridge MoonlightInputBridgeV2
             ConfigurationRejection ConfigurationParity ControllerTuning Av1SequenceHeader GatewayServices VideoBufferOwnership ForwardingBackpressure HdrColorValidation StreamingProcessPolicy NetworkPriority SrtpProfiles)
         add_executable(${name}Test tests/${name}Test.cpp)
