@@ -322,6 +322,7 @@ var WebRtcBridge = (function() {
   // for a host whose credential the TV no longer holds.
   function renderStoredWebRtcHosts(options) {
     if (typeof DualHostStore === 'undefined') return;
+    bindBadge();
     var grid = el('host-grid');
     if (!grid) return;
     var judge = options && typeof options.hasCredential === 'function' ? options.hasCredential : (runtime() ? hasCredential : null);
@@ -501,6 +502,47 @@ var WebRtcBridge = (function() {
     });
   }
 
+  // Settings that only the WASM path honours (frame pacing, game mode, audio jitter) are marked while a WebRTC host is open.
+  function applySettingsModeBadges(transport) {
+    var isWebRtc = transport === 'webrtc';
+    ['framePacingMenu', 'gameModeMenu', 'audioJitterMenu'].forEach(function(menuId) {
+      var container = el(menuId);
+      if (!container) return;
+      var existing = container.querySelector('.wasm-only-setting-note');
+      if (isWebRtc && !existing) {
+        var note = document.createElement('span');
+        note.className = 'wasm-only-setting-note';
+        note.setAttribute('data-i18n-skip', 'true');
+        note.textContent = 'WASM';
+        container.appendChild(note);
+      } else if (!isWebRtc && existing) {
+        existing.remove();
+      }
+    });
+  }
+
+  // The badge on a PC that has both protocols switches the Library to the other one (the previous Library is left first).
+  function switchTransport() {
+    if (typeof TransportRouter === 'undefined' || inGame()) return Promise.resolve(false);
+    var card = TransportRouter.host();
+    if (!card || !card.canSwitch) return Promise.resolve(false);
+    if (TransportRouter.current() === 'wasm') {
+      var current = DualHostStore.get(card.id) || card;
+      return openWebRtcLibrary(current);
+    }
+    var wasmHost = typeof hosts !== 'undefined' && card.wasm ? hosts[card.wasm.serverUid] : null;
+    if (!wasmHost || typeof showApps !== 'function') return Promise.resolve(false);
+    return Promise.resolve(showApps(wasmHost)).then(function() { return true; }, function() { return false; });
+  }
+
+  function bindBadge() {
+    var badge = el('transportBadge');
+    if (badge && !badge.__vibelightBound) {
+      badge.__vibelightBound = true;
+      badge.onclick = function() { switchTransport(); };
+    }
+  }
+
   var hostsByFingerprint = {};
   var session = null;
 
@@ -615,6 +657,9 @@ var WebRtcBridge = (function() {
     menuActionsFor: menuActionsFor,
     extraHostMenuActions: extraHostMenuActions,
     openWebRtcLibrary: openWebRtcLibrary,
+    switchTransport: switchTransport,
+    applySettingsModeBadges: applySettingsModeBadges,
+    bindBadge: bindBadge,
     stopWebRtcStream: stopWebRtcStream,
     streamActive: function() { return !!session && session.active(); },
     discoverGateways: discoverGateways,

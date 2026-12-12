@@ -15,6 +15,8 @@ var TransportRouter = (function() {
   }
 
   function renderBadge() {
+    // Settings that only WASM honours are marked while a WebRTC host is open (and unmarked otherwise).
+    if (typeof WebRtcBridge !== 'undefined' && typeof WebRtcBridge.applySettingsModeBadges === 'function') WebRtcBridge.applySettingsModeBadges(activeHost ? activeTransport : 'wasm');
     var badge = el('transportBadge');
     var label = el('transportBadgeLabel');
     if (!badge) return;

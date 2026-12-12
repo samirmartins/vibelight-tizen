@@ -139,6 +139,34 @@ test('Find PCs: no network information means no scan and no cards, never a guess
   assert.equal(await t.bridge.discoverGateways({network,networkInfo:async()=>{throw new Error('no network');}}),0);
 });
 
+test('settings only WASM honours are marked while a WebRTC host is open, and unmarked after',()=>{
+  const t=tv();for(const id of ['framePacingMenu','gameModeMenu','audioJitterMenu'])t.doc.page('div',id);
+  const notes=()=>t.doc.querySelectorAll('.wasm-only-setting-note').length;
+  t.context.TransportRouter.setHost({id:'h',defaultTransport:'webrtc',canSwitch:false},'webrtc');assert.equal(notes(),3);
+  t.context.TransportRouter.setHost({id:'h',defaultTransport:'webrtc',canSwitch:false},'webrtc');assert.equal(notes(),3,'not added twice');
+  t.context.TransportRouter.clearHost();assert.equal(notes(),0);
+});
+
+test('the badge of a PC with both protocols switches the Library to the other one, and does nothing for a PC with one',async()=>{
+  const t=tv(),calls=[];
+  const badge=t.doc.page('span','transportBadge');t.doc.page('span','transportBadgeLabel',badge);
+  const opened=[];
+  t.context.hosts={uid1:{serverUid:'uid1',hostname:'PC'}};
+  t.context.showApps=host=>{opened.push(host.serverUid);return Promise.resolve();};
+  t.context.ConsoleLibrary={open(host){opened.push(host.serverUid);return Promise.resolve();},visible:()=>false,suspend(){}};
+  t.store.upsertWasm({serverUid:'uid1',hostname:'PC',address:'192.0.2.10',paired:true});
+  t.store.upsertWebRtc({fingerprint:FP1,hostname:'PC',address:'192.0.2.10',port:8000,deviceKind:'pc',paired:true});
+  const card=t.store.list()[0];
+  t.bridge.renderStoredWebRtcHosts({hasCredential:()=>true});
+  t.context.TransportRouter.setHost(card,'wasm');
+  badge.click();await tick(20);
+  assert.ok(opened.some(uid=>/^rtc-/.test(uid)),'from WASM it opens the WebRTC library: '+opened.join(','));
+  opened.length=0;t.context.TransportRouter.setHost(card,'webrtc');
+  badge.click();await tick(20);assert.deepEqual(Array.from(opened),['uid1'],'from WebRTC it opens the WASM library of the same PC');
+  opened.length=0;t.context.TransportRouter.setHost({...card,canSwitch:false},'wasm');
+  badge.click();await tick(20);assert.equal(opened.length,0);
+});
+
 // The parts of index.js and the Library the bridge drives while a stream owns the screen, as recording stand-ins.
 function appShell(t,calls){
   const g=t.context;
