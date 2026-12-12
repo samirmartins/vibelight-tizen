@@ -9,23 +9,26 @@ APPDIR="$OUT_DIR/VibeLight-Gateway.AppDir"
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons/hicolor/512x512/apps"
 
-g++ -std=c++20 -O2 \
-  -I"$ROOT/src" -I"$ROOT/shared" -I"$ROOT/third_party/json/single_include" \
-  "$ROOT/src/gateway/LinuxGatewayMain.cpp" \
-  "$ROOT/src/gateway/LinuxGatewayUi.cpp" \
-  "$ROOT/src/gateway/HostViewModel.cpp" \
-  "$ROOT/src/gateway/HostText.cpp" \
-  "$ROOT/src/gateway/HostWindowLayout.cpp" \
-  "$ROOT/src/gateway/HostWindowStyle.cpp" \
-  "$ROOT/src/gateway/HostWindowController.cpp" \
-  "$ROOT/src/gateway/TvLabels.cpp" \
-  "$ROOT/src/gateway/ThemePalette.cpp" \
-  "$ROOT/src/gateway/UiPreferences.cpp" \
-  "$ROOT/src/gateway/PrivateRuntimeFile.cpp" \
-  "$ROOT/src/platform/LinuxProcessPolicy.cpp" \
-  "$ROOT/src/platform/SocketBufferPolicy.cpp" \
-  $(pkg-config --cflags --libs gtk+-3.0) -lcrypto -lpthread \
-  -o "$APPDIR/usr/bin/vibelight-gateway"
+# The real gateway, the same program the Windows service runs, built with CMake. The tools/linux/Dockerfile.host image has
+# everything it needs (libdatachannel in /opt/libdatachannel, GTK3, OpenSSL, libcurl, pugixml, dav1d).
+BUILD_DIR="${BUILD_DIR:-$ROOT/build/appimage-$ARCH}"
+PREFIX="${LIBDATACHANNEL_PREFIX:-/opt/libdatachannel}"
+cmake -S "$ROOT/tools/linux" -B "$BUILD_DIR" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DVIBELIGHT_LINUX_VERSION="$VERSION" -DCMAKE_PREFIX_PATH="$PREFIX" > "$BUILD_DIR.log" 2>&1 || { tail -30 "$BUILD_DIR.log"; exit 1; }
+ninja -C "$BUILD_DIR" vibelight_gateway_linux
+BINARY="$(find "$BUILD_DIR" -name vibelight_gateway_linux -type f | head -n 1)"
+install -m 0755 "$BINARY" "$APPDIR/usr/bin/vibelight-gateway"
+strip "$APPDIR/usr/bin/vibelight-gateway" || true
+
+# What the usual desktop does not bring comes along: the gateway's own libraries and the ones with versions that differ
+# between distributions. GTK, curl, glibc and the C++ runtime come from the system the AppImage runs on.
+mkdir -p "$APPDIR/usr/lib"
+LIBRARY_PATH_FOR_LDD="$(dirname "$(find "$BUILD_DIR" -name 'libmoonlight-common-c.so' | head -n 1)")"
+LD_LIBRARY_PATH="$LIBRARY_PATH_FOR_LDD" ldd "$APPDIR/usr/bin/vibelight-gateway" \
+  | awk '/=> \// {print $3}' \
+  | grep -E '/(libpugixml|libdav1d|libssl|libcrypto|libmoonlight-common-c)\.so' \
+  | while read -r library; do cp -L "$library" "$APPDIR/usr/lib/"; done
+test -f "$APPDIR/usr/lib/libmoonlight-common-c.so" || { echo "libmoonlight-common-c.so was not bundled" >&2; exit 1; }
 
 cp "$ROOT/packaging/linux/vibelight-gateway.desktop" "$APPDIR/vibelight-gateway.desktop"
 cp "$ROOT/packaging/linux/vibelight-gateway.desktop" "$APPDIR/usr/share/applications/vibelight-gateway.desktop"
@@ -35,6 +38,7 @@ cp "$ROOT/resources/vibelight-gateway.png" "$APPDIR/usr/share/icons/hicolor/512x
 cat > "$APPDIR/AppRun" <<'EOF'
 #!/usr/bin/env bash
 HERE="$(dirname "$(readlink -f "${0}")")"
+export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 exec "$HERE/usr/bin/vibelight-gateway" "$@"
 EOF
 chmod +x "$APPDIR/AppRun"
