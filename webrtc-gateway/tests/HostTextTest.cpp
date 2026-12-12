@@ -20,7 +20,7 @@ int main() {
         require(resolveLanguage("en", "pt-BR") == Language::En && resolveLanguage("es", "en-US") == Language::Es, "A saved choice wins");
         // Every sentence of the window exists in the three languages, and the translations are real ones.
         std::set<std::string> seen;
-        const std::set<std::string> same{"VibeLight", "Sunshine", "Wake-on-LAN", "Bitrate", "Logs", "OK", "English", "Español", "Português (Brasil)", "TV", "TVs", "WINDOWS", "SUNSHINE"};
+        const std::set<std::string> same{"VibeLight", "Sunshine", "Wake-on-LAN", "Bitrate", "Logs", "OK", "English", "Español", "Português (Brasil)", "TV", "TVs", "WINDOWS", "LINUX", "SUNSHINE"};
         for (const auto& key : keys()) {
             require(seen.insert(std::string(key)).second, "Duplicate key: " + std::string(key));
             const auto pt = text(Language::PtBr, key), es = text(Language::Es, key);
@@ -43,6 +43,12 @@ int main() {
         require(text(Language::PtBr, "Gateway ready on port 8123. Pair with Sunshine, then choose Pair a TV.")
                     == "Gateway pronto na porta 8123. Pareie com o Sunshine e depois escolha Parear uma TV.", "Template from the gateway");
         require(format(text(Language::Es, "{0} TVs authorized"), {"3"}) == "3 TV autorizadas", "Format with a value");
+        // The Linux window shares the sentences and adds three for what only Windows offers.
+        require(text(Language::PtBr, "Start with the desktop session") == "Iniciar com a sessão da área de trabalho", "Linux startup, Portuguese");
+        require(text(Language::Es, "Start with the desktop session") == "Iniciar con la sesión de escritorio", "Linux startup, Spanish");
+        require(text(Language::PtBr, "Start minimized") == "Iniciar minimizado" && text(Language::Es, "Start minimized") == "Iniciar minimizado", "Linux minimized");
+        require(text(Language::PtBr, "Not available in this Linux build yet.") == "Ainda não disponível nesta versão para Linux.", "Linux notice, Portuguese");
+        require(text(Language::Es, "Not available in this Linux build yet.") == "Todavía no disponible en esta versión para Linux.", "Linux notice, Spanish");
         require(text(Language::PtBr, "A sentence the table does not know") == "A sentence the table does not know", "Unknown text stays");
         // One language for the whole process: the window, the tray menu and the TV approval window.
         require(activeLanguage() == Language::En, "English until the window chooses");

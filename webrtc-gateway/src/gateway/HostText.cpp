@@ -98,6 +98,10 @@ constexpr Row Rows[] = {
     // Settings
     {"Changes apply at once.", "As mudanças valem na hora.", "Los cambios se aplican al momento."},
     {"WINDOWS", "WINDOWS", "WINDOWS"},
+    {"LINUX", "LINUX", "LINUX"},
+    {"Start with the desktop session", "Iniciar com a sessão da área de trabalho", "Iniciar con la sesión de escritorio"},
+    {"Start minimized", "Iniciar minimizado", "Iniciar minimizado"},
+    {"Not available in this Linux build yet.", "Ainda não disponível nesta versão para Linux.", "Todavía no disponible en esta versión para Linux."},
     {"Start with Windows", "Iniciar com o Windows", "Iniciar con Windows"},
     {"The gateway waits in the tray, ready for the TV.", "O gateway espera na bandeja, pronto para a TV.", "El gateway espera en la bandeja, listo para la TV."},
     {"Start minimized to tray", "Iniciar minimizado na bandeja", "Iniciar minimizado en la bandeja"},
