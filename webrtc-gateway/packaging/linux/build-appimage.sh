@@ -43,27 +43,28 @@ exec "$HERE/usr/bin/vibelight-gateway" "$@"
 EOF
 chmod +x "$APPDIR/AppRun"
 
+# appimagetool and the AppImage runtime are fetched once, at fixed versions, and checked against their SHA-256 before use.
+case "$ARCH" in
+  aarch64) TOOL_SHA=f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158; RUNTIME_SHA=00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444 ;;
+  x86_64)  TOOL_SHA=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0; RUNTIME_SHA=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d ;;
+  *) echo "No pinned appimagetool for $ARCH" >&2; exit 1 ;;
+esac
+TOOLS_DIR="${APPIMAGE_TOOLS_DIR:-$ROOT/build/appimage-tools}"
+TOOL_VERSION=1.9.1
+RUNTIME_VERSION=20251108
+mkdir -p "$TOOLS_DIR"
+fetch() { # name url sha256
+  if ! { [ -f "$TOOLS_DIR/$1" ] && echo "$3  $TOOLS_DIR/$1" | sha256sum -c --quiet -; }; then
+    curl -fsSL -o "$TOOLS_DIR/$1" "$2"
+    echo "$3  $TOOLS_DIR/$1" | sha256sum -c --quiet - || { echo "$1 does not match its pinned SHA-256" >&2; rm -f "$TOOLS_DIR/$1"; exit 1; }
+  fi
+}
+fetch "appimagetool-$ARCH-$TOOL_VERSION" "https://github.com/AppImage/appimagetool/releases/download/$TOOL_VERSION/appimagetool-$ARCH.AppImage" "$TOOL_SHA"
+fetch "runtime-$ARCH-$RUNTIME_VERSION" "https://github.com/AppImage/type2-runtime/releases/download/$RUNTIME_VERSION/runtime-$ARCH" "$RUNTIME_SHA"
+chmod +x "$TOOLS_DIR/appimagetool-$ARCH-$TOOL_VERSION"
+
 OUT_FILE="$OUT_DIR/VibeLight-Gateway-v${VERSION}-${ARCH}.AppImage"
-if command -v appimagetool >/dev/null 2>&1; then
-  ARCH="$ARCH" appimagetool --appimage-extract-and-run "$APPDIR" "$OUT_FILE"
-else
-  # Fallback self-extracting AppImage-compatible bundle when appimagetool is absent
-  tar -czf "$OUT_DIR/appdir.tar.gz" -C "$APPDIR" .
-  cat > "$OUT_FILE" <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
-ARCHIVE_LINE=$(awk '/^__APPDIR_ARCHIVE__$/{print NR + 1; exit 0; }' "$0")
-tail -n +"$ARCHIVE_LINE" "$0" | tar -xz -C "$TMP"
-# What appimagetool's runtime sets: the file itself, which the start-up entry must point to (not the folder removed on exit).
-export APPIMAGE="$(readlink -f "$0")"
-"$TMP/AppRun" "$@"
-exit $?
-__APPDIR_ARCHIVE__
-EOF
-  cat "$OUT_DIR/appdir.tar.gz" >> "$OUT_FILE"
-  chmod +x "$OUT_FILE"
-  rm -f "$OUT_DIR/appdir.tar.gz"
-fi
+# --appimage-extract-and-run: the tool itself is an AppImage and builders (containers) often have no FUSE.
+ARCH="$ARCH" "$TOOLS_DIR/appimagetool-$ARCH-$TOOL_VERSION" --appimage-extract-and-run \
+  --runtime-file "$TOOLS_DIR/runtime-$ARCH-$RUNTIME_VERSION" "$APPDIR" "$OUT_FILE"
 echo "Built $OUT_FILE ($(stat -c%s "$OUT_FILE") bytes)"
