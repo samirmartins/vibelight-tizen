@@ -99,11 +99,13 @@ class WebSocketServer(
     fun stop() {
         if (!running.compareAndSet(true, false)) return
         try { server?.close() } catch (_: Exception) { }
-        for (connection in open.toList()) connection.close(1001)
+        for (connection in snapshot()) connection.close(1001)
         acceptThread?.join(1000)
     }
 
-    fun connections(): List<Connection> = open.toList()
+    fun connections(): List<Connection> = snapshot()
+
+    private fun snapshot(): List<Connection> { val copy = ArrayList<Connection>(); for (connection in open) copy.add(connection); return copy }
 
     private fun acceptLoop(socket: ServerSocket) {
         while (running.get()) {

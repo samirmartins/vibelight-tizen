@@ -106,7 +106,7 @@ class GatewayEndpoint(
         pairing.cancel(session.clientId)
         val ended = synchronized(lock) {
             sessions.remove(session.clientId)
-            if (streamingClient == session.clientId) { streamingClient = 0; true } else false
+            if (streamingClient == session.clientId) { clearSession(); true } else false
         }
         if (ended) endMedia()
         log("TV connection closed")
@@ -223,6 +223,9 @@ class GatewayEndpoint(
         for (chunk in Protocol.artworkChunks(request.appId, requestId, mime, bytes)) send(session, chunk)
     }
 
+    /** The one place a stream's state is reset; call with [lock] held. */
+    private fun clearSession() { sessionId = 0; streamingClient = 0; runningAppId = null; sessionState = "idle" }
+
     private fun activeStream(): Boolean = synchronized(lock) { sessionId != 0L }
 
     private fun start(session: Session, request: ClientMessage.Start) {
@@ -253,14 +256,14 @@ class GatewayEndpoint(
             }
             override fun failed(reason: String) {
                 if (!current()) return
-                synchronized(lock) { sessionId = 0; streamingClient = 0; runningAppId = null; sessionState = "idle" }
+                synchronized(lock) { clearSession() }
                 try { media.stop() } catch (_: Exception) { }
                 sendQuietly(session, Protocol.sessionStatus("error", id, reason)); onActivity()
             }
         }
         try { media.start(request.appId, settings, sink) }
         catch (error: Exception) {
-            synchronized(lock) { if (sessionId == id) { sessionId = 0; streamingClient = 0; runningAppId = null; sessionState = "idle" } }
+            synchronized(lock) { if (sessionId == id) clearSession() }
             sendQuietly(session, Protocol.sessionStatus("error", id, error.message ?: "Could not start the stream")); onActivity()
         }
         onActivity()
@@ -269,7 +272,7 @@ class GatewayEndpoint(
     private fun stopStream(session: Session, finalState: String?, reply: Boolean) {
         val had = synchronized(lock) {
             if (sessionId == 0L || streamingClient != session.clientId) false
-            else { sessionId = 0; streamingClient = 0; runningAppId = null; sessionState = "idle"; true }
+            else { clearSession(); true }
         }
         if (had) endMedia()
         if (reply && finalState != null) sendQuietly(session, Protocol.sessionStatus(finalState))
@@ -298,7 +301,7 @@ class GatewayEndpoint(
     fun closeAll() {
         val all = synchronized(lock) { sessions.values.toList() }
         all.forEach { it.connection.close(1001) }
-        val had = synchronized(lock) { val h = sessionId != 0L; sessionId = 0; streamingClient = 0; runningAppId = null; sessionState = "idle"; h }
+        val had = synchronized(lock) { val h = sessionId != 0L; clearSession(); h }
         if (had) endMedia()
     }
 
