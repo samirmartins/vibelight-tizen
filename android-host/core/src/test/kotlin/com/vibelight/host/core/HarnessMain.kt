@@ -8,7 +8,7 @@ import java.util.concurrent.atomic.AtomicReference
  * A phone-side host the TV's tests can drive from outside: Node starts this program, reads the port it prints and sends
  * commands on stdin. It is the same core the APK runs (protocol, trust, pairing), with fake media and a fixed catalog.
  *
- *   commands: open-pairing | close-pairing | approve | decline | auto approve|decline|off | revoke <deviceId> | tvs | stop
+ *   commands: open-pairing | close-pairing | approve | decline | auto approve|decline|off | revoke <deviceId> | tvs | count | stop
  *   events:   PORT <n> · PROMPT <code> · TV <deviceId> <name> · START <appId>:<codec> · STOP · OK
  */
 fun main() {
@@ -48,6 +48,7 @@ fun main() {
             "decline" -> { pending.getAndSet(null)?.invoke(false); say("OK") }
             "auto" -> { auto = words.getOrElse(1) { "off" }; say("OK") }
             "revoke" -> say(if (registry.revoke(words.getOrElse(1) { "" })) "OK" else "NO")
+            "count" -> say("COUNT " + server.connections().size)
             "tvs" -> say("TVS " + registry.list().joinToString(",") { "${it.deviceId}:${it.name}" })
             "stop" -> { server.stop(); say("OK"); return }
             else -> say("UNKNOWN $line")
