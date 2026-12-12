@@ -1,4 +1,5 @@
 #include "gateway/WindowsUiStyle.h"
+#include "gateway/HostWindowStyle.h"
 #include "gateway/ThemePalette.h"
 #include <algorithm>
 #include <cstdlib>
@@ -10,23 +11,11 @@
 namespace gateway::winui {
 namespace {
 constexpr auto FontProperty=L"VibeLightFont",PanelProperty=L"VibeLightPanel",ChipProperty=L"VibeLightChip",ToggleProperty=L"VibeLightToggle";
+// Colors, type and corners come from HostWindowStyle, shared with the Linux window.
+COLORREF rgb(hoststyle::Rgb color) { return RGB(color.r, color.g, color.b); }
 // Chip colors by kind (idle, ok, warning, error): background and text.
-constexpr COLORREF ChipBack[]={RGB(33,55,76),RGB(15,61,46),RGB(61,51,15),RGB(61,23,23)};
-constexpr COLORREF ChipText[]={RGB(178,193,210),RGB(95,224,163),RGB(240,199,94),RGB(240,138,138)};
-
-COLORREF parseHexColor(const char* hex, COLORREF fallback) {
-    if (!hex || hex[0] != '#' || std::strlen(hex) != 7) return fallback;
-    char* end = nullptr;
-    const unsigned long v = std::strtoul(hex + 1, &end, 16);
-    if (!end || *end != '\0') return fallback;
-    return RGB((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF);
-}
-COLORREF blendColor(COLORREF a, COLORREF b, int num, int den) {
-    const int r = (GetRValue(a) * (den - num) + GetRValue(b) * num) / den;
-    const int g = (GetGValue(a) * (den - num) + GetGValue(b) * num) / den;
-    const int bl = (GetBValue(a) * (den - num) + GetBValue(b) * num) / den;
-    return RGB(std::clamp(r, 0, 255), std::clamp(g, 0, 255), std::clamp(bl, 0, 255));
-}
+COLORREF chipBack(int kind) { return rgb(hoststyle::chipColors(static_cast<hostview::Chip>(kind)).back); }
+COLORREF chipText(int kind) { return rgb(hoststyle::chipColors(static_cast<hostview::Chip>(kind)).text); }
 std::mutex g_themeMutex;
 std::string g_activeThemeId = "prism";
 }
@@ -90,13 +79,13 @@ void showApproval(HWND window,HWND decline){
 }
 void Style::setActiveThemeId(const std::string& themeId){
     const std::lock_guard lock(g_themeMutex);
-    g_activeThemeId = themePaletteFor(themeId).id;
+    g_activeThemeId = gateway::themePaletteFor(themeId).id;
 }
 std::string Style::activeThemeId(){
     const std::lock_guard lock(g_themeMutex);
     return g_activeThemeId;
 }
-Style::Style():chips_{CreateSolidBrush(ChipBack[0]),CreateSolidBrush(ChipBack[1]),CreateSolidBrush(ChipBack[2]),CreateSolidBrush(ChipBack[3])}{
+Style::Style():chips_{CreateSolidBrush(chipBack(0)),CreateSolidBrush(chipBack(1)),CreateSolidBrush(chipBack(2)),CreateSolidBrush(chipBack(3))}{
     applyTheme(activeThemeId());
     setDpi(96);
 }
@@ -107,19 +96,19 @@ void Style::releaseThemeObjects(){
 }
 void Style::applyTheme(const std::string& themeId){
     releaseThemeObjects();
-    const auto& p = gateway::themePaletteFor(themeId);
-    bgColor_ = parseHexColor(p.background, RGB(11,14,20));
-    panelColor_ = parseHexColor(p.surface, RGB(21,26,38));
-    sidebarColor_ = blendColor(bgColor_, RGB(0,0,0), 1, 5);
-    fieldColor_ = blendColor(bgColor_, panelColor_, 1, 3);
-    borderColor_ = parseHexColor(p.border, RGB(43,53,74));
-    textColor_ = parseHexColor(p.text, RGB(241,245,249));
-    mutedColor_ = parseHexColor(p.mutedText, RGB(148,163,184));
-    accentColor_ = parseHexColor(p.accent, RGB(168,85,247));
-    primaryColor_ = blendColor(accentColor_, bgColor_, 1, 4);
-    buttonColor_ = blendColor(panelColor_, borderColor_, 1, 2);
-    activeColor_ = blendColor(accentColor_, panelColor_, 2, 3);
-    buttonTextColor_ = parseHexColor(p.buttonText, RGB(255,255,255));
+    const auto c = hoststyle::colorsFor(themeId);
+    bgColor_ = rgb(c.background);
+    panelColor_ = rgb(c.panel);
+    sidebarColor_ = rgb(c.sidebar);
+    fieldColor_ = rgb(c.field);
+    borderColor_ = rgb(c.border);
+    textColor_ = rgb(c.text);
+    mutedColor_ = rgb(c.muted);
+    accentColor_ = rgb(c.accent);
+    primaryColor_ = rgb(c.primary);
+    buttonColor_ = rgb(c.button);
+    activeColor_ = rgb(c.active);
+    buttonTextColor_ = rgb(c.buttonText);
     background_ = CreateSolidBrush(bgColor_);
     sidebar_ = CreateSolidBrush(sidebarColor_);
     panel_ = CreateSolidBrush(panelColor_);
@@ -136,11 +125,11 @@ void Style::setToggle(HWND control,bool on){
     if(!control)return;SetPropW(control,ToggleProperty,reinterpret_cast<HANDLE>(static_cast<INT_PTR>(on?2:1)));InvalidateRect(control,nullptr,TRUE);}
 bool Style::toggled(HWND control){return control&&reinterpret_cast<INT_PTR>(GetPropW(control,ToggleProperty))==2;}
 void Style::stepMark(HDC dc,const RECT& bounds,bool done,int number)const{
-    const auto brush=done?chips_[1]:button_;const auto pen=CreatePen(PS_SOLID,1,done?ChipBack[1]:borderColor_);
+    const auto brush=done?chips_[1]:button_;const auto pen=CreatePen(PS_SOLID,1,done?chipBack(1):borderColor_);
     const auto oldBrush=SelectObject(dc,brush),oldPen=SelectObject(dc,pen);
     Ellipse(dc,bounds.left,bounds.top,bounds.right,bounds.bottom);
     SelectObject(dc,oldBrush);SelectObject(dc,oldPen);DeleteObject(pen);
-    SetBkMode(dc,TRANSPARENT);SetTextColor(dc,done?ChipText[1]:mutedColor_);const auto oldFont=SelectObject(dc,fonts_[Strong]);
+    SetBkMode(dc,TRANSPARENT);SetTextColor(dc,done?chipText(1):mutedColor_);const auto oldFont=SelectObject(dc,fonts_[Strong]);
     const std::wstring label=done?std::wstring(L"\x2713"):std::to_wstring(number);RECT box=bounds;
     DrawTextW(dc,label.c_str(),-1,&box,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX);SelectObject(dc,oldFont);
 }
@@ -152,12 +141,11 @@ Style::~Style(){
 void Style::setDpi(unsigned dpi){
     if(dpi==dpi_&&fonts_[Body])return;
     dpi_=dpi?dpi:96;
-    const int heights[]={15,12,25,24,30,12,18,34};
     for(int i=0;i<FontCount;++i){if(fonts_[i])DeleteObject(fonts_[i]);
-        const bool semibold=i==Strong||i==Value||i==Big,medium=i==Heading||i==Brand;
-        fonts_[i]=CreateFontW(-px(heights[i]),0,0,0,semibold?FW_SEMIBOLD:medium?FW_MEDIUM:FW_NORMAL,
+        const auto font=hoststyle::fontFor(static_cast<hoststyle::FontRole>(i));
+        fonts_[i]=CreateFontW(-px(font.px),0,0,0,font.weight>=600?FW_SEMIBOLD:font.weight>=500?FW_MEDIUM:FW_NORMAL,
             FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,
-            DEFAULT_PITCH,i==Code||i==Big?L"Consolas":L"Segoe UI");}
+            DEFAULT_PITCH,font.monospace?L"Consolas":L"Segoe UI");}
 }
 int Style::px(int value)const{return MulDiv(value,static_cast<int>(dpi_),96);}
 HWND Style::add(HWND parent,const wchar_t* type,const wchar_t* label,DWORD flags,int id,Font font,bool panel){
@@ -206,12 +194,12 @@ bool Style::message(UINT message,WPARAM wParam,LPARAM lParam,LRESULT& result){
         const int width=size.cx+px(30),height=item->rcItem.bottom-item->rcItem.top;
         RECT pill{item->rcItem.right-width,item->rcItem.top,item->rcItem.right,item->rcItem.bottom};
         if(pill.left<item->rcItem.left)pill.left=item->rcItem.left;
-        const auto pen=CreatePen(PS_SOLID,1,ChipBack[index]);const auto oldPen=SelectObject(item->hDC,pen),oldBrush=SelectObject(item->hDC,chips_[index]);
+        const auto pen=CreatePen(PS_SOLID,1,chipBack(index));const auto oldPen=SelectObject(item->hDC,pen),oldBrush=SelectObject(item->hDC,chips_[index]);
         RoundRect(item->hDC,pill.left,pill.top,pill.right,pill.bottom,height,height);
-        const auto dot=CreateSolidBrush(ChipText[index]);SelectObject(item->hDC,dot);SelectObject(item->hDC,GetStockObject(NULL_PEN));
+        const auto dot=CreateSolidBrush(chipText(index));SelectObject(item->hDC,dot);SelectObject(item->hDC,GetStockObject(NULL_PEN));
         const int middle=(pill.top+pill.bottom)/2;Ellipse(item->hDC,pill.left+px(9),middle-px(4),pill.left+px(17),middle+px(4));
         SelectObject(item->hDC,oldBrush);SelectObject(item->hDC,oldPen);DeleteObject(pen);DeleteObject(dot);
-        SetBkMode(item->hDC,TRANSPARENT);SetTextColor(item->hDC,ChipText[index]);RECT text=pill;text.left+=px(22);text.right-=px(8);
+        SetBkMode(item->hDC,TRANSPARENT);SetTextColor(item->hDC,chipText(index));RECT text=pill;text.left+=px(22);text.right-=px(8);
         DrawTextW(item->hDC,label,-1,&text,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX);SelectObject(item->hDC,oldFont);
         result=TRUE;return true;
     }
