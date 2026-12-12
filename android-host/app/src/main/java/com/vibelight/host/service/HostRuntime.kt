@@ -1,0 +1,154 @@
+package com.vibelight.host.service
+
+import android.content.Context
+import android.content.Intent
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import com.vibelight.host.core.AppCatalogModel
+import com.vibelight.host.core.GatewayEndpoint
+import com.vibelight.host.core.HostIdentity
+import com.vibelight.host.core.MediaEngine
+import com.vibelight.host.core.MediaSink
+import com.vibelight.host.core.PairingApprover
+import com.vibelight.host.core.ProjectionGate
+import com.vibelight.host.core.StoreException
+import com.vibelight.host.core.StreamSettings
+import com.vibelight.host.core.TvPairing
+import com.vibelight.host.core.TvRegistry
+import com.vibelight.host.core.discovery.LanDiscoveryServer
+import com.vibelight.host.core.ws.WebSocketServer
+import com.vibelight.host.media.AndroidMediaEngine
+import com.vibelight.host.media.CaptureSource
+import com.vibelight.host.storage.KeystoreStore
+import com.vibelight.host.storage.Prefs
+import java.io.File
+import java.io.IOException
+import java.net.Inet4Address
+import java.net.NetworkInterface
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
+
+/** A TV asking to pair, waiting for the owner's answer on this phone. */
+class PairingPrompt(val code: String, private val stillValid: () -> Boolean, private val answer: (Boolean) -> Unit) {
+    fun valid(): Boolean = stillValid()
+    fun decide(allowed: Boolean) = answer(allowed)
+}
+
+enum class StartResult { STARTED, PORT_BUSY, STORAGE }
+
+/**
+ * Everything that lives while the host runs, owned by the process rather than by a screen: the screen only looks at it and
+ * asks it to do things, so turning the phone or closing the app does not end a stream.
+ */
+class HostRuntime private constructor(private val app: Context) {
+    val prefs = Prefs(app)
+    val notifier = Notifier(app)
+    private val store = KeystoreStore(File(app.filesDir, "host"))
+    val registry = TvRegistry(store)
+    val pairing = TvPairing(registry)
+    val gate = ProjectionGate(singleUse = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private val listeners = CopyOnWriteArrayList<() -> Unit>()
+    private val scheduler = Executors.newScheduledThreadPool(2) { runnable -> Thread(runnable, "vibelight-host").also { it.isDaemon = true } }
+    private var identity: HostIdentity? = null
+    @Volatile private var projectionData: Intent? = null
+    @Volatile var prompt: PairingPrompt? = null; private set
+    @Volatile var running = false; private set
+    @Volatile var lastError: StartResult? = null; private set
+
+    lateinit var catalog: AndroidAppCatalog; private set
+    private var endpoint: GatewayEndpoint? = null
+    private var server: WebSocketServer? = null
+    private var discovery: LanDiscoveryServer? = null
+    private var wifiLock: WifiManager.WifiLock? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+
+    private val captureSource = object : CaptureSource {
+        override fun projectionData(): Intent? = projectionData
+        override fun captureStopped() { projectionData = null; changed() }
+    }
+
+    init {
+        try { identity = HostIdentity.loadOrCreate(store) } catch (_: StoreException) { lastError = StartResult.STORAGE }
+        val sourceId = "android-" + (identity?.fingerprint?.take(16) ?: "unknown")
+        catalog = AndroidAppCatalog(app, prefs, sourceId)
+        registry.onChanged = { changed() }
+        gate.onChange = { state ->
+            if (state == ProjectionGate.State.NEEDED) {
+                projectionData = null
+                if (running && (endpoint?.connectedTvs() ?: 0) > 0) notifier.captureNeeded()
+            } else notifier.cancelCapture()
+            changed()
+        }
+        identity?.let { id ->
+            val engine = AndroidMediaEngine(app, captureSource, gate) { }
+            val launching = object : MediaEngine by engine {
+                override fun start(appId: String, settings: StreamSettings, sink: MediaSink) {
+                    if (appId != AppCatalogModel.SCREEN_ID) catalog.launch(appId)
+                    engine.start(appId, settings, sink)
+                }
+            }
+            val approver = PairingApprover { code, valid, shown, decide ->
+                prompt = PairingPrompt(code, valid) { allowed -> prompt = null; notifier.cancelPairing(); decide(allowed); changed() }
+                notifier.pairingRequest(); changed(); shown(); true
+            }
+            endpoint = GatewayEndpoint(id, registry, pairing, approver, ::hostName, catalog, launching, scheduler).also { it.onActivity = { changed() } }
+        }
+    }
+
+    fun addListener(listener: () -> Unit) { listeners.add(listener) }
+
+    fun removeListener(listener: () -> Unit) { listeners.remove(listener) }
+
+    private fun changed() { for (listener in listeners) try { listener() } catch (_: Exception) { } }
+
+    fun grantCapture(data: Intent) { projectionData = data; gate.grant() }
+
+    fun hostName(): String {
+        val raw = try { Settings.Global.getString(app.contentResolver, "device_name") } catch (_: Exception) { null } ?: Build.MODEL ?: ""
+        return raw.filter { it.code >= 32 && it.code != 127 }.trim().take(60).ifEmpty { "Android" }
+    }
+
+    /** The address a TV types or scans for, or null without Wi-Fi. */
+    fun address(): String? = try {
+        NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }.flatMap { it.inetAddresses.toList() }
+            .filterIsInstance<Inet4Address>().firstOrNull { it.isSiteLocalAddress }?.hostAddress
+    } catch (_: Exception) { null }
+
+    fun streaming(): Boolean = endpoint?.state() == "streaming"
+
+    fun connectedTvs(): Int = endpoint?.connectedTvs() ?: 0
+
+    @Synchronized fun start(): StartResult {
+        if (running) return StartResult.STARTED
+        val endpoint = endpoint ?: return StartResult.STORAGE.also { lastError = it }
+        val ws = WebSocketServer(PORT, endpoint)
+        try { ws.start() } catch (_: IOException) { return StartResult.PORT_BUSY.also { lastError = it; changed() } }
+        server = ws
+        // Discovery by UDP is a courtesy: the TV also finds the phone by its WebSocket greeting.
+        discovery = LanDiscoveryServer(::hostName).also { try { it.start() } catch (_: Exception) { discovery = null } }
+        val wifi = app.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "vibelight:host").apply { setReferenceCounted(false); acquire() }
+        wakeLock = (app.getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "vibelight:host").apply { setReferenceCounted(false); acquire() }
+        running = true; lastError = null; changed()
+        return StartResult.STARTED
+    }
+
+    @Synchronized fun stop() {
+        if (!running) return
+        running = false
+        endpoint?.closeAll(); server?.stop(); server = null; discovery?.stop(); discovery = null
+        pairing.close(); prompt?.decide(false)
+        try { wifiLock?.release() } catch (_: Exception) { }; try { wakeLock?.release() } catch (_: Exception) { }
+        wifiLock = null; wakeLock = null
+        gate.revoke(); notifier.cancelCapture(); changed()
+    }
+
+    companion object {
+        const val PORT = 8000
+        @Volatile private var instance: HostRuntime? = null
+
+        fun get(context: Context): HostRuntime = instance ?: synchronized(this) { instance ?: HostRuntime(context.applicationContext).also { instance = it } }
+    }
+}
