@@ -16,7 +16,8 @@ object SdpMunger {
         fun fmtp(pt: String): String? = lines.firstOrNull { it.startsWith("a=fmtp:$pt ") }?.substringAfter("a=fmtp:$pt ")
     }
 
-    fun forTv(sdp: String, settings: StreamSettings): String {
+    /** [adjustLevel] false leaves profile-level-id as libwebrtc wrote it (the fallback if the stack refuses the rewritten level). */
+    fun forTv(sdp: String, settings: StreamSettings, adjustLevel: Boolean = true): String {
         val lines = sdp.replace("\r\n", "\n").split("\n").dropLastWhile { it.isEmpty() }
         val firstMedia = lines.indexOfFirst { it.startsWith("m=") }
         if (firstMedia < 0) throw SdpException("The offer has no media")
@@ -25,7 +26,7 @@ object SdpMunger {
         for (line in lines.subList(firstMedia, lines.size)) { if (line.startsWith("m=")) sections.add(Section(mutableListOf(line))) else sections.last().lines.add(line) }
         val video = sections.singleOrNull { it.kind == "video" } ?: throw SdpException("The offer has no video")
         val audio = sections.singleOrNull { it.kind == "audio" } ?: throw SdpException("The offer has no audio")
-        shapeVideo(video, settings)
+        shapeVideo(video, settings, adjustLevel)
         shapeAudio(audio)
         return (head + sections.flatMap { it.lines }).joinToString("\r\n") + "\r\n"
     }
@@ -48,7 +49,7 @@ object SdpMunger {
         }
     }
 
-    private fun shapeVideo(video: Section, settings: StreamSettings) {
+    private fun shapeVideo(video: Section, settings: StreamSettings, adjustLevel: Boolean) {
         val all = video.payloads()
         val h264 = all.filter { video.codecOf(it) == "H264/90000" && video.fmtp(it)?.contains("packetization-mode=1") == true }
         if (h264.isEmpty()) throw SdpException("The phone's encoder does not offer H.264")
@@ -62,7 +63,7 @@ object SdpMunger {
             if (pt != null && pt !in kept) continue
             if (line.startsWith("a=rtcp-fb:") && line.contains("goog-remb")) continue
             if (line.startsWith("a=imageattr:")) continue
-            rewritten.add(if (pt != null && pt in h264 && line.startsWith("a=fmtp:")) line.replace(Regex("profile-level-id=([0-9a-fA-F]{4})[0-9a-fA-F]{2}"), "profile-level-id=$1$level") else line)
+            rewritten.add(if (adjustLevel && pt != null && pt in h264 && line.startsWith("a=fmtp:")) line.replace(Regex("profile-level-id=([0-9a-fA-F]{4})[0-9a-fA-F]{2}"), "profile-level-id=$1$level") else line)
         }
         video.lines[0] = video.lines[0].split(" ").take(3).joinToString(" ") + " " + (ordered + rtx).joinToString(" ")
         video.lines.subList(1, video.lines.size).clear()

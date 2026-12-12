@@ -108,4 +108,9 @@ class SdpMungerTest {
         try { SdpMunger.forTv(noOpus, settings()); fail() } catch (error: SdpException) { assertTrue(error.message!!.contains("Opus")) }
         try { SdpMunger.forTv("v=0\r\n", settings()); fail() } catch (_: SdpException) { }
     }
+
+    @Test fun theLevelCanBeLeftAsLibwebrtcWroteIt() {
+        val video = section(SdpMunger.forTv(offer, settings(), adjustLevel = false), "video")
+        assertTrue(video.filter { "profile-level-id" in it }.map { it.substringAfter("profile-level-id=").take(6) }.all { it.endsWith("1f") })
+    }
 }

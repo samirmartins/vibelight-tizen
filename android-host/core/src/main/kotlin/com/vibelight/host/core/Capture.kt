@@ -60,3 +60,16 @@ class ProjectionGate(private val singleUse: Boolean) {
     /** The system or the owner stopped the capture. */
     @Synchronized fun revoke() { move(State.NEEDED) }
 }
+
+/** The size to capture so the phone's screen fits the TV's mode without being stretched. */
+object CaptureSize {
+    data class Size(val width: Int, val height: Int)
+
+    /** Never larger than the mode, always even (encoders need it), with the screen's own shape. */
+    fun fit(screenWidth: Int, screenHeight: Int, modeWidth: Int, modeHeight: Int): Size {
+        require(screenWidth > 0 && screenHeight > 0 && modeWidth > 0 && modeHeight > 0)
+        val scale = minOf(modeWidth.toDouble() / screenWidth, modeHeight.toDouble() / screenHeight)
+        fun even(value: Double) = maxOf(2, (Math.round(value / 2.0) * 2).toInt())
+        return Size(minOf(even(screenWidth * scale), modeWidth), minOf(even(screenHeight * scale), modeHeight))
+    }
+}

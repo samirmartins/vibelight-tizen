@@ -60,4 +60,18 @@ class CaptureTest {
     }
 
     @Test fun grantingWhileStreamingDoesNotInterrupt() { val gate = ProjectionGate(false); gate.grant(); gate.acquire(); gate.grant(); assertEquals(ProjectionGate.State.IN_USE, gate.state) }
+
+    @Test fun aWideScreenFitsTheModeWithoutStretching() {
+        assertEquals(CaptureSize.Size(1920, 864), CaptureSize.fit(2400, 1080, 1920, 1080))
+        assertEquals(CaptureSize.Size(1920, 1080), CaptureSize.fit(1920, 1080, 1920, 1080))
+        assertEquals("a portrait screen keeps its shape", CaptureSize.Size(486, 1080), CaptureSize.fit(1080, 2400, 1920, 1080))
+        assertEquals(CaptureSize.Size(1280, 590), CaptureSize.fit(2340, 1080, 1280, 720))
+    }
+
+    @Test fun captureSizesAreEvenAndInsideTheMode() {
+        for ((w, h) in listOf(1081 to 2401, 3200 to 1440, 720 to 1560, 1600 to 720)) for ((mw, mh) in listOf(1920 to 1080, 1280 to 720, 854 to 480)) {
+            val size = CaptureSize.fit(w, h, mw, mh)
+            assertTrue("$w x $h in $mw x $mh -> $size", size.width % 2 == 0 && size.height % 2 == 0 && size.width <= mw && size.height <= mh)
+        }
+    }
 }
