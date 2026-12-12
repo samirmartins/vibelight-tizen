@@ -56,7 +56,10 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 ARCHIVE_LINE=$(awk '/^__APPDIR_ARCHIVE__$/{print NR + 1; exit 0; }' "$0")
 tail -n +"$ARCHIVE_LINE" "$0" | tar -xz -C "$TMP"
-exec "$TMP/AppRun" "$@"
+# What appimagetool's runtime sets: the file itself, which the start-up entry must point to (not the folder removed on exit).
+export APPIMAGE="$(readlink -f "$0")"
+"$TMP/AppRun" "$@"
+exit $?
 __APPDIR_ARCHIVE__
 EOF
   cat "$OUT_DIR/appdir.tar.gz" >> "$OUT_FILE"
