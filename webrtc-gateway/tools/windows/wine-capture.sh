@@ -16,7 +16,7 @@ cd /tmp
 /opt/llvm-mingw/bin/aarch64-w64-mingw32-clang++ -std=c++20 -O1 -DUNICODE -D_UNICODE -I/src/src -I/src/resources -I/src/third_party/json/single_include \
   /src/tests/WindowsGatewayUiHarness.cpp /src/src/gateway/WindowsGatewayUi.cpp /src/src/gateway/WindowsUiStyle.cpp /src/src/gateway/WindowsTray.cpp \
   /src/src/gateway/HostViewModel.cpp /src/src/gateway/HostText.cpp /src/src/gateway/ThemePalette.cpp /src/src/gateway/TvLabels.cpp \
-  /src/src/gateway/UiPreferences.cpp /src/src/gateway/PrivateRuntimeFile.cpp /src/src/gateway/HostWindowLayout.cpp /src/src/gateway/HostWindowStyle.cpp \
+  /src/src/gateway/UiPreferences.cpp /src/src/gateway/PrivateRuntimeFile.cpp /src/src/gateway/HostWindowLayout.cpp /src/src/gateway/HostWindowStyle.cpp /src/src/gateway/HostWindowController.cpp \
   -static -lws2_32 -liphlpapi -lshell32 -lgdi32 -luser32 -ladvapi32 -lcrypt32 -lcomctl32 -o harness.exe
 export WINEPREFIX=/tmp/wp WINEDEBUG=-all WINEARCH=win64 DISPLAY=:99
 Xvfb :99 -screen 0 1280x900x24 >/dev/null 2>&1 &
