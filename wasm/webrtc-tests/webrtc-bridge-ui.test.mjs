@@ -7,7 +7,7 @@ import {FakeDocument,pairingPage} from './helpers/fake-dom.mjs';
 import {harnessAvailable,startHarness} from './helpers/harness.mjs';
 
 const skip=!harnessAvailable&&'needs the android-host/core harness';
-const SCRIPTS=['platform/dual-host-store.js','platform/dual-pairing.js','platform/webrtc-pairing.js','platform/webrtc-host.js','platform/transport-router.js','platform/webrtc-bridge.js'];
+const SCRIPTS=['platform/dual-host-store.js','platform/dual-pairing.js','platform/webrtc-pairing.js','platform/webrtc-host.js','platform/webrtc-session.js','platform/transport-router.js','platform/webrtc-bridge.js'];
 const FP1='a'.repeat(64),FP2='b'.repeat(64);
 const PT={'Continue':'Continuar','Cancel':'Cancelar','WASM (Default)':'WASM (Padrão)','Both (WASM + WebRTC)':'Ambos (WASM + WebRTC)'};
 const tick=(ms=0)=>new Promise(r=>setTimeout(r,ms));
@@ -137,6 +137,80 @@ test('Find PCs: no network information means no scan and no cards, never a guess
   const t=tv();
   const network={request(){assert.fail('must not scan');},close(){}};
   assert.equal(await t.bridge.discoverGateways({network,networkInfo:async()=>{throw new Error('no network');}}),0);
+});
+
+// The parts of index.js and the Library the bridge drives while a stream owns the screen, as recording stand-ins.
+function appShell(t,calls){
+  const g=t.context;
+  g.ConsoleLibrary={open(host){calls.push('library-open:'+host.hostname);g.__libraryHost=host;return Promise.resolve();},suspend(){calls.push('library-suspend');},visible:()=>true};
+  g.Navigation={push(){calls.push('nav-push');},switch(){},change(){},stop(){calls.push('nav-stop');},start(){calls.push('nav-start');}};
+  g.Views={Apps:{}};g.isDialogOpen=false;
+  g.showApps=host=>g.ConsoleLibrary.open(host);
+  g.showAppsMode=()=>{calls.push('apps-mode');g.isInGame=false;g.Navigation.start();};
+  g.currentStreamSettings=()=>({resolution:'1920:1080',frameRate:'60',bitrate:20,codec:'H264',hdr:false,audio:'Stereo'});
+  g.Controller={stopWatching(){calls.push('pads-stop');},startWatching(){}};
+  g.stopPollingHosts=()=>calls.push('polling-stop');
+  const video=t.doc.page('video','webrtcVideo');video.hidden=true;video.pause=()=>{};
+  t.doc.page('div','main-header');t.doc.page('div','main-content');
+}
+
+test('opening a WebRTC card opens the Library on a host shaped like a PC; not during a game or a dialog',{skip},async()=>{
+  const host=await startHarness();
+  try{
+    await host.send('open-pairing');await host.send('auto approve');
+    const t=tv(),calls=[];appShell(t,calls);
+    const paired=t.bridge.pairWebRtc({address:'127.0.0.1',port:host.port});
+    await until(()=>t.button('Continue'),'the comparison screen');t.button('Continue').click();await paired;
+    const card=t.store.list()[0];
+    assert.equal(await t.bridge.openWebRtcLibrary(card),true);
+    const opened=t.context.__libraryHost;
+    assert.equal(opened.external,true);assert.equal(opened.hostname,'Harness Phone');assert.equal(opened.paired,true);
+    assert.deepEqual(calls,['nav-push','library-open:Harness Phone']);
+    t.context.isInGame=true;assert.equal(await t.bridge.openWebRtcLibrary(card),false,'not while a game runs');
+    t.context.isInGame=false;t.context.isDialogOpen=true;assert.equal(await t.bridge.openWebRtcLibrary(card),false,'not under a dialog');
+  }finally{await host.stop();}
+});
+
+test('Play on a WebRTC host: the screen is handed to the stream, and a refusal brings the Library back with the reason',{skip},async()=>{
+  const host=await startHarness();
+  try{
+    await host.send('open-pairing');await host.send('auto approve');
+    const t=tv(),calls=[];appShell(t,calls);
+    const paired=t.bridge.pairWebRtc({address:'127.0.0.1',port:host.port});
+    await until(()=>t.button('Continue'),'the comparison screen');t.button('Continue').click();await paired;
+    await t.bridge.openWebRtcLibrary(t.store.list()[0]);
+    const opened=t.context.__libraryHost;await opened.connect();const apps=await opened.getAppListWithCacheFlush();
+    calls.length=0;
+    // 4K is not on the phone-side host's list: it answers with an error, which must end the attempt at the Library.
+    t.context.currentStreamSettings=()=>({resolution:'3840:2160',frameRate:'60',bitrate:80,codec:'H264',hdr:false,audio:'Stereo'});
+    const started=await opened.play(apps[0].id,true);
+    assert.equal(started.status,'started');
+    assert.ok(calls.indexOf('library-suspend')<calls.indexOf('nav-stop'),'the Library is left before the stream takes the screen: '+calls.join(','));
+    assert.equal(t.context.isInGame,true);
+    await until(()=>calls.includes('library-open:Harness Phone'),'the way back to the Library: '+calls.join(','));
+    assert.equal(t.context.isInGame,false);assert.ok(calls.includes('apps-mode'));
+    assert.ok(t.snacks.some(s=>/resolution/i.test(s)),'the owner is told why: '+t.snacks.join('|'));
+    assert.equal(t.bridge.streamActive(),false);assert.equal(await host.settle(0),0);
+  }finally{await host.stop();}
+});
+
+test('Play with a setting the engine cannot send names it and starts nothing',{skip},async()=>{
+  const host=await startHarness();
+  try{
+    await host.send('open-pairing');await host.send('auto approve');
+    const t=tv(),calls=[];appShell(t,calls);
+    const paired=t.bridge.pairWebRtc({address:'127.0.0.1',port:host.port});
+    await until(()=>t.button('Continue'),'the comparison screen');t.button('Continue').click();await paired;
+    await t.bridge.openWebRtcLibrary(t.store.list()[0]);
+    const opened=t.context.__libraryHost;await opened.connect();const apps=await opened.getAppListWithCacheFlush();
+    t.context.currentStreamSettings=()=>({resolution:'1920:1080',frameRate:'120',bitrate:20,codec:'H264',hdr:false,audio:'Stereo'});
+    calls.length=0;
+    const result=await opened.play(apps[0].id,true);
+    assert.equal(result.status,'failed');assert.equal(result.problem,'frame rate');
+    assert.deepEqual(calls,[],'the Library never gave up the screen: '+calls.join(','));assert.equal(t.context.isInGame,false);
+    assert.ok(t.snacks.some(s=>/frame rate/.test(s)&&/Settings/.test(s)),t.snacks.join('|'));
+    assert.equal(host.events.filter(e=>e.startsWith('START')).length,0);
+  }finally{await host.stop();}
 });
 
 // ---- with the real phone-side host ------------------------------------------------------------------------------

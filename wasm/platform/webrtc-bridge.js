@@ -489,9 +489,119 @@ var WebRtcBridge = (function() {
     }, function() { return 0; });
   }
 
-  // The library and the stream arrive with the next step; until then the card opens nothing.
+  // ---- the Library and the stream ---------------------------------------------------------------------------------------
+
+  // A gateway that did not answer may only have moved: the scan finds it by its fingerprint and the card, the credential and the
+  // host object follow it; `done` runs when its address changed so the Library asks again.
+  function followMovedHost(host, done) {
+    var before = host.address;
+    return discoverGateways().then(function() {
+      var entry = DualHostStore.get(host.dualId);
+      if (entry && entry.webrtc && entry.webrtc.address !== before && typeof done === 'function') done();
+    });
+  }
+
+  var hostsByFingerprint = {};
+  var session = null;
+
+  function hostFor(card) {
+    var fingerprint = card.webrtc.fingerprint;
+    var existing = hostsByFingerprint[fingerprint];
+    if (existing) {
+      existing.hostname = card.hostname;
+      return existing;
+    }
+    var host = WebRtcHost.create({ runtime: runtime(), trust: trust(), store: DualHostStore, storage: localStorage, entry: card });
+    host.play = function(numericId) { return playOn(host, numericId); };
+    hostsByFingerprint[fingerprint] = host;
+    return host;
+  }
+
+  // Opens the Library on a WebRTC host exactly as on a PC: the Library asks the host for its games and covers.
   function openWebRtcLibrary(card) {
-    return Promise.resolve(false);
+    if (!enabled() || !card || !card.webrtc || typeof ConsoleLibrary === 'undefined' || typeof WebRtcHost === 'undefined') return Promise.resolve(false);
+    if (inGame() || (typeof isDialogOpen !== 'undefined' && isDialogOpen === true)) return Promise.resolve(false);
+    var host = hostFor(card);
+    if (typeof Navigation !== 'undefined' && typeof Views !== 'undefined') Navigation.push(Views.Apps);
+    var opened = typeof showApps === 'function' ? showApps(host) : ConsoleLibrary.open(host);
+    return Promise.resolve(opened).then(function() {
+      if (typeof Navigation !== 'undefined' && typeof Views !== 'undefined' && ConsoleLibrary.visible()) { Navigation.switch(); Navigation.change(Views.Apps); }
+      return true;
+    }, function() { return false; });
+  }
+
+  // The screen while a WebRTC stream owns it: what showStreamMode does for a WASM stream, without the WASM parts.
+  function enterStreamScreen() {
+    if (typeof stopSubnetScanner === 'function') stopSubnetScanner();
+    ConsoleLibrary.suspend();
+    var header = el('main-header');
+    if (header) header.style.display = 'none';
+    var content = el('main-content');
+    if (content && content.children) {
+      Array.prototype.forEach.call(content.children, function(child) {
+        if (child.id !== 'listener' && child.id !== 'loadingSpinner') child.style.display = 'none';
+      });
+    }
+    isInGame = true;
+    if (typeof stopPollingHosts === 'function') stopPollingHosts();
+    if (typeof WakeHost !== 'undefined' && WakeHost.cancel) WakeHost.cancel();
+    if (typeof Controller !== 'undefined' && Controller.stopWatching) Controller.stopWatching();
+    if (typeof Navigation !== 'undefined' && Navigation.stop) Navigation.stop();
+  }
+
+  function leaveStreamScreen(host) {
+    var video = el('webrtcVideo');
+    if (video) video.hidden = true;
+    isInGame = false;
+    if (typeof showAppsMode === 'function') showAppsMode();
+    return typeof showApps === 'function' ? showApps(host) : ConsoleLibrary.open(host);
+  }
+
+  function sessionFor(host) {
+    if (session) return session;
+    session = WebRtcSession.create({
+      runtime: runtime(), video: el('webrtcVideo'), storage: localStorage, document: document,
+      onState: function() {},
+      onError: function(message, problem) {
+        if (problem) say(tr('The chosen {0} cannot be streamed over WebRTC. Change it in Settings.').replace('{0}', tr(problem)));
+        else say(tr(String(message)));
+      },
+      onEnded: function() {
+        var ended = host;
+        session = null;
+        leaveStreamScreen(ended);
+      }
+    });
+    return session;
+  }
+
+  // The Library's Play on a WebRTC host: the settings of the TV (and the PC's or game's profile, as for WASM) go to the host.
+  function playOn(host, numericId) {
+    var appId = host.appIdFor(Number(numericId));
+    if (appId === null) { say(tr('This game is no longer available on the host.')); return Promise.resolve({ status: 'failed' }); }
+    var current = typeof currentStreamSettings === 'function' ? currentStreamSettings() : null;
+    if (!current) return Promise.resolve({ status: 'failed' });
+    var profile = typeof effectiveStreamProfile === 'function' ? effectiveStreamProfile(host, numericId, current) : null;
+    if (profile && profile.values) current = Object.assign({}, current, profile.values);
+    // Everything that can be refused before the screen changes hands is checked first: the Library stays where it is.
+    var problem = WebRtcSession.problemWith(current, runtime().Preferences);
+    if (problem) {
+      say(tr('The chosen {0} cannot be streamed over WebRTC. Change it in Settings.').replace('{0}', tr(problem)));
+      return Promise.resolve({ status: 'failed', problem: problem });
+    }
+    var gateway = host.gateway();
+    if (!gateway || !gateway.ready) {
+      say(tr('Not connected to this host. Use Refresh PC and library.'));
+      return Promise.resolve({ status: 'failed' });
+    }
+    session = null;
+    var run = sessionFor(host);
+    enterStreamScreen();
+    return run.start(host, appId, current);
+  }
+
+  function stopWebRtcStream() {
+    if (session) session.stop();
   }
 
   return {
@@ -505,7 +615,10 @@ var WebRtcBridge = (function() {
     menuActionsFor: menuActionsFor,
     extraHostMenuActions: extraHostMenuActions,
     openWebRtcLibrary: openWebRtcLibrary,
+    stopWebRtcStream: stopWebRtcStream,
+    streamActive: function() { return !!session && session.active(); },
     discoverGateways: discoverGateways,
+    followMovedHost: followMovedHost,
     onWasmHostRemoved: onWasmHostRemoved,
     onAllHostsRemoved: onAllHostsRemoved,
     count: count,

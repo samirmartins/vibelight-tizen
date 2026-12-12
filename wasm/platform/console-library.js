@@ -138,7 +138,7 @@ var ConsoleLibrary = (function() {
       if (typeof reportSaveResult === 'function') reportSaveResult('library',{status:'error'});
     }
   }
-  function valid(token) { return active && !isInGame && !document.hidden && token === epoch && host && hosts[host.serverUid] === host; }
+  function valid(token) { return active && !isInGame && !document.hidden && token === epoch && host && (host.external === true || hosts[host.serverUid] === host); }
   function status(text) { el('libraryStatus').textContent = text; }
   function cancel() {
     if (typeof ReleaseUpdate !== 'undefined') ReleaseUpdate.cancel();
@@ -628,7 +628,12 @@ var ConsoleLibrary = (function() {
       status(closing ? 'Previous stream is still closing. Retry shortly.' : !reached ? 'PC unavailable. Turn it on or use Wake PC, then use Refresh PC and library.' : !host.paired ? 'Pairing required · Open PCs.' : 'Games unavailable · Use Refresh PC and library.');
       resumePendingPlay();
       // The PC may have a new IP from the router: search the local network, then check it again.
-      if (!reached && !closing && typeof findMovedPc === 'function') {
+      if (!reached && !closing && host.external === true) {
+        // A gateway is found again by its own identity, not by the WASM subnet search.
+        if (typeof WebRtcBridge !== 'undefined' && typeof WebRtcBridge.followMovedHost === 'function') {
+          WebRtcBridge.followMovedHost(host, function() { if (active && !isInGame && valid(token)) refresh(false); });
+        }
+      } else if (!reached && !closing && typeof findMovedPc === 'function') {
         findMovedPc(host, function() { if (active && !isInGame && valid(token)) refresh(false); });
       }
       return cached;
@@ -724,7 +729,9 @@ var ConsoleLibrary = (function() {
     clearTimeout(launchTimer);
     launchTimer = setTimeout(function() { launchPending = false; launchTimer = 0; },2000);
     // Keep the original manual launcher in the user's audio gesture.
-    startGame(chosenHost,appId,audioReady);
+    // A host that is not a WASM PC (a WebRTC gateway) starts the stream itself.
+    if (chosenHost.external === true && typeof chosenHost.play === 'function') chosenHost.play(appId, audioReady);
+    else startGame(chosenHost,appId,audioReady);
   }
   function play(appId) {
     if (!active || isInGame || launchPending || !apps.some(function(app) { return app.id === id(appId); })) return;
@@ -941,7 +948,9 @@ var ConsoleLibrary = (function() {
     selected = r.focus || id(pc.currentGame) || r.recent[0] || 0;
     save(); bind();
     showAppsMode(); decorate();
-    if (typeof DualHostStore !== 'undefined' && typeof TransportRouter !== 'undefined') {
+    if (pc.external === true && typeof DualHostStore !== 'undefined' && typeof TransportRouter !== 'undefined') {
+      TransportRouter.setHost(DualHostStore.get(pc.dualId) || { id: String(pc.serverUid), defaultTransport: 'webrtc', canSwitch: false }, 'webrtc');
+    } else if (typeof DualHostStore !== 'undefined' && typeof TransportRouter !== 'undefined') {
       var dualCard = DualHostStore.upsertWasm({
         serverUid: pc.serverUid,
         hostname: pc.hostname,

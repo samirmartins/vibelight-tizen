@@ -809,4 +809,12 @@ var MenuTranslations = [
   ["Invalid pairing response. Close and reopen the gateway, then retry.", "Resposta de pareamento inválida. Feche e reabra o gateway e tente de novo.", "Respuesta de emparejamiento no válida. Cierra y reabre el gateway e inténtalo de nuevo."],
   ["Pairing cancelled.", "Pareamento cancelado.", "Emparejamiento cancelado."],
   ["Gateway connection failed. Close and reopen the app, then retry.", "A conexão com o gateway falhou. Feche e reabra o app e tente de novo.", "Falló la conexión con el gateway. Cierra y reabre la app e inténtalo de nuevo."],
+  ["The chosen {0} cannot be streamed over WebRTC. Change it in Settings.", "O item escolhido ({0}) não pode ser transmitido por WebRTC. Mude em Configurações.", "La opción elegida ({0}) no se puede transmitir por WebRTC. Cámbiala en Configuración."],
+  ["This game is no longer available on the host.", "Este jogo não está mais disponível no host.", "Este juego ya no está disponible en el host."],
+  ["Not connected to this host. Use Refresh PC and library.", "Sem conexão com este host. Use Atualizar PC e biblioteca.", "Sin conexión con este host. Usa Actualizar PC y biblioteca."],
+  ["resolution", "resolução", "resolución"],
+  ["frame rate", "taxa de quadros", "tasa de fotogramas"],
+  ["video codec", "codec de vídeo", "códec de vídeo"],
+  ["audio", "áudio", "audio"],
+  ["settings", "configuração", "configuración"],
 ];

@@ -64,7 +64,9 @@ function remoteControllerHandler(e) {
     case tvKey.KEY_RED:
       // Terminate the connection
       if (isInGame === true) {
-        Module.stopStream();
+        // A WebRTC stream is ended by its own session; the WASM one by the native module.
+        if (typeof WebRtcBridge !== 'undefined' && WebRtcBridge.streamActive()) WebRtcBridge.stopWebRtcStream();
+        else Module.stopStream();
       }
       break;
     case tvKey.KEY_YELLOW:

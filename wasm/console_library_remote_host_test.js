@@ -1,0 +1,49 @@
+'use strict';
+// A host that is not a WASM PC (a WebRTC gateway, platform/webrtc-host.js) opens in the same Library: it is not in the
+// WASM host list, its games come from it, Play goes to it and not to the WASM launcher, and a host that moved is looked
+// for by its own means.
+const assert = require('assert');
+const { fixture } = require('./fixtures/console-library.cjs');
+
+(async () => {
+  const f = fixture(); await f.flush();
+  const played = [], started = [], followed = [];
+  const remote = {
+    external: true, serverUid: 'rtc-0123456789abcdef', hostname: 'Pixel 8', online: true, paired: true, currentGame: 0, ppkstr: '', _authenticatedOnline: true,
+    connect() { return remote.reachable === false ? Promise.reject(Object.assign(new Error('gone'), { unreachable: true })) : Promise.resolve('192.0.2.25'); },
+    getAppListWithCacheFlush() { return Promise.resolve([{ id: 1, title: 'Android Screen' }, { id: 2, title: 'A Game' }]); },
+    getBoxArt() { return Promise.resolve('data:image/png;base64,AAAA'); },
+    play(appId) { played.push(appId); return Promise.resolve({ status: 'started' }); }
+  };
+  const wasmStart = f.c.startGame;
+  f.c.startGame = function() { started.push([].slice.call(arguments)); return wasmStart.apply(this, arguments); };
+  let movedSearches = 0;
+  f.c.findMovedPc = () => { movedSearches++; };
+  f.c.WebRtcBridge = { followMovedHost(host, done) { followed.push(host.hostname); } };
+
+  assert.strictEqual(f.c.hosts[remote.serverUid], undefined, 'the host is not in the WASM host list');
+  await f.c.ConsoleLibrary.open(remote); await f.flush();
+  assert.ok(f.card(1) && f.card(2), 'its games are listed');
+  assert.strictEqual(f.node('libraryStatus').textContent.includes('2 games'), true, f.node('libraryStatus').textContent);
+
+  // Play goes to the host, never to the WASM launcher
+  f.c.ConsoleLibrary.select(2); f.c.ConsoleLibrary.accept(); await f.flush();
+  for (let i = 0; i < 5 && !played.length; i++) { f.node('libraryPlay').click(); await f.flush(); }
+  assert.deepStrictEqual(played, [2], 'Play reaches the host with the Library\'s numeric id');
+  assert.strictEqual(started.length, 0, 'the WASM launcher is not used for it');
+
+  // A host that cannot be reached is looked for through its own search, not the WASM one
+  f.suspend(); remote.reachable = false; f.c.isInGame = false;
+  await f.c.ConsoleLibrary.open(remote); await f.flush();
+  assert.strictEqual(movedSearches, 0, 'the WASM subnet search is not used');
+  assert.deepStrictEqual(followed, ['Pixel 8'], 'its own search is');
+
+  // The WASM PC of the fixture still works as before: it is in the list and Play reaches startGame
+  f.suspend(); f.c.isInGame = false;
+  await f.open(); await f.flush();
+  f.c.ConsoleLibrary.select(1);
+  for (let i = 0; i < 5 && !started.length; i++) { f.node('libraryPlay').click(); await f.flush(); }
+  assert.ok(started.length >= 1, 'a WASM PC still starts through startGame');
+  f.suspend();
+  console.log('console_library_remote_host_test: a WebRTC host opens in the Library, plays through itself and is searched by its own means PASS');
+})().catch(e => { console.error(e); process.exitCode = 1; });
