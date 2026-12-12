@@ -9,4 +9,4 @@ CACHE="${GRADLE_CACHE:-/tmp/vibelight-gradle-home}"
 mkdir -p "$CACHE"
 "$DOCKER" run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e GRADLE_USER_HOME=/gradle-home \
   -v "$CACHE":/gradle-home -v "$ROOT":/repo -w /repo/android-host/core vibelight-android-core:local \
-  gradle --no-daemon --console=plain "${@:-test}"
+  "${COMMAND:-gradle}" --no-daemon --console=plain "${@:-test}"

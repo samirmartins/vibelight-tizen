@@ -23,3 +23,12 @@ tasks.test {
     systemProperty("vibelight.repoRoot", rootDir.resolve("../..").canonicalPath)
     testLogging { exceptionFormat = TestExceptionFormat.FULL; showStandardStreams = false }
 }
+
+// The classpath of the test classes, for harness.sh: the TV's tests start the phone-side host without Gradle in the way.
+tasks.register("writeHarnessClasspath") {
+    dependsOn("testClasses")
+    doLast {
+        val files = sourceSets["test"].runtimeClasspath.files.filter { it.exists() }
+        layout.buildDirectory.file("harness.classpath").get().asFile.writeText(files.joinToString(":") { it.absolutePath })
+    }
+}
