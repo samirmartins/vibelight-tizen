@@ -19,12 +19,12 @@ class WebSocketServerTest {
     @Volatile private var last: WebSocketServer.Connection? = null
     private var server: WebSocketServer? = null
 
-    private fun start(maxMessage: Int = 1_048_576, maxConnections: Int = 16, echo: Boolean = true): Int {
+    private fun start(maxMessage: Int = 1_048_576, maxConnections: Int = 16, echo: Boolean = true, pingMs: Long = 15_000, idleMs: Long = 45_000): Int {
         val s = WebSocketServer(0, object : WebSocketServer.Listener {
             override fun onOpen(connection: WebSocketServer.Connection) { last = connection; opened.countDown() }
             override fun onText(connection: WebSocketServer.Connection, text: String) { received.add(text); if (echo) connection.sendText(text) }
             override fun onClose(connection: WebSocketServer.Connection) { closeCount.incrementAndGet(); closed.countDown() }
-        }, maxConnections, maxMessage)
+        }, maxConnections, maxMessage, pingIntervalMs = pingMs, idleTimeoutMs = idleMs)
         server = s
         return s.start()
     }
@@ -119,6 +119,23 @@ class WebSocketServerTest {
                 override fun onClose(connection: WebSocketServer.Connection) {}
             })
             try { second.start(); throw AssertionError("bound a busy port") } catch (_: java.io.IOException) { }
+        }
+    }
+
+    @Test fun aTvThatAnswersPingsStaysConnected() {
+        TestClient(start(pingMs = 150, idleMs = 600)).use { c ->
+            c.handshake(); val end = System.currentTimeMillis() + 1800; var pings = 0
+            while (System.currentTimeMillis() < end) { val f = c.receive(300); if (f?.opcode == 0x9) { pings++; c.sendFrame(0xA, f.payload) } }
+            assertTrue("pings were sent ($pings)", pings >= 3)
+            c.send("still connected"); assertEquals("still connected", c.receive()!!.text)
+        }
+    }
+
+    @Test fun aTvThatVanishesIsDroppedSoItsStreamDoesNotHoldThePhone() {
+        TestClient(start(pingMs = 150, idleMs = 500)).use { c ->
+            c.handshake(); assertTrue(opened.await(2, TimeUnit.SECONDS))
+            // Never answers: the Wi-Fi is gone as far as the phone can tell.
+            assertTrue(closed.await(4, TimeUnit.SECONDS)); assertEquals(1, closeCount.get())
         }
     }
 }

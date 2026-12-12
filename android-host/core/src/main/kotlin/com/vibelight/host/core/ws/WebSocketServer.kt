@@ -25,7 +25,10 @@ class WebSocketServer(
     private val listener: Listener,
     private val maxConnections: Int = 16,
     private val maxMessageBytes: Int = 1_048_576,
-    private val bindAddress: InetAddress? = null
+    private val bindAddress: InetAddress? = null,
+    /** A ping goes out this often; a connection that sent nothing (not even a pong) for [idleTimeoutMs] is dropped. */
+    private val pingIntervalMs: Long = 15_000,
+    private val idleTimeoutMs: Long = 45_000
 ) {
     interface Listener {
         fun onOpen(connection: Connection)
@@ -37,6 +40,7 @@ class WebSocketServer(
     class Connection internal constructor(private val socket: Socket, val id: Long) {
         private val closed = AtomicBoolean(false)
         private val writeLock = Any()
+        @Volatile internal var lastReceiveMs: Long = System.nanoTime() / 1_000_000
         /** Whatever the listener wants to keep with the connection. */
         @Volatile var attachment: Any? = null
         val isOpen: Boolean get() = !closed.get() && !socket.isClosed
@@ -60,6 +64,8 @@ class WebSocketServer(
 
         internal fun writePong(payload: ByteArray) = writeFrame(0xA, payload)
 
+        internal fun writePing() = writeFrame(0x9, ByteArray(0))
+
         private fun writeFrame(opcode: Int, payload: ByteArray) {
             try { synchronized(writeLock) { writeRaw(opcode, payload) } } catch (error: IOException) { markClosed(); throw error }
         }
@@ -80,6 +86,7 @@ class WebSocketServer(
     private val running = AtomicBoolean(false)
     private var server: ServerSocket? = null
     private var acceptThread: Thread? = null
+    private var liveness: java.util.concurrent.ScheduledExecutorService? = null
     private val nextId = AtomicLong(1)
     private val open = java.util.concurrent.ConcurrentHashMap.newKeySet<Connection>()
 
@@ -93,11 +100,24 @@ class WebSocketServer(
         } catch (error: IOException) { running.set(false); try { socket.close() } catch (_: Exception) { }; throw error }
         server = socket
         acceptThread = Thread({ acceptLoop(socket) }, "vibelight-ws-accept").also { it.isDaemon = true; it.start() }
+        // A TV that vanishes (Wi-Fi lost, powered off) leaves no close frame: pings find it, so its stream does not hold the phone.
+        liveness = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { Thread(it, "vibelight-ws-liveness").also { t -> t.isDaemon = true } }.also {
+            it.scheduleWithFixedDelay({ checkLiveness() }, pingIntervalMs, pingIntervalMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+        }
         return socket.localPort
+    }
+
+    private fun checkLiveness() {
+        val now = System.nanoTime() / 1_000_000
+        for (connection in snapshot()) {
+            if (now - connection.lastReceiveMs > idleTimeoutMs) { connection.close(1001); continue }
+            try { connection.writePing() } catch (_: IOException) { }
+        }
     }
 
     fun stop() {
         if (!running.compareAndSet(true, false)) return
+        liveness?.shutdownNow(); liveness = null
         try { server?.close() } catch (_: Exception) { }
         for (connection in snapshot()) connection.close(1001)
         acceptThread?.join(1000)
@@ -175,6 +195,7 @@ class WebSocketServer(
         var message: ByteArrayOutputStream? = null
         while (connection.isOpen) {
             val b0 = input.read(); if (b0 < 0) return
+            connection.lastReceiveMs = System.nanoTime() / 1_000_000
             val b1 = input.read(); if (b1 < 0) return
             val fin = b0 and 0x80 != 0
             if (b0 and 0x70 != 0) return connection.close(1002)
