@@ -456,7 +456,8 @@ struct LinuxGatewayUi::Impl {
         options.changed = [this] { apply(); };
         css = gtk_css_provider_new();
         gtk_style_context_add_provider_for_screen(gdk_screen_get_default(), GTK_STYLE_PROVIDER(css), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
-        g_object_set(gtk_settings_get_default(), "gtk-application-prefer-dark-theme", TRUE, nullptr);
+        // The Windows window has no fades; without them a screen is the same whenever it is looked at.
+        g_object_set(gtk_settings_get_default(), "gtk-application-prefer-dark-theme", TRUE, "gtk-enable-animations", FALSE, nullptr);
         window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
         style(window, {"vl"});
         gtk_window_set_title(GTK_WINDOW(window), "VibeLight WebRTC - Gateway");

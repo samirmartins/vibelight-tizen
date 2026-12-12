@@ -1,0 +1,9 @@
+# Runs the Windows gateway window under Wine on a virtual display, for photographing it.
+# Wine here is the distribution's ARM64 build with an ARM64 Windows build of the window (llvm-mingw); on an x86_64 machine
+# use the x86_64 llvm-mingw archive and target x86_64-w64-mingw32 in wine-capture.sh instead. No emulation is involved.
+FROM debian:trixie
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends wine wine64 xvfb xauth x11-apps imagemagick xdotool curl xz-utils \
+    ca-certificates fonts-dejavu-core fonts-liberation make cmake >/dev/null 2>&1; (wine --version) || true
+RUN curl -sL -o /tmp/llvm.tar.xz https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-20261202-ucrt-ubuntu-22.04-aarch64.tar.xz \
+    && mkdir -p /opt && tar -C /opt -xf /tmp/llvm.tar.xz && mv /opt/llvm-mingw-* /opt/llvm-mingw && rm /tmp/llvm.tar.xz
