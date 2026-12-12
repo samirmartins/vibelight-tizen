@@ -19,7 +19,10 @@ export class MemoryStorage{
 // scripts: file names under wasm/ in load order. globals: extra names the scripts expect.
 export function loadTv({scripts=[],globals={},storage=new MemoryStorage()}={}){
   const context={console,setTimeout,clearTimeout,setInterval,clearInterval,queueMicrotask,performance,URL,TextEncoder,TextDecoder,
-    WebSocket:globalThis.WebSocket,crypto:webcrypto,localStorage:storage,...globals};
+    WebSocket:globalThis.WebSocket,crypto:webcrypto,localStorage:storage,
+    // What a browser's window has and the gameplay input expects: frames and a gamepad list (no pad is plugged in).
+    requestAnimationFrame:callback=>setTimeout(()=>callback(performance.now()),16),cancelAnimationFrame:id=>clearTimeout(id),
+    navigator:{getGamepads:()=>[]},...globals};
   context.window=context;
   vm.createContext(context);
   vm.runInContext(read('platform/webrtc/webrtc-runtime.bundle.js'),context,{filename:'webrtc-runtime.bundle.js'});

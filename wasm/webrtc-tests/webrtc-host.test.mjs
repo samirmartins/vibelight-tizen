@@ -1,0 +1,86 @@
+// A paired WebRTC host seen the way the Library sees any PC (platform/webrtc-host.js): numeric ids that stay the same,
+// a connection, a games list, covers. Against the real phone-side host.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {loadTv,MemoryStorage} from './helpers/tv-env.mjs';
+import {harnessAvailable,startHarness} from './helpers/harness.mjs';
+
+const skip=!harnessAvailable&&'needs the android-host/core harness';
+const SCRIPTS=['platform/dual-host-store.js','platform/webrtc-pairing.js','platform/webrtc-host.js'];
+
+async function pairedEnv(host,storage=new MemoryStorage()){
+  await host.send('open-pairing');await host.send('auto approve');
+  const {context}=loadTv({scripts:SCRIPTS,storage});
+  const rt=context.VibeLightWebRtc,trust=new rt.TrustStore.TrustStore(context.localStorage);
+  const ui={probing(){},compare(i,go){go();},connecting(){},code(){},paired(){},failed(){},close(){}};
+  const flow=context.WebRtcPairing.create({runtime:rt,store:context.DualHostStore,trust,ui,canPair:()=>true});
+  const result=await flow.pair({address:'127.0.0.1',port:host.port});
+  assert.equal(result.status,'paired');
+  return {context,rt,trust,storage,store:context.DualHostStore,entry:context.DualHostStore.list()[0]};
+}
+const make=e=>e.context.WebRtcHost.create({runtime:e.rt,trust:e.trust,store:e.store,storage:e.context.localStorage,entry:e.entry});
+
+test('app ids are small positive numbers the Library can hold, different per app, and the same after a restart',{skip},async()=>{
+  const host=await startHarness();
+  try{
+    const e=await pairedEnv(host);
+    const first=make(e);await first.connect();
+    const list=await first.getAppListWithCacheFlush();
+    assert.equal(list.length,2);
+    for(const app of list){assert.ok(Number.isInteger(app.id)&&app.id>0&&app.id<=0xffffffff,String(app.id));assert.equal(typeof app.title,'string');}
+    assert.notEqual(list[0].id,list[1].id);assert.deepEqual(Array.from(list.map(a=>a.title)),['Android Screen','A Game']);
+    const restarted=make({...e,context:e.context}); // a new object over the same storage
+    await restarted.connect();
+    assert.deepEqual(Array.from((await restarted.getAppListWithCacheFlush()).map(a=>a.id)),Array.from(list.map(a=>a.id)));
+    assert.equal(first.appIdFor(list[1].id),'com.game');assert.equal(first.appIdFor(999999),null);
+    first.close();restarted.close();
+  }finally{await host.stop();}
+});
+
+test('it presents itself as a paired, online PC without a Wake-on-LAN address, once connected',{skip},async()=>{
+  const host=await startHarness();
+  try{
+    const e=await pairedEnv(host),h=make(e);
+    assert.equal(h.external,true);assert.equal(h.paired,true);assert.equal(h.online,false);assert.equal(h.hostname,'Harness Phone');
+    assert.match(h.serverUid,/^rtc-[0-9a-f]{16}$/);assert.equal(h.macAddress,'');
+    assert.equal(await h.connect(),'127.0.0.1');assert.equal(h.online,true);h.close();
+  }finally{await host.stop();}
+});
+
+test('covers come as data URLs; an app without a cover is a rejection the Library already handles',{skip},async()=>{
+  const host=await startHarness();
+  try{
+    const e=await pairedEnv(host),h=make(e);await h.connect();
+    const [screen,game]=await h.getAppListWithCacheFlush();
+    const url=await h.getBoxArt(game.id,{active:true},false,false);
+    assert.match(url,/^data:image\/png;base64,/);assert.equal(Buffer.from(url.split(',')[1],'base64').length,120000);
+    await assert.rejects(h.getBoxArt(screen.id,{active:true},false,false));
+    await assert.rejects(h.getBoxArt(game.id,{active:true},true,false),'cache-only means no network');
+    h.close();
+  }finally{await host.stop();}
+});
+
+test('a host that is gone is reported as unreachable, not as a broken credential',{skip},async()=>{
+  const host=await startHarness();
+  let e,h;
+  try{e=await pairedEnv(host);h=make(e);}finally{await host.stop();}
+  await assert.rejects(h.connect(),error=>error.unreachable===true);assert.equal(h.online,false);
+});
+
+test('a host that forgot this TV refuses the connection and the TV does not call it unreachable',{skip},async()=>{
+  const host=await startHarness();
+  try{
+    const e=await pairedEnv(host),h=make(e);
+    const id=(await host.send('tvs')).slice(4).split(':')[0];assert.equal(await host.send('revoke '+id),'OK');
+    await assert.rejects(h.connect(),error=>error.unreachable!==true);assert.equal(h.online,false);
+  }finally{await host.stop();}
+});
+
+test('the running app is reported so the Library can offer Resume',{skip},async()=>{
+  const host=await startHarness();
+  try{
+    const e=await pairedEnv(host),h=make(e);await h.connect();
+    const apps=await h.getAppListWithCacheFlush();assert.equal(h.currentGame,0);
+    assert.ok(apps.length);h.close();
+  }finally{await host.stop();}
+});

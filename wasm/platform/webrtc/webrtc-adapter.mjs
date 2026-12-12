@@ -14,6 +14,8 @@ import * as WebRtcMedia from './src/webrtc-media.mjs';
 import * as GatewayAddress from './src/gateway-address.mjs';
 import * as ConnectionErrors from './src/connection-errors.mjs';
 import * as NativeWebSocket from './src/native-websocket.mjs';
+import * as ControllerMapping from './src/controller-mapping.mjs';
+import * as Preferences from './src/preferences.mjs';
 
 export const WakeAdapter = {
   // Reuse the existing native WASM Wake-on-LAN bridge (wasm/wakeonlan.hpp)
@@ -41,6 +43,8 @@ const api = {
   GatewayAddress,
   ConnectionErrors,
   NativeWebSocket,
+  ControllerMapping,
+  Preferences,
   WakeAdapter
 };
 

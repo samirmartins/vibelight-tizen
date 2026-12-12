@@ -15,6 +15,29 @@
   });
 
   // wasm/platform/webrtc/src/preferences.mjs
+  var preferences_exports = {};
+  __export(preferences_exports, {
+    Preferences: () => Preferences,
+    defaults: () => defaults,
+    streamRequest: () => streamRequest
+  });
+
+  // wasm/platform/webrtc/src/bitrate-presets.mjs
+  var PRESETS = {
+    "854:480": { 30: 4, 60: 6, 90: 5, 120: 6, 144: 8 },
+    "1280:720": { 30: 10, 60: 15, 90: 12, 120: 15, 144: 18 },
+    "1920:1080": { 30: 20, 60: 30, 90: 25, 120: 30, 144: 35 },
+    "2560:1440": { 30: 40, 60: 50, 90: 50, 120: 60, 144: 70 },
+    "3840:2160": { 30: 60, 60: 80, 90: 100, 120: 120, 144: 140 }
+  };
+  function presetBitrate(resolution, frameRate) {
+    const row = PRESETS[resolution];
+    if (!row) return 10;
+    const value = row[String(frameRate)];
+    return value === void 0 ? null : value;
+  }
+
+  // wasm/platform/webrtc/src/preferences.mjs
   var defaults = Object.freeze({
     width: 1920,
     height: 1080,
@@ -34,6 +57,7 @@
     disableWarnings: false,
     frameDetails: false
   });
+  var key = "vibelight.webrtc.preferences.v1";
   var supportedKeys = [...Object.keys(defaults), "refreshRateX100"];
   var supported = (value) => value && Object.keys(value).every((name) => supportedKeys.includes(name));
   function valid(value) {
@@ -51,6 +75,46 @@
       "frameDetails"
     ].every((name) => typeof value[name] === "boolean");
   }
+  var OLD_DEFAULT_KBPS = { "2560:1440:30": 3e4, "2560:1440:60": 4e4, "3840:2160:30": 4e4, "3840:2160:60": 5e4 };
+  var BITRATE_DEFAULTS = 2;
+  var Preferences = class {
+    constructor(storage) {
+      this.storage = storage;
+    }
+    load() {
+      try {
+        const record2 = JSON.parse(this.storage.getItem(key));
+        if ((record2 == null ? void 0 : record2.version) === 1 && record2.value && typeof record2.value === "object" && !Array.isArray(record2.value)) {
+          const value = {
+            fullRange: false,
+            playHostAudio: false,
+            optimizeGames: true,
+            ipAddressFieldMode: false,
+            sortAppsDescending: false,
+            disableWarnings: false,
+            frameDetails: false,
+            ...record2.value
+          };
+          if (valid(value)) {
+            const old = OLD_DEFAULT_KBPS[`${value.width}:${value.height}:${value.fps}`];
+            if (record2.bitrateDefaults === BITRATE_DEFAULTS || old !== value.bitrateKbps) return value;
+            const moved = { ...value, bitrateKbps: Math.round(presetBitrate(`${value.width}:${value.height}`, value.fps) * 1e3) };
+            try {
+              this.storage.setItem(key, JSON.stringify({ version: 1, bitrateDefaults: BITRATE_DEFAULTS, value: moved }));
+            } catch (_) {
+            }
+            return moved;
+          }
+        }
+      } catch (_) {
+      }
+      return { ...defaults };
+    }
+    save(value) {
+      if (!valid(value) || !supported(value)) throw new Error("Invalid or unsupported preferences");
+      this.storage.setItem(key, JSON.stringify({ version: 1, bitrateDefaults: BITRATE_DEFAULTS, value: { ...value } }));
+    }
+  };
   function streamRequest(appId, value) {
     if (typeof appId !== "string" || !appId.length || appId.length > 256 || !valid(value) || !supported(value))
       throw new Error("Invalid stream request");
@@ -141,7 +205,7 @@
 
   // wasm/platform/webrtc/src/trust-store.mjs
   var endpoint2 = endpoint;
-  var key = "vibelight.webrtc.trust.v1";
+  var key2 = "vibelight.webrtc.trust.v1";
   var isHex = (value, length) => typeof value === "string" && new RegExp(`^[0-9a-f]{${length}}$`).test(value);
   function record(value) {
     if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).sort().join(",") !== "deviceId,fingerprint,host,port,token" || !Number.isInteger(value.port) || !isHex(value.fingerprint, 64) || !isHex(value.deviceId, 32) || !isHex(value.token, 64))
@@ -153,7 +217,7 @@
       this.storage = storage;
     }
     read() {
-      const raw = this.storage.getItem(key);
+      const raw = this.storage.getItem(key2);
       if (raw === null) return [];
       if (typeof raw !== "string" || raw.length > 49152) throw new Error("Invalid private gateway storage");
       const value = JSON.parse(raw);
@@ -172,15 +236,15 @@
       const trusted = record(value), next = this.read().filter((item) => item.fingerprint !== trusted.fingerprint);
       if (next.length >= 16) throw new Error("Gateway trust storage is full");
       next.push(trusted);
-      this.storage.setItem(key, JSON.stringify({ version: 1, gateways: next }));
+      this.storage.setItem(key2, JSON.stringify({ version: 1, gateways: next }));
       return trusted;
     }
     clear() {
-      this.storage.setItem(key, JSON.stringify({ version: 1, gateways: [] }));
+      this.storage.setItem(key2, JSON.stringify({ version: 1, gateways: [] }));
     }
     forget(fingerprint) {
       if (!isHex(fingerprint, 64)) throw new Error("Invalid gateway fingerprint");
-      this.storage.setItem(key, JSON.stringify({ version: 1, gateways: this.read().filter((item) => item.fingerprint !== fingerprint) }));
+      this.storage.setItem(key2, JSON.stringify({ version: 1, gateways: this.read().filter((item) => item.fingerprint !== fingerprint) }));
     }
   };
 
@@ -333,31 +397,31 @@
       } else if (message.type === "error" && message.requestType === "stop-host-session") {
         this.finishHostStop(new Error(message.message || "Could not close the game on the PC."));
       }
-      const key2 = message.type === "app-artwork" ? "art:" + message.appId : message.type;
-      const operation = this.pending.get(key2);
+      const key4 = message.type === "app-artwork" ? "art:" + message.appId : message.type;
+      const operation = this.pending.get(key4);
       if ((operation == null ? void 0 : operation.requestId) !== void 0 && message.type === "app-artwork") {
         try {
           const complete = collectArtwork(operation, message);
           if (!complete) return;
-          this.pending.delete(key2);
+          this.pending.delete(key4);
           this.clock.clearTimeout(operation.timer);
           operation.resolve(complete);
         } catch (_) {
-          this.pending.delete(key2);
+          this.pending.delete(key4);
           this.clock.clearTimeout(operation.timer);
           operation.reject(new Error("Invalid artwork transfer"));
         }
         return;
       }
       if (operation) {
-        this.pending.delete(key2);
+        this.pending.delete(key4);
         this.clock.clearTimeout(operation.timer);
         operation.resolve(message);
       }
       if (message.type === "error") {
-        for (const [key3, waiting] of this.pending) {
+        for (const [key5, waiting] of this.pending) {
           if (waiting.requestType !== message.requestType) continue;
-          this.pending.delete(key3);
+          this.pending.delete(key5);
           this.clock.clearTimeout(waiting.timer);
           waiting.reject(new Error(message.message || "Gateway request failed"));
         }
@@ -368,9 +432,9 @@
       if (!this.ready) return Promise.reject(new Error("Gateway is not authenticated"));
       return this.network.request("send", { text: JSON.stringify(message) });
     }
-    query(message, key2) {
+    query(message, key4) {
       if (!this.ready) return Promise.reject(new Error("Gateway is not authenticated"));
-      if (this.pending.has(key2)) return this.pending.get(key2).promise;
+      if (this.pending.has(key4)) return this.pending.get(key4).promise;
       let resolve, reject;
       const promise = new Promise((yes, no) => {
         resolve = yes;
@@ -379,14 +443,14 @@
       const operation = { resolve, reject, promise, requestType: message.type };
       if (message.requestId !== void 0) Object.assign(operation, { requestId: message.requestId, offset: 0, parts: [] });
       operation.timer = this.clock.setTimeout(() => {
-        if (this.pending.get(key2) !== operation) return;
-        this.pending.delete(key2);
+        if (this.pending.get(key4) !== operation) return;
+        this.pending.delete(key4);
         reject(new Error("Gateway request timed out"));
       }, 1e4);
-      this.pending.set(key2, operation);
+      this.pending.set(key4, operation);
       this.send(message).catch((error) => {
-        if (this.pending.get(key2) !== operation) return;
-        this.pending.delete(key2);
+        if (this.pending.get(key4) !== operation) return;
+        this.pending.delete(key4);
         this.clock.clearTimeout(operation.timer);
         reject(error);
       });
@@ -406,9 +470,9 @@
       return this.query(message, "art:" + appId);
     }
     cancelArtwork() {
-      for (const [key2, operation] of this.pending) {
+      for (const [key4, operation] of this.pending) {
         if (operation.requestType !== "get-app-artwork") continue;
-        this.pending.delete(key2);
+        this.pending.delete(key4);
         this.clock.clearTimeout(operation.timer);
         operation.reject(new Error("Artwork cancelled"));
       }
@@ -931,12 +995,12 @@
   });
 
   // wasm/platform/webrtc/src/compatibility.mjs
-  function hasOwn(value, key2) {
-    return Object.prototype.hasOwnProperty.call(value, key2);
+  function hasOwn(value, key4) {
+    return Object.prototype.hasOwnProperty.call(value, key4);
   }
   function objectFromEntries(entries) {
     const result = {};
-    for (const [key2, value] of entries) Object.defineProperty(result, key2, { value, writable: true, enumerable: true, configurable: true });
+    for (const [key4, value] of entries) Object.defineProperty(result, key4, { value, writable: true, enumerable: true, configurable: true });
     return result;
   }
 
@@ -1321,9 +1385,9 @@
       } catch (_) {
         throw new ConnectionError("discovery-response");
       }
-      const key2 = target.host + ":" + target.port;
-      if (!seen.has(key2)) {
-        seen.add(key2);
+      const key4 = target.host + ":" + target.port;
+      if (!seen.has(key4)) {
+        seen.add(key4);
         hosts.push({
           ...target,
           name: item.name.trim(),
@@ -1523,9 +1587,9 @@
     if (formats.length > 1) throw new Error("Duplicate codec parameters");
     const params = /* @__PURE__ */ new Map();
     for (const pair of ((_b = (_a = formats[0]) == null ? void 0 : _a.slice(prefix.length)) != null ? _b : "").split(";").filter(Boolean)) {
-      const [key2, ...rest] = pair.trim().split("=");
-      if (params.has(key2)) throw new Error("Duplicate codec parameter");
-      params.set(key2, rest.join("="));
+      const [key4, ...rest] = pair.trim().split("=");
+      if (params.has(key4)) throw new Error("Duplicate codec parameter");
+      params.set(key4, rest.join("="));
     }
     return { id, params };
   }
@@ -1568,7 +1632,7 @@
         coupled_streams: String(high ? 0 : n === 6 ? 2 : 3),
         channel_mapping: n === 6 ? "0,1,2,3,4,5" : "0,1,2,3,4,5,6,7"
       };
-      for (const [key2, value] of Object.entries(values)) if (selected2.params.get(key2) !== value)
+      for (const [key4, value] of Object.entries(values)) if (selected2.params.get(key4) !== value)
         throw new Error("TV did not accept the selected surround layout");
     }
   }
@@ -1588,7 +1652,7 @@
       lines.push(
         "a=recvonly",
         `a=rtpmap:${selected.id} multiopus/48000/${settings.audioChannels}`,
-        `a=fmtp:${selected.id} ` + [...selected.params].map(([key2, value2]) => key2 + "=" + value2).join(";")
+        `a=fmtp:${selected.id} ` + [...selected.params].map(([key4, value2]) => key4 + "=" + value2).join(";")
       );
       replaced = true;
       return prefix + lines.join("\r\n") + (value.endsWith("\r\n") ? "\r\n" : "");
@@ -1607,6 +1671,21 @@
   });
 
   // wasm/platform/webrtc/src/controller-mapping.mjs
+  var controller_mapping_exports = {};
+  __export(controller_mapping_exports, {
+    ControllerMapping: () => ControllerMapping,
+    assignMapping: () => assignMapping,
+    buttonNames: () => buttonNames,
+    controllerFamily: () => controllerFamily,
+    controllerState: () => controllerState,
+    families: () => families,
+    mappingDefaults: () => mappingDefaults,
+    mappingSources: () => mappingSources,
+    physicalButtons: () => physicalButtons,
+    physicalShortcut: () => physicalShortcut,
+    validMapping: () => validMapping
+  });
+  var key3 = "vibelight.webrtc.controller-mapping.v1";
   var buttonNames = Object.freeze([
     "Cross / A",
     "Circle / B",
@@ -1627,6 +1706,25 @@
     "PS / Guide"
   ]);
   var families = Object.freeze(["xbox", "playstation", "nintendo"]);
+  var identity = () => Array.from({ length: 17 }, (_, i) => i);
+  var mappingDefaults = () => ({ version: 2, profiles: objectFromEntries(families.map((family) => [family, { map: identity() }])) });
+  var trigger = (index) => index === 6 || index === 7;
+  function validMap(map) {
+    return Array.isArray(map) && map.length === 17 && map[16] === 16 && new Set(map).size === 17 && map.every((target, source) => Number.isInteger(target) && target >= 0 && target < 17 && trigger(source) === trigger(target));
+  }
+  function validMapping(value) {
+    return (value == null ? void 0 : value.version) === 2 && families.every((family) => {
+      var _a, _b;
+      return validMap((_b = (_a = value.profiles) == null ? void 0 : _a[family]) == null ? void 0 : _b.map);
+    });
+  }
+  function assignMapping(value, source, target, family = "xbox") {
+    if (!validMapping(value) || !families.includes(family) || !Number.isInteger(source) || !Number.isInteger(target) || source < 0 || source > 15 || target < 0 || target > 15 || trigger(source) !== trigger(target)) return false;
+    const map = value.profiles[family].map, other = map.indexOf(target), previous = map[source];
+    map[source] = target;
+    map[other] = previous;
+    return true;
+  }
   function controllerFamily(pad) {
     var _a;
     const id = String((_a = pad == null ? void 0 : pad.id) != null ? _a : "").toLowerCase();
@@ -1641,6 +1739,40 @@
     if (/nintendo|switch|joy-con|pro controller/.test(id)) return "nintendo";
     return null;
   }
+  var ControllerMapping = class {
+    constructor(storage, canEdit = () => true) {
+      this.storage = storage;
+      this.canEdit = canEdit;
+    }
+    load() {
+      try {
+        const value = JSON.parse(this.storage.getItem("vibelight.webrtc.controller-mapping.v2"));
+        if (validMapping(value)) return value;
+        const old = JSON.parse(this.storage.getItem(key3));
+        if ((old == null ? void 0 : old.version) === 1 && typeof old.enabled === "boolean" && validMap(old.map)) {
+          const value2 = mappingDefaults();
+          if (old.enabled) for (const family of families) value2.profiles[family].map = [...old.map];
+          return value2;
+        }
+      } catch (_) {
+      }
+      return mappingDefaults();
+    }
+    save(value) {
+      if (!this.canEdit() || !validMapping(value)) throw new Error("Mapping may only be saved in menus");
+      this.storage.setItem("vibelight.webrtc.controller-mapping.v2", JSON.stringify(value));
+    }
+    reset(value, family) {
+      if (!validMapping(value) || !families.includes(family)) return false;
+      value.profiles[family].map = identity();
+      return true;
+    }
+    session() {
+      const value = this.load();
+      if (families.every((family) => value.profiles[family].map.every((target, source) => target === source))) return null;
+      return Object.freeze(objectFromEntries(families.map((family) => [family, Object.freeze([...value.profiles[family].map])])));
+    }
+  };
   var indices = [0, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16];
   function mappingSources(map) {
     const sources = Array.from({ length: 17 }, (_, i) => i);
@@ -1699,8 +1831,8 @@
     if (!actuator) return null;
     const effects = actuator.effects ? Array.from(actuator.effects) : null;
     const dual = typeof actuator.pulse === "function" || typeof actuator.playEffect === "function" && (!effects || effects.includes("dual-rumble"));
-    const trigger = typeof actuator.playEffect === "function" && !!(effects == null ? void 0 : effects.includes("trigger-rumble"));
-    return dual || trigger ? { actuator, dual, trigger } : null;
+    const trigger2 = typeof actuator.playEffect === "function" && !!(effects == null ? void 0 : effects.includes("trigger-rumble"));
+    return dual || trigger2 ? { actuator, dual, trigger: trigger2 } : null;
   }
   var RumbleExecutor = class {
     constructor(clock = globalThis, now = () => performance.now()) {
@@ -1975,8 +2107,8 @@
       }
     }
     release() {
-      for (const key2 of new Set(this.keys.values())) try {
-        this.send({ type: "keyboard", key: key2, pressed: false, modifiers: 0 });
+      for (const key4 of new Set(this.keys.values())) try {
+        this.send({ type: "keyboard", key: key4, pressed: false, modifiers: 0 });
       } catch (_) {
       }
       if (this.held) try {
@@ -2005,7 +2137,7 @@
         target.addEventListener(type, fn, options);
         this.listeners.push(() => target.removeEventListener(type, fn, options));
       };
-      const key2 = (event) => {
+      const key4 = (event) => {
         var _a, _b;
         if (!this.running || this.composing || event.isComposing || event.keyCode === 229) return;
         if (isBackKey(event) && (event.key !== "Escape" || event.keyCode === 10009)) {
@@ -2020,22 +2152,22 @@
         if (!value) return;
         event.preventDefault();
         const pressed = event.type === "keydown";
-        const identity = event.code || String(value), wasHeld = this.keys.has(identity);
-        if (this.shortcutKeys.has(identity)) {
-          if (!pressed) this.shortcutKeys.delete(identity);
+        const identity2 = event.code || String(value), wasHeld = this.keys.has(identity2);
+        if (this.shortcutKeys.has(identity2)) {
+          if (!pressed) this.shortcutKeys.delete(identity2);
           return;
         }
         if (event.repeat && (!pressed || !wasHeld) || !pressed && !wasHeld) return;
         if (pressed && event.ctrlKey && event.altKey && event.shiftKey) {
           if (!wasHeld && (event.code === "KeyQ" || event.code === "KeyS")) {
-            this.shortcutKeys.add(identity);
+            this.shortcutKeys.add(identity2);
             this.onShortcut(event.code === "KeyQ" ? "disconnect" : "diagnostics");
             return;
           }
           this.waitModifiers = true;
         }
-        if (pressed) this.keys.set(identity, value);
-        else this.keys.delete(identity);
+        if (pressed) this.keys.set(identity2, value);
+        else this.keys.delete(identity2);
         if (!pressed && [...this.keys.values()].includes(value)) return;
         this.transmit({
           type: "keyboard",
@@ -2049,8 +2181,8 @@
           this.unlock();
         }
       };
-      listen(this.document, "keydown", key2);
-      listen(this.document, "keyup", key2);
+      listen(this.document, "keydown", key4);
+      listen(this.document, "keyup", key4);
       listen(this.document, "compositionstart", () => {
         if (this.running) {
           this.release();
@@ -2428,7 +2560,7 @@
             } else (_k = this.overlay) == null ? void 0 : _k.toggleStatistics();
           } else if (!shortcut) state.shortcut = null;
           const value = controllerState(pad, shortcut ? null : state.map, state.suppressed, shortcut ? null : state.sources);
-          if (!state.last || digitalKeys.some((key2) => value[key2] !== state.last[key2])) {
+          if (!state.last || digitalKeys.some((key4) => value[key4] !== state.last[key4])) {
             const event = { type: "gamepad-buttons", controllerId: state.id, seq: ++state.buttonSeq, buttons: value.buttons, startHeld: value.startHeld };
             if (state.ready) this.sendButtons(event);
             else {
@@ -2436,7 +2568,7 @@
               state.edges.push(event);
             }
           }
-          if (state.ready && (now - state.lastSent >= 50 || !state.last || analogKeys.some((key2) => value[key2] !== state.last[key2]))) {
+          if (state.ready && (now - state.lastSent >= 50 || !state.last || analogKeys.some((key4) => value[key4] !== state.last[key4]))) {
             if (analog.bufferedAmount <= 16384) {
               analog.send(JSON.stringify({
                 v: 2,
@@ -2554,7 +2686,7 @@
     }
     add(window2) {
       var _a, _b;
-      if (!window2 || !Number.isSafeInteger(window2.n) || window2.n <= 0 || !["sum", "max", "deviation", "late"].every((key2) => Number.isFinite(window2[key2]) && window2[key2] >= 0)) return;
+      if (!window2 || !Number.isSafeInteger(window2.n) || window2.n <= 0 || !["sum", "max", "deviation", "late"].every((key4) => Number.isFinite(window2[key4]) && window2[key4] >= 0)) return;
       this.n += window2.n;
       this.sum += window2.sum;
       this.max = Math.max((_a = this.max) != null ? _a : 0, window2.max);
@@ -2862,21 +2994,21 @@
     }
     merge(rows) {
       const [a, b] = rows.splice(0, 2), seconds = a.seconds + b.seconds, values = { seconds };
-      for (const key2 of ["decodedFps", "presentedFps", "bitrateMbps"])
-        values[key2] = Number.isFinite(a[key2]) && Number.isFinite(b[key2]) ? (a[key2] * a.seconds + b[key2] * b.seconds) / seconds : null;
+      for (const key4 of ["decodedFps", "presentedFps", "bitrateMbps"])
+        values[key4] = Number.isFinite(a[key4]) && Number.isFinite(b[key4]) ? (a[key4] * a.seconds + b[key4] * b.seconds) / seconds : null;
       rows.unshift(values);
     }
     fields() {
       const fields = {};
       for (const [prefix, rows] of [["first", this.first], ["last", this.last]]) {
-        for (const [key2, unit] of [["decodedFps", "fps"], ["presentedFps", "fps"], ["bitrateMbps", "Mbps"]]) {
+        for (const [key4, unit] of [["decodedFps", "fps"], ["presentedFps", "fps"], ["bitrateMbps", "Mbps"]]) {
           let sum = 0, seconds = 0;
-          for (const row of rows) if (Number.isFinite(row[key2])) {
-            sum += row[key2] * row.seconds;
+          for (const row of rows) if (Number.isFinite(row[key4])) {
+            sum += row[key4] * row.seconds;
             seconds += row.seconds;
           }
-          fields[prefix + key2[0].toUpperCase() + key2.slice(1)] = { value: seconds ? sum / seconds : null, unit, coverage: prefix + " 10 measured s" };
-          fields[prefix + key2[0].toUpperCase() + key2.slice(1) + "Seconds"] = { value: seconds, unit: "s", coverage: prefix + " 10 measured s" };
+          fields[prefix + key4[0].toUpperCase() + key4.slice(1)] = { value: seconds ? sum / seconds : null, unit, coverage: prefix + " 10 measured s" };
+          fields[prefix + key4[0].toUpperCase() + key4.slice(1) + "Seconds"] = { value: seconds, unit: "s", coverage: prefix + " 10 measured s" };
         }
         fields[prefix + "CoverageSeconds"] = { value: rows.reduce((sum, row) => sum + row.seconds, 0), unit: "s", coverage: prefix + " 10 measured s" };
       }
@@ -3828,6 +3960,8 @@
     GatewayAddress: gateway_address_exports,
     ConnectionErrors: connection_errors_exports,
     NativeWebSocket: native_websocket_exports,
+    ControllerMapping: controller_mapping_exports,
+    Preferences: preferences_exports,
     WakeAdapter
   };
   if (typeof globalThis !== "undefined") {

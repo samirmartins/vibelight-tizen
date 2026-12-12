@@ -7,7 +7,7 @@ import {FakeDocument,pairingPage} from './helpers/fake-dom.mjs';
 import {harnessAvailable,startHarness} from './helpers/harness.mjs';
 
 const skip=!harnessAvailable&&'needs the android-host/core harness';
-const SCRIPTS=['platform/dual-host-store.js','platform/dual-pairing.js','platform/webrtc-pairing.js','platform/transport-router.js','platform/webrtc-bridge.js'];
+const SCRIPTS=['platform/dual-host-store.js','platform/dual-pairing.js','platform/webrtc-pairing.js','platform/webrtc-host.js','platform/transport-router.js','platform/webrtc-bridge.js'];
 const FP1='a'.repeat(64),FP2='b'.repeat(64);
 const PT={'Continue':'Continuar','Cancel':'Cancelar','WASM (Default)':'WASM (Padrão)','Both (WASM + WebRTC)':'Ambos (WASM + WebRTC)'};
 const tick=(ms=0)=>new Promise(r=>setTimeout(r,ms));
