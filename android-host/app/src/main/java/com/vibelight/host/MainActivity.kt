@@ -180,12 +180,12 @@ class MainActivity : AppCompatActivity() {
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         fun fill() {
             list.removeAllViews()
-            for (row in AppCatalogModel.forPhone(installed, runtime.prefs.chosenApps, query, filter)) {
+            for (entry in AppCatalogModel.forPhone(installed, runtime.prefs.chosenApps, query, filter)) {
                 val toggle = Switch(this).apply {
-                    isChecked = row.shownOnTv
-                    setOnCheckedChangeListener { _, _ -> runtime.prefs.chosenApps = AppCatalogModel.toggled(installed, runtime.prefs.chosenApps, row.app.packageName) }
+                    isChecked = entry.shownOnTv
+                    setOnCheckedChangeListener { _, _ -> runtime.prefs.chosenApps = AppCatalogModel.toggled(installed, runtime.prefs.chosenApps, entry.app.packageName) }
                 }
-                list.addView(row(label(row.app.label, 15f).also { it.layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }, toggle).apply { setPadding(0, dp(4), 0, dp(4)) })
+                list.addView(row(label(entry.app.label, 15f).also { it.layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }, toggle).apply { setPadding(0, dp(4), 0, dp(4)) })
             }
         }
         search.addTextChangedListener(object : TextWatcher {

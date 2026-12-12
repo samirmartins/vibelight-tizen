@@ -5,6 +5,7 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.IBinder
 
 /** Keeps the host alive in the foreground while the phone sleeps in a pocket; the work itself lives in [HostRuntime]. */
@@ -15,8 +16,8 @@ class HostService : Service() {
         val runtime = HostRuntime.get(this)
         if (intent?.action == ACTION_STOP) { runtime.stop(); stopSelf(); return START_NOT_STICKY }
         var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-        // The microphone type is only allowed once the permission is granted; without it the stream carries no sound.
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        // The microphone type exists from Android 11 and is only allowed once the permission is granted; without it there is no sound.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         try { startForeground(Notifier.HOST_ID, runtime.notifier.host(runtime.address()), type) }
         catch (_: SecurityException) { stopSelf(); return START_NOT_STICKY }
         if (runtime.start() != StartResult.STARTED) { stopSelf(); return START_NOT_STICKY }
