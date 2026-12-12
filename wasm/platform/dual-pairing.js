@@ -42,7 +42,7 @@ var DualPairing = (function() {
 
     (Array.isArray(webrtcList) ? webrtcList : []).forEach(function(item) {
       if (!item || !item.address) return;
-      var c = ensure(item.address, item.hostname);
+      var c = ensure(item.address, item.hostname || item.name);
       if (!c) return;
       c.hasWebRtc = true;
       c.webrtc = Object.assign({ port: 8000, deviceKind: 'pc' }, item);
@@ -79,6 +79,9 @@ var DualPairing = (function() {
     return out;
   }
 
+  // WASM first (its PIN is the one every PC has), then WebRTC. Whatever happened is reported: a half-done pairing is never
+  // hidden, and a failure on the second never undoes the first.
+  //   status 'both' | 'wasm-only' (code says why WebRTC did not pair) | 'wasm-failed' (WebRTC was not attempted)
   function runDualPair(hooks) {
     if (!hooks || typeof hooks.pairWasm !== 'function' || typeof hooks.pairWebRtc !== 'function') {
       return Promise.reject(new Error('Missing pairing hooks'));
@@ -86,8 +89,19 @@ var DualPairing = (function() {
     return Promise.resolve().then(function() {
       return hooks.pairWasm();
     }).then(function(wasmResult) {
-      return Promise.resolve(hooks.pairWebRtc()).then(function(webrtcResult) {
-        return { wasm: wasmResult, webrtc: webrtcResult };
+      return wasmResult || null;
+    }, function() {
+      return null;
+    }).then(function(wasmResult) {
+      if (!wasmResult) return { status: 'wasm-failed', wasm: null, webrtc: null, code: 'wasm-failed' };
+      return Promise.resolve().then(function() {
+        return hooks.pairWebRtc();
+      }).then(function(webrtcResult) {
+        if (webrtcResult && webrtcResult.status === 'paired') return { status: 'both', wasm: wasmResult, webrtc: webrtcResult };
+        var cancelled = !webrtcResult || webrtcResult.status === 'cancelled';
+        return { status: 'wasm-only', wasm: wasmResult, webrtc: null, code: cancelled ? 'cancelled' : String(webrtcResult.code || 'pairing-response') };
+      }, function() {
+        return { status: 'wasm-only', wasm: wasmResult, webrtc: null, code: 'pairing-response' };
       });
     });
   }

@@ -42,19 +42,53 @@ const DualPairing = ctx.DualPairing;
   assert.strictEqual(DualPairing.decideFlow({ hasWasm: false, hasWebRtc: false }), 'none');
 }
 
-// 3. Sequential dual-sync pairing runs WASM first, then WebRTC
-{
-  const order = [];
-  DualPairing.runDualPair({
-    pairWasm: () => { order.push('wasm'); return Promise.resolve({ serverUid: 'u1' }); },
-    pairWebRtc: () => { order.push('webrtc'); return Promise.resolve({ gatewayId: 'g1' }); }
-  }).then(result => {
-    assert.deepStrictEqual(order, ['wasm', 'webrtc']);
-    assert.strictEqual(result.wasm.serverUid, 'u1');
-    assert.strictEqual(result.webrtc.gatewayId, 'g1');
-    console.log('dual_pairing_test: candidate merge, direct-flow rules, WASM default and sequential dual-sync PASS');
-  }).catch(err => {
-    console.error(err);
-    process.exit(1);
-  });
-}
+// 3. Dual-sync pairing: WASM first, then WebRTC; every outcome is reported, a half-done pairing is never hidden
+(async () => {
+  const run = (wasm, webrtc, order = []) => DualPairing.runDualPair({
+    pairWasm: () => { order.push('wasm'); return wasm(); },
+    pairWebRtc: () => { order.push('webrtc'); return webrtc(); }
+  }).then(r => JSON.parse(JSON.stringify(r)));
+
+  // both succeed, in order
+  let order = [];
+  let r = await run(() => Promise.resolve({ serverUid: 'u1' }), () => Promise.resolve({ status: 'paired', record: { id: 'h' } }), order);
+  assert.deepStrictEqual(order, ['wasm', 'webrtc']);
+  assert.strictEqual(r.status, 'both'); assert.strictEqual(r.wasm.serverUid, 'u1'); assert.strictEqual(r.webrtc.record.id, 'h');
+
+  // WASM fails or is cancelled: WebRTC is never attempted
+  for (const wasm of [() => Promise.reject(new Error('pin')), () => Promise.resolve(null), () => Promise.resolve(false)]) {
+    order = [];
+    r = await run(wasm, () => Promise.resolve({ status: 'paired' }), order);
+    assert.deepStrictEqual(order, ['wasm']); assert.strictEqual(r.status, 'wasm-failed'); assert.strictEqual(r.webrtc, null);
+  }
+
+  // WASM paired, WebRTC failed: the WASM pairing stays and the failure is reported with its code, so a retry can be offered
+  r = await run(() => Promise.resolve({ serverUid: 'u1' }), () => Promise.resolve({ status: 'failed', code: 'pairing-denied' }));
+  assert.strictEqual(r.status, 'wasm-only'); assert.strictEqual(r.code, 'pairing-denied'); assert.strictEqual(r.wasm.serverUid, 'u1');
+
+  // WASM paired, WebRTC cancelled by the owner: not an error
+  r = await run(() => Promise.resolve({ serverUid: 'u1' }), () => Promise.resolve({ status: 'cancelled' }));
+  assert.strictEqual(r.status, 'wasm-only'); assert.strictEqual(r.code, 'cancelled');
+
+  // WebRTC throws instead of reporting: still the same outcome, never an unhandled rejection
+  r = await run(() => Promise.resolve({ serverUid: 'u1' }), () => Promise.reject(new Error('boom')));
+  assert.strictEqual(r.status, 'wasm-only'); assert.strictEqual(r.code, 'pairing-response');
+
+  // missing hooks are refused up front
+  await assert.rejects(DualPairing.runDualPair({}), /Missing pairing hooks/);
+
+  // 4. The selector's choices are translation keys (the English text), WASM first and recommended, in the order shown
+  const both = DualPairing.modeOptions({ hasWasm: true, hasWebRtc: true });
+  assert.deepStrictEqual(Array.from(both.map(o => o.label)), ['WASM (Default)', 'WebRTC', 'Both (WASM + WebRTC)']);
+  assert.deepStrictEqual(Array.from(both.map(o => o.recommended)), [true, false, false]);
+  assert.strictEqual(DualPairing.modeOptions({ hasWasm: false, hasWebRtc: true })[0].recommended, true);
+
+  // 5. Discovery results join by address; a gateway's own identity (fingerprint) is carried, not guessed
+  const merged = DualPairing.mergeCandidates([{ address: '192.0.2.10', hostname: 'PC' }], [{ address: '192.0.2.10', port: 8000, name: 'Gaming PC', deviceKind: 'pc', fingerprint: 'a'.repeat(64) }]);
+  assert.strictEqual(merged.length, 1); assert.strictEqual(merged[0].webrtc.fingerprint, 'a'.repeat(64)); assert.strictEqual(merged[0].hostname, 'PC');
+  const gatewayOnly = DualPairing.mergeCandidates([], [{ address: '192.0.2.25', port: 8000, name: 'Pixel 8', deviceKind: 'android', fingerprint: 'b'.repeat(64) }]);
+  assert.strictEqual(gatewayOnly[0].hostname, 'Pixel 8', 'the gateway\'s own name is used when it is the only one that answered');
+  assert.strictEqual(gatewayOnly[0].deviceKind, 'android');
+
+  console.log('dual_pairing_test: candidate merge, direct-flow rules, WASM default, partial-failure outcomes and translation-key labels PASS');
+})().catch(err => { console.error(err); process.exit(1); });
