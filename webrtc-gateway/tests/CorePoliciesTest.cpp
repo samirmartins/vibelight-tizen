@@ -4,7 +4,7 @@
 #include "gateway/WindowsStartupPreferences.h"
 #include "gateway/SignalingConfiguration.h"
 #include "gateway/GatewayArguments.h"
-#include "../../shared/discovery.hpp"
+#include "discovery.hpp"
 
 #include <atomic>
 #include <iostream>

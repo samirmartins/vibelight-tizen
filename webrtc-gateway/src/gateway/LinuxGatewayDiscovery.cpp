@@ -66,7 +66,7 @@ bool LinuxGatewayDiscovery::start(std::string name, std::chrono::milliseconds li
 
 void LinuxGatewayDiscovery::stop()
 {
-    if (stopPipe_[1] >= 0) { const char byte = 0; (void)::write(stopPipe_[1], &byte, 1); }
+    if (stopPipe_[1] >= 0) { const char byte = 0; const ssize_t written = ::write(stopPipe_[1], &byte, 1); (void)written; }
     if (thread_.joinable()) thread_.join();
     for (int* descriptor : {&socket_, &stopPipe_[0], &stopPipe_[1]})
         if (*descriptor >= 0) { ::close(*descriptor); *descriptor = -1; }

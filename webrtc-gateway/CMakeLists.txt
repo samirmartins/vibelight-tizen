@@ -56,7 +56,7 @@ if(BUILD_TESTING)
 endif()
 
 if(BUILD_TESTING)
-    target_include_directories(CorePoliciesTest PRIVATE third_party/libdatachannel/include)
+    target_include_directories(CorePoliciesTest PRIVATE third_party/libdatachannel/include shared)
     target_include_directories(VideoBufferOwnershipTest PRIVATE third_party/libdatachannel/include)
     target_compile_definitions(VideoBufferOwnershipTest PRIVATE RTC_STATIC)
     set(protocol_configuration_sources
@@ -121,6 +121,14 @@ if(VIBELIGHT_BUILD_LINUX_HOST)
         VIBELIGHT_RELEASE_REPOSITORY="samirmartins/vibelight-tizen" VIBELIGHT_CANDIDATE_LABEL="")
     target_link_libraries(vibelight_gateway_linux PRIVATE vg_host_control vg_webrtc PkgConfig::GTK3 Threads::Threads)
     target_link_options(vibelight_gateway_linux PRIVATE -Wl,--wrap=udp_sendto -Wl,--wrap=SSL_set_tlsext_use_srtp)
+    if(BUILD_TESTING)
+        add_executable(LinuxPlatformTest tests/LinuxPlatformTest.cpp src/gateway/LinuxGatewayDiscovery.cpp
+            src/gateway/LinuxStartupSettings.cpp src/platform/LinuxPlatformPolicy.cpp)
+        target_include_directories(LinuxPlatformTest PRIVATE src shared)
+        target_link_libraries(LinuxPlatformTest PRIVATE vg_core Threads::Threads)
+        add_test(NAME LinuxPlatform COMMAND LinuxPlatformTest)
+        set_tests_properties(LinuxPlatform PROPERTIES TIMEOUT 60)
+    endif()
 endif()
 
 if(VIBELIGHT_BUILD_WINDOWS_HOST)

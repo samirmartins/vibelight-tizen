@@ -101,6 +101,7 @@ constexpr Row Rows[] = {
     {"LINUX", "LINUX", "LINUX"},
     {"Start with the desktop session", "Iniciar com a sessão da área de trabalho", "Iniciar con la sesión de escritorio"},
     {"Start minimized", "Iniciar minimizado", "Iniciar minimizado"},
+    {"The gateway starts when you sign in to the desktop.", "O gateway inicia quando você entra na área de trabalho.", "El gateway se inicia al entrar en el escritorio."},
     {"Not available in this Linux build yet.", "Ainda não disponível nesta versão para Linux.", "Todavía no disponible en esta versión para Linux."},
     {"Start with Windows", "Iniciar com o Windows", "Iniciar con Windows"},
     {"The gateway waits in the tray, ready for the TV.", "O gateway espera na bandeja, pronto para a TV.", "El gateway espera en la bandeja, listo para la TV."},

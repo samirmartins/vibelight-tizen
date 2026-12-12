@@ -17,7 +17,7 @@ rm -f "$ROOT/build/window-check/"*.png
 set -e
 cd /tmp
 g++ -std=c++20 -O1 -I/src/src -I/src/shared -I/src/third_party/json/single_include \
-  /src/tests/LinuxGatewayUiSnapshot.cpp /src/src/gateway/LinuxGatewayUi.cpp /src/src/gateway/HostWindowController.cpp \
+  /src/tests/LinuxGatewayUiSnapshot.cpp /src/src/gateway/LinuxGatewayUi.cpp /src/src/gateway/HostWindowController.cpp /src/src/gateway/LinuxTvApproval.cpp \
   /src/src/gateway/HostViewModel.cpp /src/src/gateway/HostText.cpp /src/src/gateway/HostWindowLayout.cpp /src/src/gateway/HostWindowStyle.cpp \
   /src/src/gateway/ThemePalette.cpp /src/src/gateway/TvLabels.cpp /src/src/gateway/UiPreferences.cpp /src/src/gateway/PrivateRuntimeFile.cpp \
   $(pkg-config --cflags --libs gtk+-3.0) -lcrypto -lpthread -o snapshot

@@ -274,7 +274,7 @@ int main() {
             sameText(rig.at(Notice).text, "Gateway ready on port 8000. Pair with Sunshine, then choose Pair a TV.", "the status is back");
             require(rig.at(PairingButton).enabled, "controls are back");
         }
-        // The startup switches: real on Windows, unavailable on Linux.
+        // The startup switches: real on Windows; on Linux only the start-up switch (no tray).
         {
             Rig windows;
             sameText(windows.at(WindowsLabel).text, "WINDOWS", "Windows card label");
@@ -285,13 +285,18 @@ int main() {
             require(on.at(StartupToggle).toggle == true && on.at(MinimizedToggle).toggle == true, "switches follow the saved options");
             on.controller->command(StartupToggle);
             sameText(on.actions.back().second, "{\"startMinimized\":true,\"startWithWindows\":false}", "startup request");
-            Rig linux(ready(), System::Linux);
-            sameText(linux.at(WindowsLabel).text, "LINUX", "Linux card label");
-            sameText(linux.at(StartupText).text, "Start with the desktop session", "Linux startup text");
-            sameText(linux.at(StartupHint).text, "Not available in this Linux build yet.", "Linux hint");
-            require(!linux.at(StartupToggle).enabled && !linux.at(MinimizedToggle).enabled, "Linux switches are off");
-            linux.controller->command(StartupToggle);
-            require(linux.actions.empty(), "a Linux switch does nothing");
+            auto saved2 = ready(); saved2.startWithWindows = false; saved2.startMinimized = false;
+            Rig desktop(saved2, System::Linux);
+            sameText(desktop.at(WindowsLabel).text, "LINUX", "Linux card label");
+            sameText(desktop.at(StartupText).text, "Start with the desktop session", "Linux startup text");
+            sameText(desktop.at(StartupHint).text, "The gateway starts when you sign in to the desktop.", "Linux startup hint");
+            sameText(desktop.at(TrayHint).text, "Not available in this Linux build yet.", "Linux tray hint");
+            require(desktop.at(StartupToggle).enabled && desktop.at(StartupToggle).toggle == false, "the Linux start-up switch works");
+            require(!desktop.at(MinimizedToggle).enabled, "there is no tray on Linux, so start minimized stays off");
+            desktop.controller->command(MinimizedToggle);
+            require(desktop.actions.empty(), "the minimized switch does nothing on Linux");
+            desktop.controller->command(StartupToggle);
+            sameText(desktop.actions.back().second, "{\"startMinimized\":false,\"startWithWindows\":true}", "Linux start-up request");
         }
         // Closing while an action runs waits for it, then quits.
         {

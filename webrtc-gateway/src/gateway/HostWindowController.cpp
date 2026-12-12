@@ -117,15 +117,17 @@ void Controller::render()
     set(SettingsNote, t("Changes apply at once."));
     if (onLinux) {
         set(WindowsLabel, t("LINUX"));
-        set(StartupText, t("Start with the desktop session")); set(StartupHint, t(LinuxNote));
+        set(StartupText, t("Start with the desktop session")); set(StartupHint, t("The gateway starts when you sign in to the desktop."));
         set(MinimizedText, t("Start minimized")); set(TrayHint, t(LinuxNote));
     } else {
         set(WindowsLabel, t("WINDOWS"));
         set(StartupText, t("Start with Windows")); set(StartupHint, t("The gateway waits in the tray, ready for the TV."));
         set(MinimizedText, t("Start minimized to tray")); set(TrayHint, t("Closing the window keeps the gateway in the tray. Use Exit to close it."));
     }
-    at(StartupToggle).toggle = !onLinux && view_.startWithWindows; at(MinimizedToggle).toggle = !onLinux && view_.startMinimized;
-    for (int id : {StartupToggle, MinimizedToggle}) at(id).enabled = !onLinux && !working && view_.startupEditable;
+    // Linux has no tray yet, so only the start-up switch works there.
+    at(StartupToggle).toggle = view_.startWithWindows; at(MinimizedToggle).toggle = !onLinux && view_.startMinimized;
+    at(StartupToggle).enabled = !working && view_.startupEditable;
+    at(MinimizedToggle).enabled = !onLinux && !working && view_.startupEditable;
     set(LanguageText, t("Language")); at(LanguageList).enabled = !working;
     set(ThemeText, t("Theme")); at(ThemeList).enabled = !working;
     {
@@ -344,7 +346,7 @@ void Controller::command(int id, const std::string& field)
         return;
     }
     if (id == StartupToggle || id == MinimizedToggle) {
-        if (options_.system == System::Linux) return;
+        if (id == MinimizedToggle && options_.system == System::Linux) return;
         const bool startup = id == StartupToggle ? !view_.startWithWindows : view_.startWithWindows;
         const bool minimized = id == MinimizedToggle ? !view_.startMinimized : view_.startMinimized;
         run(HostAction::SaveStartup, nlohmann::json{{"startWithWindows", startup}, {"startMinimized", minimized}}.dump());

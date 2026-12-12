@@ -47,6 +47,8 @@ int main() {
         require(text(Language::PtBr, "Start with the desktop session") == "Iniciar com a sessão da área de trabalho", "Linux startup, Portuguese");
         require(text(Language::Es, "Start with the desktop session") == "Iniciar con la sesión de escritorio", "Linux startup, Spanish");
         require(text(Language::PtBr, "Start minimized") == "Iniciar minimizado" && text(Language::Es, "Start minimized") == "Iniciar minimizado", "Linux minimized");
+        require(text(Language::PtBr, "The gateway starts when you sign in to the desktop.") == "O gateway inicia quando você entra na área de trabalho.", "Linux startup hint, Portuguese");
+        require(text(Language::Es, "The gateway starts when you sign in to the desktop.") == "El gateway se inicia al entrar en el escritorio.", "Linux startup hint, Spanish");
         require(text(Language::PtBr, "Not available in this Linux build yet.") == "Ainda não disponível nesta versão para Linux.", "Linux notice, Portuguese");
         require(text(Language::Es, "Not available in this Linux build yet.") == "Todavía no disponible en esta versión para Linux.", "Linux notice, Spanish");
         require(text(Language::PtBr, "A sentence the table does not know") == "A sentence the table does not know", "Unknown text stays");
