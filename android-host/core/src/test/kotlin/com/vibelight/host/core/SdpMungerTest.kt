@@ -113,4 +113,12 @@ class SdpMungerTest {
         val video = section(SdpMunger.forTv(offer, settings(), adjustLevel = false), "video")
         assertTrue(video.filter { "profile-level-id" in it }.map { it.substringAfter("profile-level-id=").take(6) }.all { it.endsWith("1f") })
     }
+
+    @Test fun recognisesThePlayoutDelayExtensionInTheTvsAnswer() {
+        val answer = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=mid:0\r\nm=video 9 UDP/TLS/RTP/SAVPF 102\r\na=extmap:5 http://www.webrtc.org/experiments/rtp-hdrext/playout-delay\r\na=mid:1\r\n"
+        assertTrue(SdpMunger.playoutDelayNegotiated(answer))
+        assertFalse("in the audio section it does not count", SdpMunger.playoutDelayNegotiated(answer.replace("m=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=mid:0", "m=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=extmap:5 http://www.webrtc.org/experiments/rtp-hdrext/playout-delay\r\na=mid:0").replace("a=extmap:5 http://www.webrtc.org/experiments/rtp-hdrext/playout-delay\r\na=mid:1", "a=mid:1")))
+        assertTrue(SdpMunger.playoutDelayNegotiated(answer.replace("extmap:5 ", "extmap:5/sendrecv ")))
+        assertFalse(SdpMunger.playoutDelayNegotiated("v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 102\r\na=mid:1\r\n")); assertFalse(SdpMunger.playoutDelayNegotiated(""))
+    }
 }

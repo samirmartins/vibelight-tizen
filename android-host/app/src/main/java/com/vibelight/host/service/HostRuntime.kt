@@ -59,6 +59,7 @@ class HostRuntime private constructor(private val app: Context) {
 
     lateinit var catalog: AndroidAppCatalog; private set
     private var endpoint: GatewayEndpoint? = null
+    private var mediaEngine: MediaEngine? = null
     private var server: WebSocketServer? = null
     private var discovery: LanDiscoveryServer? = null
     private var wifiLock: WifiManager.WifiLock? = null
@@ -89,6 +90,7 @@ class HostRuntime private constructor(private val app: Context) {
                     engine.start(appId, settings, sink)
                 }
             }
+            mediaEngine = launching
             val approver = PairingApprover { code, valid, shown, decide ->
                 prompt = PairingPrompt(code, valid) { allowed -> prompt = null; notifier.cancelPairing(); decide(allowed); changed() }
                 notifier.pairingRequest(); changed(); shown(); true
@@ -102,6 +104,9 @@ class HostRuntime private constructor(private val app: Context) {
     fun removeListener(listener: () -> Unit) { listeners.remove(listener) }
 
     private fun changed() { for (listener in listeners) try { listener() } catch (_: Exception) { } }
+
+    /** The phone was turned or resized: a running capture follows. */
+    fun screenChanged() { mediaEngine?.screenChanged() }
 
     fun grantCapture(data: Intent) { projectionData = data; gate.grant() }
 

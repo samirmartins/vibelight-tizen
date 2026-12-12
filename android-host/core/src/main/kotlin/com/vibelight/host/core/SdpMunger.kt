@@ -17,6 +17,12 @@ object SdpMunger {
     }
 
     /** [adjustLevel] false leaves profile-level-id as libwebrtc wrote it (the fallback if the stack refuses the rewritten level). */
+    /** True when the TV's answer maps the playout-delay extension in its video section (what the TV's own facts check says). */
+    fun playoutDelayNegotiated(answer: String): Boolean {
+        val video = Regex("m=video [\\s\\S]*?(?=\\r?\\nm=|$)").find(answer)?.value ?: return false
+        return Regex("^a=extmap:\\d+(?:/\\w+)? " + Regex.escape(PLAYOUT_DELAY) + "\\s*$", RegexOption.MULTILINE).containsMatchIn(video)
+    }
+
     fun forTv(sdp: String, settings: StreamSettings, adjustLevel: Boolean = true): String {
         val lines = sdp.replace("\r\n", "\n").split("\n").dropLastWhile { it.isEmpty() }
         val firstMedia = lines.indexOfFirst { it.startsWith("m=") }

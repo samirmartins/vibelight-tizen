@@ -116,4 +116,13 @@ class ProtocolTest {
         assertEquals("start-session", Protocol.error("start-session", "session-active", "x").getString("requestType"))
         assertTrue(Protocol.parseObject(JSONObject().put("version", 1).toString()).has("version"))
     }
+
+    @Test fun diagnosticMessagesCarryExactlyWhatTheTvValidates() {
+        val stats = Protocol.hostStats(120, 4.04, 9.96)
+        assertEquals(5, stats.length()); assertEquals(120, stats.getInt("frames")); assertEquals(4.0, stats.getDouble("processingMeanMs"), 0.0001); assertEquals(10.0, stats.getDouble("processingMaxMs"), 0.0001)
+        assertTrue("the maximum never falls below the mean", Protocol.hostStats(1, 7.0, 3.0).getDouble("processingMaxMs") >= 7.0)
+        assertEquals("poor", Protocol.connectionStatus(true).getString("state")); assertEquals("okay", Protocol.connectionStatus(false).getString("state"))
+        val facts = Protocol.mediaFacts(true, "marked"); assertEquals(4, facts.length()); assertEquals("not-applied", Protocol.mediaFacts(false, "whatever").getString("networkPriority"))
+        try { Protocol.hostStats(0, 1.0, 1.0); fail() } catch (_: IllegalArgumentException) { }
+    }
 }

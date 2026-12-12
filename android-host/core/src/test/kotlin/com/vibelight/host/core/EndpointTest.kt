@@ -238,6 +238,7 @@ class EndpointTest {
             val id = seen[2].getLong("sessionId"); assertTrue(id > 0); assertEquals(id, seen[3].getLong("sessionId")); assertEquals("0", seen[3].getString("mid"))
             c.send("""{"version":1,"type":"answer","sessionId":$id,"sdp":"v=0 answer"}""")
             val streaming = c.receiveJson()!!; assertEquals("streaming", streaming.getString("state")); assertEquals(id, streaming.getLong("sessionId"))
+            assertEquals("media-facts", c.receiveJson()!!.getString("type"))
             c.send("""{"version":1,"type":"candidate","sessionId":$id,"candidate":"candidate:9","mid":"1"}""")
             c.send("""{"version":1,"type":"stop-session"}""")
             val idle = c.receiveJson()!!; assertEquals("idle", idle.getString("state"))
@@ -313,6 +314,35 @@ class EndpointTest {
             r.pairing.close() // the owner closes pairing
             assertNotNull(pending)
             assertFalse("approving a closed window gives no credential", r.pairing.approve(1, pending.getString("requestId")) != null)
+        }
+    }
+
+    private val answerWithPlayout = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=mid:0\r\nm=video 9 UDP/TLS/RTP/SAVPF 102\r\na=extmap:5 http://www.webrtc.org/experiments/rtp-hdrext/playout-delay\r\na=mid:1\r\n"
+
+    @Test fun tellsTheTvWhatItsAnswerNegotiatedOnceAfterAcceptingIt() {
+        val r = rig(); val credential = r.pairTv()
+        r.ready(credential).use { c ->
+            c.send(start("1")); val seen = (1..4).map { c.receiveJson()!! }; val id = seen[2].getLong("sessionId")
+            c.send(JSONObject().put("version", 1).put("type", "answer").put("sessionId", id).put("sdp", answerWithPlayout))
+            val types = (1..2).map { c.receiveJson()!! }
+            val facts = types.single { it.getString("type") == "media-facts" }
+            assertTrue(facts.getBoolean("playoutDelayNegotiated")); assertEquals("not-applied", facts.getString("networkPriority")); assertEquals(4, facts.length())
+        }
+    }
+
+    @Test fun forwardsEncodeStatsAndConnectionQualityOnlyToTheStreamingTv() {
+        val r = rig(); val credential = r.pairTv()
+        r.client().use { spy ->
+            spy.receiveJson()
+            r.ready(credential).use { c ->
+                c.send(start("1")); repeat(4) { c.receiveJson() }
+                r.media.sink!!.hostStats(120, 4.2, 9.0); r.media.sink!!.connection(true)
+                val stats = c.receiveJson()!!; val quality = c.receiveJson()!!
+                assertEquals("host-stats", stats.getString("type")); assertEquals(120, stats.getInt("frames")); assertEquals("connection-status", quality.getString("type")); assertEquals("poor", quality.getString("state"))
+                assertNull("the spy sees nothing", spy.receiveJson(500))
+                c.send("""{"version":1,"type":"stop-session"}"""); c.receiveJson()
+                r.media.sink!!.hostStats(10, 1.0, 1.0); assertNull("nothing after the stream ended", c.receiveJson(500))
+            }
         }
     }
 }

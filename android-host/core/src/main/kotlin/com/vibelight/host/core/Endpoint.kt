@@ -30,6 +30,10 @@ interface MediaSink {
     /** The first media is flowing to the TV. */
     fun streaming()
     fun failed(reason: String)
+    /** The encode time over the last window; the TV shows it in its diagnosis. */
+    fun hostStats(frames: Int, meanMs: Double, maxMs: Double)
+    /** The connection became poor or okay again. */
+    fun connection(poor: Boolean)
 }
 
 interface MediaEngine {
@@ -38,6 +42,8 @@ interface MediaEngine {
     fun applyAnswer(sdp: String)
     fun addCandidate(candidate: String, mid: String)
     fun stop()
+    /** The phone was turned or its screen changed size; a running capture follows. */
+    fun screenChanged() {}
 }
 
 /**
@@ -254,6 +260,10 @@ class GatewayEndpoint(
                 synchronized(lock) { sessionState = "streaming" }
                 sendQuietly(session, Protocol.sessionStatus("streaming", id)); onActivity()
             }
+            override fun hostStats(frames: Int, meanMs: Double, maxMs: Double) {
+                if (current() && frames > 0) sendQuietly(session, Protocol.hostStats(frames, meanMs, maxMs))
+            }
+            override fun connection(poor: Boolean) { if (current()) sendQuietly(session, Protocol.connectionStatus(poor)) }
             override fun failed(reason: String) {
                 if (!current()) return
                 synchronized(lock) { clearSession() }
@@ -284,8 +294,10 @@ class GatewayEndpoint(
     private fun answer(session: Session, message: ClientMessage.Answer) {
         if (!isCurrent(session, message.sessionId)) { log("Ignored an answer for an inactive session"); return }
         try { media.applyAnswer(message.sdp) } catch (error: Exception) {
-            stopStream(session, null, false); sendQuietly(session, Protocol.sessionStatus("error", message.sessionId, "The TV's answer was not accepted"))
+            stopStream(session, null, false); sendQuietly(session, Protocol.sessionStatus("error", message.sessionId, "The TV's answer was not accepted")); return
         }
+        // Once per stream, what the TV's answer says about the low-latency playout (the PC gateway's media-facts).
+        sendQuietly(session, Protocol.mediaFacts(SdpMunger.playoutDelayNegotiated(message.sdp), "not-applied"))
     }
 
     private fun candidate(session: Session, message: ClientMessage.Candidate) {

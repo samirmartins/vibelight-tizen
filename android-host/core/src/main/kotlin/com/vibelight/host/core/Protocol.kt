@@ -221,6 +221,20 @@ object Protocol {
     fun hostSessionStatus(state: String, detail: String? = null): JSONObject =
         envelope("host-session-status").put("state", state).also { if (detail != null) it.put("message", detail) }
 
+    /** The encode time over a window, as the TV validates it: frames above zero, means in [0, 1000] ms, the maximum not below the mean. */
+    fun hostStats(frames: Int, meanMs: Double, maxMs: Double): JSONObject {
+        require(frames in 1..200000)
+        val mean = (Math.round(meanMs.coerceIn(0.0, 1000.0) * 10.0) / 10.0)
+        val max = (Math.round(maxMs.coerceIn(0.0, 1000.0) * 10.0) / 10.0).coerceAtLeast(mean)
+        return envelope("host-stats").put("frames", frames).put("processingMeanMs", mean).put("processingMaxMs", max)
+    }
+
+    fun connectionStatus(poor: Boolean): JSONObject = envelope("connection-status").put("state", if (poor) "poor" else "okay")
+
+    fun mediaFacts(playoutDelayNegotiated: Boolean, networkPriority: String): JSONObject =
+        envelope("media-facts").put("playoutDelayNegotiated", playoutDelayNegotiated)
+            .put("networkPriority", if (networkPriority == "marked" || networkPriority == "refused") networkPriority else "not-applied")
+
     fun error(requestType: String, code: String, detail: String): JSONObject =
         envelope("error").put("requestType", requestType).put("code", code).put("message", detail)
 

@@ -13,6 +13,7 @@ const {GatewayClient} = await load('gateway-client.mjs');
 const {SessionController} = await load('session-controller.mjs');
 const {TrustStore, isHex} = await load('trust-store.mjs');
 const {defaults} = await load('preferences.mjs');
+const {validHostStats, validMediaFacts} = await load('media-facts.mjs');
 
 class Storage { constructor() { this.value = null; } getItem() { return this.value; } setItem(_, value) { this.value = value; } }
 const waitFor = async (check, what, ms = 8000) => {
@@ -86,11 +87,16 @@ test('a stream starts, reaches streaming with the TV\'s own session controller, 
   };
   const input = {prepare() {}, start() {}, stop() {}, suppress() {}};
   const controller = new SessionController(gateway, media, input, state => states.push(state), globalThis, {start() {}, stop() {}, rateX100: () => 6000});
-  const errors = []; controller.onError = e => errors.push(e);
+  const errors = [], stats = [], facts = [], quality = [];
+  controller.onError = e => errors.push(e); controller.onHostStats = m => stats.push(m); controller.onMediaFacts = m => facts.push(m); controller.onConnectionStatus = q => quality.push(q);
   await controller.start('1', {...defaults});
   await waitFor(() => controller.state === 'streaming', `streaming (states: ${states}, errors: ${errors})`);
   assert.equal(offers.length, 1);
   assert.ok(Number.isSafeInteger(offers[0].sessionId) && offers[0].sessionId > 0);
+  // The diagnostics the phone sends are accepted by the TV's own validators and reach the controller's callbacks.
+  await waitFor(() => stats.length && facts.length && quality.length, 'host-stats, media-facts and connection-status');
+  assert.ok(validHostStats(stats[0]) && validMediaFacts(facts[0]));
+  assert.equal(quality[0], 'poor');
   controller.disconnect();
   await waitFor(() => controller.state === 'idle', 'idle after stop');
   assert.deepEqual(errors, []);

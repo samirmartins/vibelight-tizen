@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Service
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
@@ -23,6 +24,8 @@ class HostService : Service() {
         if (runtime.start() != StartResult.STARTED) { stopSelf(); return START_NOT_STICKY }
         return START_NOT_STICKY
     }
+
+    override fun onConfigurationChanged(newConfig: Configuration) { super.onConfigurationChanged(newConfig); HostRuntime.get(this).screenChanged() }
 
     override fun onDestroy() { HostRuntime.get(this).stop(); super.onDestroy() }
 

@@ -27,7 +27,7 @@ class InteropTest {
             @Volatile var sink: MediaSink? = null
             override fun start(appId: String, settings: StreamSettings, sink: MediaSink) { calls.add("start:$appId:${settings.codec}"); this.sink = sink; sink.offer("v=0\r\n") }
             // Media flows once the TV's answer is applied, as with the real engine.
-            override fun applyAnswer(sdp: String) { calls.add("answer"); sink?.streaming() }
+            override fun applyAnswer(sdp: String) { calls.add("answer"); sink?.streaming(); sink?.hostStats(120, 4.0, 9.0); sink?.connection(true) }
             override fun addCandidate(candidate: String, mid: String) {}
             override fun stop() { calls.add("stop") }
         }

@@ -14,6 +14,7 @@ import com.vibelight.host.core.PcmRing
 import com.vibelight.host.core.ProjectionGate
 import com.vibelight.host.core.SdpException
 import com.vibelight.host.core.SdpMunger
+import com.vibelight.host.core.StreamHealth
 import com.vibelight.host.core.StreamSettings
 import org.webrtc.DefaultVideoDecoderFactory
 import org.webrtc.DefaultVideoEncoderFactory
@@ -63,6 +64,9 @@ class AndroidMediaEngine(
         var videoTrack: org.webrtc.VideoTrack? = null
         var audioTrack: org.webrtc.AudioTrack? = null
         var videoSender: RtpSender? = null
+        var settings: StreamSettings? = null
+        var health: StreamHealth? = null
+        var poller: java.util.concurrent.ScheduledExecutorService? = null
     }
 
     override fun start(appId: String, settings: StreamSettings, sink: MediaSink) {
@@ -95,12 +99,13 @@ class AndroidMediaEngine(
             continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
             enableCpuOveruseDetection = false // A game stream must not be downscaled behind the TV's back.
         }
+        lateinit var state: Running
         val observer = object : PeerConnection.Observer {
             override fun onIceCandidate(candidate: IceCandidate) { sink.candidate(candidate.sdp, candidate.sdpMid ?: "0") }
             override fun onConnectionChange(newState: PeerConnection.PeerConnectionState) {
                 log("Media connection: $newState")
                 when (newState) {
-                    PeerConnection.PeerConnectionState.CONNECTED -> sink.streaming()
+                    PeerConnection.PeerConnectionState.CONNECTED -> { sink.streaming(); startPolling(state) }
                     PeerConnection.PeerConnectionState.FAILED, PeerConnection.PeerConnectionState.CLOSED -> sink.failed("The media connection to the TV was lost")
                     else -> Unit
                 }
@@ -122,6 +127,8 @@ class AndroidMediaEngine(
             override fun onStop() { gate.revoke(); source.captureStopped(); sink.failed("Screen capture was stopped on the phone") }
         })
         state = Running(egl, factory, audioModule, peer, capturer, helper, ring)
+        state.settings = settings
+        state.health = StreamHealth({ frames, mean, max -> sink.hostStats(frames, mean, max) }, { poor -> sink.connection(poor) })
         try {
             val (width, height) = captureSize(settings)
             val videoSource = factory.createVideoSource(false)
@@ -148,13 +155,51 @@ class AndroidMediaEngine(
         return state
     }
 
+    /** The size to capture for the screen as it is now, portrait or landscape, fitted into the TV's mode without stretching. */
     private fun captureSize(settings: StreamSettings): Pair<Int, Int> {
         val metrics = DisplayMetrics()
         @Suppress("DEPRECATION")
         (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
-        val screenWidth = maxOf(metrics.widthPixels, metrics.heightPixels); val screenHeight = minOf(metrics.widthPixels, metrics.heightPixels)
-        val size = CaptureSize.fit(screenWidth, screenHeight, settings.width, settings.height)
+        val size = CaptureSize.fit(metrics.widthPixels, metrics.heightPixels, settings.width, settings.height)
         return size.width to size.height
+    }
+
+    /** The phone was turned: the capture follows the new shape instead of squeezing the old one. */
+    override fun screenChanged() {
+        val state = synchronized(lock) { running } ?: return
+        val settings = state.settings ?: return
+        val (width, height) = captureSize(settings)
+        try { state.capturer.changeCaptureFormat(width, height, settings.fps) } catch (error: Exception) { log("Capture could not follow the rotation: ${error.javaClass.simpleName}") }
+    }
+
+    /** Once a second while connected: the encoder's own counters become host-stats and connection-status. */
+    private fun startPolling(state: Running) {
+        synchronized(lock) {
+            if (state.poller != null || running !== state) return
+            val executor = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { Thread(it, "vibelight-stats").also { t -> t.isDaemon = true } }
+            state.poller = executor
+            executor.scheduleAtFixedRate({ poll(state) }, 1, 1, java.util.concurrent.TimeUnit.SECONDS)
+        }
+    }
+
+    private fun poll(state: Running) {
+        val health = state.health ?: return
+        try {
+            state.peer.getStats { report ->
+                var frames = 0L; var encodeSeconds = 0.0; var sent = 0L; var lost = 0L; var roundTripMs: Double? = null
+                for (stat in report.statsMap.values) {
+                    val members = stat.members
+                    val video = members["kind"] == "video" || members["mediaType"] == "video"
+                    if (stat.type == "outbound-rtp" && video) {
+                        frames = (members["framesEncoded"] as? Number)?.toLong() ?: 0; encodeSeconds = (members["totalEncodeTime"] as? Number)?.toDouble() ?: 0.0
+                        sent = (members["packetsSent"] as? Number)?.toLong() ?: 0
+                    } else if (stat.type == "remote-inbound-rtp" && video) {
+                        lost = (members["packetsLost"] as? Number)?.toLong() ?: 0; roundTripMs = (members["roundTripTime"] as? Number)?.toDouble()?.times(1000.0)
+                    }
+                }
+                health.sample(StreamHealth.Sample(frames, encodeSeconds, sent, lost, roundTripMs))
+            }
+        } catch (error: Exception) { log("Stats could not be read: ${error.javaClass.simpleName}") }
     }
 
     private fun createOffer(state: Running, settings: StreamSettings, sink: MediaSink) {
@@ -220,6 +265,7 @@ class AndroidMediaEngine(
     }
 
     private fun release(state: Running) {
+        try { state.poller?.shutdownNow() } catch (_: Exception) { }
         try { state.audioCapture?.stop() } catch (_: Exception) { }
         try { state.capturer.stopCapture() } catch (_: Exception) { }
         try { state.peer.close() } catch (_: Exception) { }
