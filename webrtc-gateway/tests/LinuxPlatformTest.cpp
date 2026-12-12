@@ -2,6 +2,7 @@
 // discovery responder of an open pairing, the process priority and the network marking of the media socket.
 #include "gateway/LinuxGatewayDiscovery.h"
 #include "gateway/LinuxStartupSettings.h"
+#include "gateway/PrivateRuntimeFile.h"
 #include "platform/PlatformPolicy.h"
 #include "discovery.hpp"
 
@@ -33,6 +34,17 @@ struct Folder {
 };
 
 std::string readFile(const fs::path& path) { std::ifstream in(path); return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()}; }
+
+void firstRunFolder()
+{
+    // A new account has no ~/.config: the gateway makes the parents and keeps its own folder private.
+    Folder folder;
+    const auto root = folder.path / "home" / ".config" / "vibelight-gateway";
+    ensurePrivateRuntimeDirectory(root);
+    struct stat status{};
+    require(::stat(root.c_str(), &status) == 0 && S_ISDIR(status.st_mode) && (status.st_mode & 0077) == 0, "private gateway folder with new parents");
+    ensurePrivateRuntimeDirectory(root); // and again when it exists
+}
 
 void startupSettings()
 {
@@ -139,6 +151,7 @@ void policies()
 int main()
 {
     try {
+        firstRunFolder();
         startupSettings();
         discovery();
         policies();

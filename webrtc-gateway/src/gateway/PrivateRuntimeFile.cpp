@@ -1,5 +1,6 @@
 #include "gateway/PrivateRuntimeFile.h"
 #include <array>
+#include <filesystem>
 #include <stdexcept>
 #include <vector>
 #ifdef _WIN32
@@ -192,6 +193,8 @@ void ensurePrivateRuntimeDirectory(const std::filesystem::path& path) {
         if (!EqualSid(sid,userSid)&&!IsWellKnownSid(sid,WinLocalSystemSid)) fail();
     }
 #else
+    // A new account has no ~/.config yet: its parents are made with the usual permissions, the gateway folder itself private.
+    std::error_code parentError;std::filesystem::create_directories(path.parent_path(),parentError);
     if (::mkdir(path.c_str(),0700)&&errno!=EEXIST) fail();
     struct stat info{};if (lstat(path.c_str(),&info)||!S_ISDIR(info.st_mode)||info.st_uid!=geteuid()||(info.st_mode&0077)) fail();
 #endif
