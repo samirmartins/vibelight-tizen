@@ -11,7 +11,8 @@ namespace gateway::hostlayout {
 // (Ui::layout) places the Windows window with these same numbers; the Linux window asks for them here so that both
 // show the same window. Control numbers are the Windows ones.
 enum Id {
-    Exit = 121, Overview = 201, TvAccess, Settings,
+    // What the tray menu and the system ask for (the first three are also the tray's Start, Stop and Pair a TV).
+    Start = 101, Stop, OpenTv, Exit = 121, Restore, Overview = 201, TvAccess, Settings,
     Brand = 300, Version, RunningChip, Title, Subtitle, StartStop, Notice, SetupLabel,
     StepTitle = 310, StepDetail = 313, StepChip = 316, StepButton = 319, PinText = 322,
     StreamLabel = 330, StreamGame, StreamTv, KpiLabel = 333, KpiValue = 336,

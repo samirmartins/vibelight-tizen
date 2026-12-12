@@ -28,9 +28,11 @@ struct FakePlatform : hostwindow::Platform {
     std::vector<std::string> log;
     bool answer = true, copied = true, opened = true;
     std::string lastQuestion;
-    bool confirm(const std::string& message, const std::string& title, Severity) override {
-        lastQuestion = message; log.push_back("confirm:" + title); return answer;
+    Severity lastSeverity = Severity::Question;
+    bool confirm(const std::string& message, const std::string& title, Severity severity) override {
+        lastQuestion = message; lastSeverity = severity; log.push_back("confirm:" + title); return answer;
     }
+    void actionFinished(HostAction action, const HostView&) override { log.push_back("finished:" + std::to_string(static_cast<int>(action))); }
     void inform(const std::string& message) override { log.push_back("inform:" + message); }
     bool copyText(const std::string& text) override { log.push_back("copy:" + text); return copied; }
     bool openFolder(const std::string& path) override { log.push_back("open:" + path); return opened; }
@@ -332,6 +334,49 @@ int main() {
             rig.controller->setSections(true, false);
             rig.controller->command(TvAccess);
             require(rig.controller->layout(1000, 780).cards[2].h == 110, "the certificate card opens");
+        }
+        // What the tray menu and the system ask for: start, stop, pair a TV, show the window, end of the session.
+        {
+            Rig rig;
+            rig.controller->command(hostlayout::OpenTv);
+            require(rig.platform.count("restore") == 1 && rig.controller->page() == TvAccess, "the tray's Pair a TV shows the TVs page");
+            require(rig.actions.size() == 1 && rig.actions[0].first == HostAction::OpenTv, "and opens pairing");
+            rig.actions.clear();
+            rig.platform.answer = false;
+            rig.controller->command(hostlayout::Stop);
+            require(rig.actions.empty() && rig.platform.count("confirm:Stop gateway") == 1, "the tray's Stop asks first");
+            rig.platform.answer = true;
+            rig.controller->command(hostlayout::Stop);
+            require(rig.actions.size() == 1 && rig.actions[0].first == HostAction::Stop, "the tray's Stop stops");
+            rig.controller->command(hostlayout::Start);
+            require(rig.actions.size() == 2 && rig.actions[1].first == HostAction::Start, "the tray's Start starts");
+            const auto restores = rig.platform.count("restore");
+            rig.controller->command(hostlayout::Restore);
+            require(rig.platform.count("restore") == restores + 1, "Restore shows the window");
+            Rig exit;
+            exit.platform.answer = false;
+            exit.controller->requestExit();
+            require(exit.platform.lastSeverity == Severity::Exit, "the exit question is marked as the exit question");
+            // An action started by the window itself, such as the saved start-up.
+            Rig start;
+            start.controller->perform(HostAction::StartSaved);
+            require(start.actions.size() == 1 && start.actions[0].first == HostAction::StartSaved, "perform runs the action");
+            require(start.platform.count("finished:" + std::to_string(static_cast<int>(HostAction::StartSaved))) == 1, "the system is told when it finished");
+            // The end of the Windows session stops the gateway and quits without asking, after a running action.
+            Rig session(ready(), System::Windows, true);
+            session.respond = [](HostAction action, const std::string&, HostView& view) { if (action == HostAction::Stop) view.running = false; };
+            session.controller->command(UpdateToggle);
+            require(session.controller->busy(), "the window is busy while an action runs");
+            session.controller->endSession();
+            require(session.platform.count("quit") == 0 && session.platform.count("confirm:Exit VibeLight") == 0, "no question, and nothing yet");
+            session.finishPending();
+            require(session.actions.size() == 2 && session.actions[1].first == HostAction::Stop, "then it stops the gateway");
+            session.finishPending();
+            require(session.platform.count("quit") == 1 && !session.controller->busy(), "then quits");
+            auto stopped = ready(); stopped.running = false;
+            Rig idle(stopped);
+            idle.controller->endSession();
+            require(idle.platform.count("quit") == 1 && idle.actions.empty(), "a stopped gateway just quits");
         }
         std::cout << "HostWindowControllerTest: shown state, presses, queue, polling, exit and the Windows/Linux differences behave like the Windows window\n";
     } catch (const std::exception& error) {

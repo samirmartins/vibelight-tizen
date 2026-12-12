@@ -30,7 +30,7 @@ struct ControlState {
     bool operator==(const ControlState&) const = default;
 };
 
-enum class Severity { Question, Warning, Information };
+enum class Severity { Question, Warning, Information, Exit }; // Exit: the question asked before the program ends
 
 // The computer the window runs on and its time.
 struct PcInfo {
@@ -96,6 +96,9 @@ public:
     void select(int page);
     void tick();                                           // once a second
     void requestExit();
+    void endSession();                                     // the operating system is ending the session: no question
+    void perform(HostAction action, std::string argument = {}); // an action the window itself starts, such as the saved start-up
+    bool busy() const { return busy_; }
     // The window can ask to be shown or restored by the system (tray, second launch); nothing to do here.
 
     // ---- for tests and screenshots

@@ -249,11 +249,24 @@ void Controller::requestExit()
 {
     if (closing_) return;
     options_.platform->restoreWindow();
-    if (view_.running && !ask("Disconnect active streams and exit VibeLight? Games stay open on the PC.", "Exit VibeLight", Severity::Question)) return;
+    if (view_.running && !ask("Disconnect active streams and exit VibeLight? Games stay open on the PC.", "Exit VibeLight", Severity::Exit)) return;
     closing_ = true;
     if (!busy_) {
         if (view_.running) run(HostAction::Stop); else options_.platform->quit();
     }
+}
+
+void Controller::endSession()
+{
+    closing_ = true;
+    if (!busy_) {
+        if (view_.running) run(HostAction::Stop); else options_.platform->quit();
+    }
+}
+
+void Controller::perform(HostAction action, std::string argument)
+{
+    run(action, std::move(argument));
 }
 
 void Controller::submit(int id, const std::string& field)
@@ -281,6 +294,8 @@ void Controller::command(int id, const std::string& field)
 {
     auto* platform = options_.platform;
     if (id == Exit) { requestExit(); return; }
+    if (id == hostlayout::Restore) { platform->restoreWindow(); return; }
+    if (id == hostlayout::OpenTv) { platform->restoreWindow(); page_ = TvAccess; run(HostAction::OpenTv); return; }
     if (id == Overview || id == TvAccess || id == Settings) { platform->restoreWindow(); select(id); return; }
     if (id == CopyAddress) {
         const auto target = pc_.primary + (view_.gatewayPort == 8000 ? "" : ":" + std::to_string(view_.gatewayPort));
@@ -336,8 +351,8 @@ void Controller::command(int id, const std::string& field)
         return;
     }
     if (id == UpdateToggle) { run(HostAction::SaveWindowPreferences, preferencesArgument(view_.preferences.language, !view_.preferences.checkUpdates)); return; }
-    if (id == StartStop) {
-        if (view_.running) {
+    if (id == hostlayout::Stop || id == hostlayout::Start || id == StartStop) {
+        if (id == hostlayout::Stop || (id == StartStop && view_.running)) {
             platform->restoreWindow();
             if (!ask("Disconnect active streams? Games stay open on the PC.", "Stop gateway", Severity::Question)) return;
             run(HostAction::Stop);
