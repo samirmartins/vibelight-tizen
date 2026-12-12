@@ -27,8 +27,10 @@ export class PairingController {
       if(generation!==this.generation||!this.canPair())throw new ConnectionError('pairing-cancelled');
       if(!isHex(response.fingerprint,64))throw new ConnectionError('pairing-response');
       this.candidate={...target,fingerprint:response.fingerprint};
-      this.notify('compare-certificate',{fingerprint:response.fingerprint});
-      return {...this.candidate}; // Untrusted; never persisted by a probe.
+      // What the greeting says about the host is for the comparison screen only; the credential record keeps just the identity.
+      const details={deviceKind:response.deviceKind==='android'?'android':'pc',name:typeof response.name==='string'?response.name:null};
+      this.notify('compare-certificate',{fingerprint:response.fingerprint,...details});
+      return {...this.candidate,...details}; // Untrusted; never persisted by a probe.
     } catch(error){const failure=connectionFailure(error);if(generation===this.generation){this.cancel(failure);this.notify('failed',{code:failure.code});}throw failure;}
   }
   async confirm() {

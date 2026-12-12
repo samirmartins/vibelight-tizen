@@ -23,7 +23,7 @@ function transport(){
   class Socket {
     constructor(url){Object.assign(this,{url,readyState:0,bufferedAmount:0,sent:[],closed:0});sockets.push(this);}
     message(value){this.onmessage?.({data:JSON.stringify({version:1,...value})});}
-    hello(){this.readyState=1;this.onopen?.();this.message({type:'authentication-required',transport:'lan-ws',fingerprint});}
+    hello(pin=fingerprint,extra={}){this.readyState=1;this.onopen?.();this.message({type:'authentication-required',transport:'lan-ws',fingerprint:pin,...extra});}
     send(text){this.sent.push(JSON.parse(text));}
     close(){this.readyState=3;this.closed++;this.onclose?.();}
   }
@@ -138,6 +138,14 @@ test('gateway restart rejects pending catalog, clears session, and reconnect req
   }finally{f.cleanup();}
 });
 
+test('a gateway found by the scan is named by its own greeting, not by its address',async()=>{
+  const f=transport(),scanner=new NativeGatewayDiscovery(f.create,f.clock);
+  const search=scanner.request('discover',{ip:'192.168.50.9',mask:'255.255.255.252',port:8000,nonce:'0'.repeat(32)},3000);await flush();
+  for(const s of f.sockets)s.url.includes('192.168.50.10:')?s.hello(fingerprint,{deviceKind:'android',name:'Pixel 8'}):s.onerror();
+  const found=await search;
+  assert.deepEqual(found.hosts,[{host:'192.168.50.10',port:8000,name:'Pixel 8',deviceKind:'android',fingerprint}]);
+});
+
 test('integrated discovery cancellation closes all native probes and late callbacks cannot affect the next search',async()=>{
   const f=transport(),scanner=new NativeGatewayDiscovery(f.create,f.clock),states=[];let allowed=true;
   const controller=new DiscoveryController(scanner,async()=>info,()=>allowed,{crypto:webcrypto,onState:s=>states.push(s)});
@@ -147,7 +155,7 @@ test('integrated discovery cancellation closes all native probes and late callba
   allowed=true;const next=controller.search();await flush();const current=f.sockets.slice(13);
   oldCallbacks.forEach(fn=>fn({data:JSON.stringify({version:1,type:'authentication-required',transport:'lan-ws',fingerprint})}));
   current.forEach(s=>s.url.includes(target.host+':')?s.hello():s.onerror());
-  assert.deepEqual(await next,[{host:target.host,port:8000,name:'PC '+target.host}]);
+  assert.deepEqual(await next,[{host:target.host,port:8000,name:'PC '+target.host,deviceKind:'pc',fingerprint}]);
   assert.equal(states.filter(s=>s.state==='found').length,1);assert.equal(f.clock.tasks.size,0);
   assert.ok(f.sockets.every(s=>s.closed===1&&s.sent.length===0));
 });

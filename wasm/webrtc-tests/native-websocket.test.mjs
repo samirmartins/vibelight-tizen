@@ -21,7 +21,7 @@ function fixture(){
     constructor(url){this.url=url;this.sent=[];this.readyState=0;this.bufferedAmount=0;sockets.push(this);}
     open(){this.readyState=1;this.onopen?.();}
     message(value){this.onmessage?.({data:JSON.stringify({version:1,...value})});}
-    hello(pin=fingerprint){this.open();this.message({type:'authentication-required',transport:'lan-ws',fingerprint:pin});}
+    hello(pin=fingerprint,extra={}){this.open();this.message({type:'authentication-required',transport:'lan-ws',fingerprint:pin,...extra});}
     send(text){this.sent.push(JSON.parse(text));}
     close(){this.readyState=3;this.closed=true;this.onclose?.();}
   }
@@ -50,8 +50,18 @@ test('probing uses a native socket only, waits for the protocol hello and never 
   const f=fixture();assert.equal(f.sockets.length,0);
   const result=f.network.request('probe',target),socket=f.sockets[0];socket.open();
   assert.equal(f.clock.tasks.size,1);assert.equal(socket.sent.length,0);
-  socket.hello();assert.deepEqual(await result,{fingerprint});assert.equal(socket.closed,true);
+  socket.hello();assert.deepEqual(await result,{fingerprint,deviceKind:'pc',name:null});assert.equal(socket.closed,true);
   assert.equal(f.network.current,null);assert.equal(f.clock.tasks.size,0);assert.equal(socket.sent.length,0);
+});
+test('the greeting says what kind of host it is and its name; anything unusable is ignored, never shown',async()=>{
+  const probe=async extra=>{const f=fixture();const result=f.network.request('probe',target);f.sockets[0].hello(fingerprint,extra);return result;};
+  assert.deepEqual(await probe({deviceKind:'android',name:'Pixel 8'}),{fingerprint,deviceKind:'android',name:'Pixel 8'});
+  assert.deepEqual(await probe({deviceKind:'pc',name:'Gaming PC'}),{fingerprint,deviceKind:'pc',name:'Gaming PC'});
+  for(const bad of [{deviceKind:'toaster'},{deviceKind:7},{name:''},{name:'bad\nname'},{name:'x'.repeat(97)},{name:7},{name:['a']}]){
+    const got=await probe(bad);
+    assert.equal(got.deviceKind,'pc');assert.equal(got.name,null);
+  }
+  assert.equal((await probe({name:'x'.repeat(96)})).name,'x'.repeat(96));
 });
 test('a changed identity is rejected before any bearer credential is sent',async()=>{
   const f=fixture(),client=new GatewayClient(f.network,f.clock);
@@ -141,7 +151,7 @@ test('a connect with reachMs gives up after that time if the socket never opened
   slow.sockets[0].open();
   assert.deepEqual(delays(slow),[10000],'once the socket opened, only the whole-time limit remains');
   slow.sockets[0].message({type:'authentication-required',transport:'lan-ws',fingerprint});
-  assert.deepEqual(await connected,{fingerprint});
+  assert.deepEqual(await connected,{fingerprint,deviceKind:'pc',name:null});
   const probe=fixture();probe.network.request('probe',target).catch(()=>{});
   assert.deepEqual(delays(probe),[10000],'a probe has no reach limit');
   const bad=fixture();

@@ -11,7 +11,8 @@ export function discoveryHosts(value){
       throw new ConnectionError('discovery-response');
     let target;try{target=endpoint(item.host,item.port);lanWebSocketUrl(target.host,target.port);}catch(_){throw new ConnectionError('discovery-response');}
     const key=target.host+':'+target.port;
-    if(!seen.has(key)){seen.add(key);hosts.push({...target,name:item.name.trim()});}
+    if(!seen.has(key)){seen.add(key);hosts.push({...target,name:item.name.trim(),deviceKind:item.deviceKind==='android'?'android':'pc',
+      fingerprint:/^[0-9a-f]{64}$/.test(item.fingerprint)?item.fingerprint:null});}
   }
   return hosts;
 }

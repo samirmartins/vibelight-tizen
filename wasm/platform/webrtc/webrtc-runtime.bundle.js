@@ -1041,8 +1041,9 @@
         if (generation !== this.generation || !this.canPair()) throw new ConnectionError("pairing-cancelled");
         if (!isHex(response.fingerprint, 64)) throw new ConnectionError("pairing-response");
         this.candidate = { ...target, fingerprint: response.fingerprint };
-        this.notify("compare-certificate", { fingerprint: response.fingerprint });
-        return { ...this.candidate };
+        const details = { deviceKind: response.deviceKind === "android" ? "android" : "pc", name: typeof response.name === "string" ? response.name : null };
+        this.notify("compare-certificate", { fingerprint: response.fingerprint, ...details });
+        return { ...this.candidate, ...details };
       } catch (error) {
         const failure = connectionFailure(error);
         if (generation === this.generation) {
@@ -1175,6 +1176,8 @@
     NativeWebSocketNetwork: () => NativeWebSocketNetwork,
     lanWebSocketUrl: () => lanWebSocketUrl
   });
+  var hostKind = (value) => value === "android" ? "android" : "pc";
+  var hostName = (value) => typeof value === "string" && value.length > 0 && new TextEncoder().encode(value).length <= 96 && !/[\u0000-\u001f\u007f]/.test(value) ? value : null;
   function lanWebSocketUrl(host, port = 8e3) {
     try {
       ({ host, port } = endpoint2(host, port));
@@ -1271,7 +1274,7 @@
             current.ready = true;
             current.settled = true;
             this.clock.clearTimeout(current.timer);
-            resolve({ fingerprint: hello.fingerprint });
+            resolve({ fingerprint: hello.fingerprint, deviceKind: hostKind(hello.deviceKind), name: hostName(hello.name) });
             if (type === "probe") {
               this.close();
               return;
@@ -1321,7 +1324,12 @@
       const key2 = target.host + ":" + target.port;
       if (!seen.has(key2)) {
         seen.add(key2);
-        hosts.push({ ...target, name: item.name.trim() });
+        hosts.push({
+          ...target,
+          name: item.name.trim(),
+          deviceKind: item.deviceKind === "android" ? "android" : "pc",
+          fingerprint: /^[0-9a-f]{64}$/.test(item.fingerprint) ? item.fingerprint : null
+        });
       }
     }
     return hosts;
@@ -1467,7 +1475,7 @@
               scan.active.add(network);
               const hello = await network.request("probe", { host, port }, Math.min(timeout, 400));
               if (this.current === scan && scan.hosts.size < 16 && isHex(hello == null ? void 0 : hello.fingerprint, 64)) {
-                const entry = { host, port, name: "PC " + host };
+                const entry = { host, port, name: hello.name || "PC " + host, deviceKind: hello.deviceKind === "android" ? "android" : "pc", fingerprint: hello.fingerprint };
                 scan.hosts.set(host + ":" + port, entry);
                 onFound(entry);
               }

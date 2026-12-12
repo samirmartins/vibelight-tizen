@@ -71,7 +71,7 @@ export class NativeGatewayDiscovery {
             network=this.networkFactory();scan.active.add(network);
             const hello=await network.request('probe',{host,port},Math.min(timeout,400));
             if(this.current===scan&&scan.hosts.size<16&&isHex(hello?.fingerprint,64)){
-              const entry={host,port,name:'PC '+host};
+              const entry={host,port,name:hello.name||'PC '+host,deviceKind:hello.deviceKind==='android'?'android':'pc',fingerprint:hello.fingerprint};
               scan.hosts.set(host+':'+port,entry);onFound(entry);
             }
           }catch(_){/* No response is not an offline-PC assertion; manual pairing stays available. */}

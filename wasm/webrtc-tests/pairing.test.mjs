@@ -76,6 +76,14 @@ test('missing secure randomness is reported before any pairing request is sent',
   await assert.rejects(f.controller.confirm(),error=>error.code==='tv-randomness-unavailable');
   assert.equal(f.states.at(-1).code,'tv-randomness-unavailable');assert.equal(f.network.calls.some(call=>call.type==='send'),false);
 });
+test('what the probe learned about the host (kind and name) rides with the certificate to the comparison',async()=>{
+  const f=fixture();f.network.request=(type,payload)=>{f.network.calls.push({type,payload});return Promise.resolve(type==='probe'?{fingerprint,deviceKind:'android',name:'Pixel 8'}:{});};
+  const candidate=await f.controller.probe('gateway.test');
+  assert.equal(candidate.deviceKind,'android');assert.equal(candidate.name,'Pixel 8');assert.equal(candidate.fingerprint,fingerprint);
+  assert.equal(f.states.at(-1).state,'compare-certificate');assert.equal(f.states.at(-1).deviceKind,'android');assert.equal(f.states.at(-1).name,'Pixel 8');
+  const bare=fixture();const plain=await bare.controller.probe('gateway.test');
+  assert.equal(plain.deviceKind,'pc');assert.equal(plain.name,null);
+});
 test('invalid address is actionable and a cancelled probe cannot replace the next state',async()=>{
   const f=fixture();await assert.rejects(f.controller.probe('http://gateway.test'),error=>error.code==='invalid-gateway');
   assert.equal(f.states.at(-1).code,'invalid-gateway');

@@ -7,6 +7,9 @@ import {privateIpv4,localIpv6} from './gateway-address.mjs';
 // Local IPv4/IPv6 literals are enforced. LAN hostnames are resolved by the TV browser
 // and cannot be checked against the private ranges here; only enter a name that
 // resolves on the trusted LAN. Scoped IPv6 URLs are unsupported by browser URLs.
+// What a greeting says about the host. Both are shown to the owner, so an unusable value is dropped, never repaired.
+const hostKind=value=>value==='android'?'android':'pc';
+const hostName=value=>typeof value==='string'&&value.length>0&&new TextEncoder().encode(value).length<=96&&!/[\u0000-\u001f\u007f]/.test(value)?value:null;
 export function lanWebSocketUrl(host,port=8000) {
   try{({host,port}=endpoint(host,port));}catch(_){throw new ConnectionError('invalid-gateway');}
   if(/^\d+(\.\d+)*$/.test(host)){
@@ -66,7 +69,7 @@ export class NativeWebSocketNetwork {
           // is not authenticated against an attacker on the local network.
           if(type==='connect'&&hello.fingerprint!==payload.fingerprint){this.fail(current,'certificate-mismatch');return;}
           current.ready=true;current.settled=true;this.clock.clearTimeout(current.timer);
-          resolve({fingerprint:hello.fingerprint});
+          resolve({fingerprint:hello.fingerprint,deviceKind:hostKind(hello.deviceKind),name:hostName(hello.name)});
           if(type==='probe'){this.close();return;}
         }
         this.onEvent({type:'message',text:event.data});
