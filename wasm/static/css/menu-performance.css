@@ -1,0 +1,12 @@
+/* Menu D-pad cost: how the browser draws what already exists. No color, size or position is set here.
+   Covers and the big cover live on their own layers, so a focus change never redraws or re-decodes a cover. */
+.console-library .console-card img, .console-library .console-hero-art { will-change: transform; }
+/* The layouts whose games scroll inside a container scroll on the compositor (Grid scrolls the page). */
+html[data-library-layout="dashboard-tiles"] .console-library #game-grid,
+html[data-library-layout="showcase-rail"] .console-library #game-grid,
+html[data-library-layout="carousel"] .console-library #game-grid { will-change: scroll-position; }
+/* PCs keep the 200 ms scale of the focused card (composited); outline, corners and shadow change at once. */
+#host-grid .mdl-card, .host-menu { transition-property: transform; }
+/* Dialog and Settings buttons and switches: focus color and halo change at once instead of repainting for 200 ms
+   (a switch thumb keeps its toggle animation). */
+.mdl-button, .mdl-switch { transition: none; }
