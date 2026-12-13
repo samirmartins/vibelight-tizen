@@ -1,4 +1,4 @@
 #include "WindowsResources.h"
 VIBELIGHT_ICON_ID ICON "gateway.ico"
 // The license texts travel inside the executable.
-VIBELIGHT_LICENSES RCDATA "../../licenses/windows-gateway.txt"
+VIBELIGHT_LICENSES RCDATA "../licenses/windows-gateway.txt"

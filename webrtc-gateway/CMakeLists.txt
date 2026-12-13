@@ -53,6 +53,7 @@ if(BUILD_TESTING)
         add_test(NAME ${name} COMMAND ${name}Test)
         set_tests_properties(${name} PROPERTIES TIMEOUT 30)
     endforeach()
+    add_test(NAME LicenseTexts COMMAND ${CMAKE_COMMAND} -DGATEWAY=${CMAKE_CURRENT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/LicenseTexts.cmake)
 endif()
 
 if(BUILD_TESTING)

@@ -1,0 +1,26 @@
+# The text the Windows gateway embeds as its licenses (VIBELIGHT_LICENSES in resources/WindowsResources.rc) must exist,
+# name this project's repository and carry a section for every component linked into the executable.
+# Run: cmake -DGATEWAY=<webrtc-gateway directory> -P tests/LicenseTexts.cmake
+file(READ "${GATEWAY}/resources/WindowsResources.rc" resources)
+if(NOT resources MATCHES "VIBELIGHT_LICENSES RCDATA \"([^\"]+)\"")
+    message(FATAL_ERROR "WindowsResources.rc does not embed a licenses file")
+endif()
+set(licenses_path "${GATEWAY}/resources/${CMAKE_MATCH_1}")
+if(NOT EXISTS "${licenses_path}")
+    message(FATAL_ERROR "The embedded licenses file is missing: ${CMAKE_MATCH_1}")
+endif()
+file(READ "${licenses_path}" licenses)
+if(NOT licenses MATCHES "source: https://github.com/samirmartins/vibelight-tizen\n")
+    message(FATAL_ERROR "The licenses header must point to the samirmartins/vibelight-tizen repository")
+endif()
+foreach(component IN ITEMS vibelight-gateway openssl curl pugixml libdatachannel libjuice libsrtp plog usrsctp
+        moonlight-common-c enet nanors json dav1d mingw-w64)
+    string(FIND "${licenses}" "\n===== ${component} =====\n" found)
+    if(found EQUAL -1)
+        message(FATAL_ERROR "No license section for ${component}")
+    endif()
+endforeach()
+string(FIND "${licenses}" "GNU GENERAL PUBLIC LICENSE" gpl)
+if(gpl EQUAL -1)
+    message(FATAL_ERROR "The gateway's own GPL text is missing")
+endif()
