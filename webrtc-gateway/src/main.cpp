@@ -1905,16 +1905,24 @@ private:
             peerConnection->close();
         }
 
+        // Destroying a track waits for the RTC thread, which may be inside its onClosed callback,
+        // and that callback takes streamMutex (isCurrentSession). The objects are therefore moved
+        // out under the lock and destroyed only after it is released.
+        std::shared_ptr<rtc::PeerConnection> releasedPeer;
+        std::shared_ptr<rtc::Track> releasedVideo, releasedAudio;
+        std::shared_ptr<rtc::DataChannel> releasedControl, releasedGamepad;
+        std::shared_ptr<gateway::WebRtcMediaSender> releasedSender;
+        std::shared_ptr<gateway::moonlight::MoonlightSession> releasedMoonlight;
         {
             const std::lock_guard lock(session->streamMutex);
             session->sessionId = 0;
-            session->peerConnection.reset();
-            session->videoTrack.reset();
-            session->audioTrack.reset();
-            session->controlChannel.reset();
-            session->gamepadChannel.reset();
-            session->mediaSender.reset();
-            session->moonlightSession.reset();
+            releasedPeer = std::move(session->peerConnection);
+            releasedVideo = std::move(session->videoTrack);
+            releasedAudio = std::move(session->audioTrack);
+            releasedControl = std::move(session->controlChannel);
+            releasedGamepad = std::move(session->gamepadChannel);
+            releasedSender = std::move(session->mediaSender);
+            releasedMoonlight = std::move(session->moonlightSession);
             session->inputBridge.reset();
             session->applicationId.reset();
             session->peerConnected = false;
@@ -1922,6 +1930,15 @@ private:
             session->audioTrackOpen = false;
             session->streamingActive = false;
         }
+        releasedSender.reset();
+        releasedVideo.reset();
+        releasedAudio.reset();
+        releasedControl.reset();
+        releasedGamepad.reset();
+        releasedPeer.reset();
+        releasedMoonlight.reset();
+        peerConnection.reset();
+        inputBridge.reset();
         {
             const std::lock_guard lock(session->candidateMutex);
             session->hasRemoteDescription = false;
