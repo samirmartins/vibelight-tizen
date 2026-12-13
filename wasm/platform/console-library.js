@@ -115,6 +115,51 @@ var ConsoleLibrary = (function() {
     coverBytes += bytes;
   }
   // End menu cover reuse.
+  // A cover larger than the biggest box any layout shows it in is drawn once at that size, so drawing it when it
+  // enters the screen decodes far fewer pixels. Boxes (index CSS): Split card 20% of the viewport wide, Grid card up
+  // to 16% of it (max 330 px) tall, Carousel 276 px square. The big cover keeps the original.
+  var thumbs = new Map();
+  function coverThumbSize(width, height) {
+    var viewport = typeof window !== 'undefined' && window && window.innerWidth > 0 ? window.innerWidth : 1920;
+    var needW = Math.max(276, Math.ceil(viewport * 0.2)), needH = Math.max(276, Math.min(330, Math.ceil(viewport * 0.16)));
+    var scale = Math.max(needW / width, needH / height);
+    return scale > 0 && scale < 1 ? {width: Math.round(width * scale), height: Math.round(height * scale)} : null;
+  }
+  function dropThumb(appId) {
+    var entry = thumbs.get(appId);
+    thumbs.delete(appId);
+    if (entry && entry.url) { try { URL.revokeObjectURL(entry.url); } catch (e) {} }
+  }
+  function dropThumbs() { Array.from(thumbs.keys()).forEach(dropThumb); }
+  function showCover(card, image, app, url) {
+    card._mlFullCover = url;
+    var entry = thumbs.get(app.id);
+    if (entry && entry.full === url) { if (entry.done) image.src = entry.url || url; return; }
+    dropThumb(app.id);
+    if (typeof Image !== 'function' || typeof URL === 'undefined' || !URL || typeof URL.createObjectURL !== 'function') {
+      image.src = url; return;
+    }
+    entry = {full: url, url: null, done: false}; thumbs.set(app.id, entry);
+    var settle = function(thumbUrl) {
+      if (thumbs.get(app.id) !== entry) { if (thumbUrl) { try { URL.revokeObjectURL(thumbUrl); } catch (e) {} } return; }
+      entry.url = thumbUrl; entry.done = true;
+      var current = el('game-container-' + app.id), currentImage = current && current.querySelector('img');
+      if (currentImage && current._mlFullCover === url) currentImage.src = thumbUrl || url;
+    };
+    var source = new Image();
+    source.onerror = function() { settle(null); };
+    source.onload = function() {
+      var size = coverThumbSize(source.naturalWidth, source.naturalHeight);
+      if (!size) { settle(null); return; }
+      try {
+        var canvas = document.createElement('canvas'); canvas.width = size.width; canvas.height = size.height;
+        var context = canvas.getContext('2d'); context.imageSmoothingQuality = 'high';
+        context.drawImage(source, 0, 0, size.width, size.height);
+        canvas.toBlob(function(blob) { settle(blob ? URL.createObjectURL(blob) : null); }, 'image/png');
+      } catch (e) { settle(null); }
+    };
+    source.src = url;
+  }
   function record() {
     var uid = String(host.serverUid);
     if (uid === '__proto__' || uid === 'constructor' || uid === 'prototype') throw new Error('Invalid PC identifier');
@@ -171,6 +216,7 @@ var ConsoleLibrary = (function() {
     // Called before streaming. Late replies cannot render, save or start tasks.
     hide(true);
     el('game-grid').textContent = '';
+    dropThumbs(); // no cover thumbnail is kept during gameplay
     selectedCard = null;
   }
   function pause() {
@@ -418,7 +464,8 @@ var ConsoleLibrary = (function() {
     var card = el('game-container-' + selected);
     if (card && card.parentNode !== el('game-grid')) card = null;
     var coverImg = card && typeof card.querySelector === 'function' ? card.querySelector('img') : null;
-    return (coverImg && (coverImg.getAttribute && coverImg.getAttribute('src') || coverImg.src)) || (app ? cachedCover(app) : '') || '';
+    return (card && card._mlFullCover) || (coverImg && (coverImg.getAttribute && coverImg.getAttribute('src') || coverImg.src)) ||
+      (app ? cachedCover(app) : '') || '';
   }
   function syncHeroArtNow() {
     cancelHeroArt();
@@ -520,6 +567,7 @@ var ConsoleLibrary = (function() {
   function render(forceCovers, cacheOnly) {
     if (!active || isInGame) return;
     var r = record(), items = list(), grid = el('game-grid'), token = epoch, fragment = document.createDocumentFragment();
+    if (renderedHost !== host) dropThumbs(); // another PC: its covers never reuse this one's thumbnails
     prepareCovers();
     var previous = new Map(), cards = [], queue = [];
     if (renderedHost === host) {
@@ -550,7 +598,8 @@ var ConsoleLibrary = (function() {
       if (badge.textContent !== badgeText) badge.textContent = badgeText;
       if (card._mlCoverTitle !== app.title) {
         var url = cachedCover(app);
-        image.src = url || 'static/res/placeholder_error.svg';
+        if (url) showCover(card, image, app, url);
+        else image.src = 'static/res/placeholder_error.svg';
         card._mlCoverTitle = url ? app.title : null;
       }
       if (forceCovers === true || card._mlCoverTitle !== app.title) queue.push(app);
@@ -579,7 +628,7 @@ var ConsoleLibrary = (function() {
       return host.getBoxArt(app.id, currentScope, cacheOnly === true || !hostReady(), forceCovers === true).then(function(url) {
         if (valid(token) && currentScope.active && card && card.isConnected) {
           rememberCover(app, url);
-          card.querySelector('img').src = url;
+          showCover(card, card.querySelector('img'), app, url);
           card._mlCoverTitle = app.title;
         }
       }, function() {}).then(next);
