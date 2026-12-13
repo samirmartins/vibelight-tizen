@@ -2,11 +2,6 @@
 // Strictly menu-driven: zero timers, sockets or WebRTC objects are created in WASM mode.
 var TransportRouter = (function() {
   'use strict';
-  var WASM_ONLY_SETTINGS = {
-    framePacingSwitch: true,
-    gameModeSwitch: true,
-    jitterSlider: true
-  };
   var activeTransport = 'wasm';
   var activeHost = null;
 
@@ -55,28 +50,10 @@ var TransportRouter = (function() {
     renderBadge();
   }
 
-  function switchTo(nextTransport, teardown) {
-    if (nextTransport !== 'wasm' && nextTransport !== 'webrtc') return false;
-    if (!activeHost || !activeHost.canSwitch) return false;
-    if (activeTransport === nextTransport) return true;
-    if (typeof teardown === 'function') teardown();
-    var video = el('webrtcVideo');
-    if (video && nextTransport === 'wasm') video.hidden = true;
-    activeTransport = nextTransport;
-    renderBadge();
-    return true;
-  }
-
-  function isWasmOnlySetting(settingId) {
-    return !!WASM_ONLY_SETTINGS[String(settingId || '')];
-  }
-
   return {
     current: function() { return activeTransport; },
     host: function() { return activeHost; },
     setHost: setHost,
-    clearHost: clearHost,
-    switchTo: switchTo,
-    isWasmOnlySetting: isWasmOnlySetting
+    clearHost: clearHost
   };
 })();

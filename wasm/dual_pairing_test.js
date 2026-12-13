@@ -11,26 +11,11 @@ const ctx = { console };
 vm.runInNewContext(fs.readFileSync(pairingPath, 'utf8'), ctx);
 const DualPairing = ctx.DualPairing;
 
-// 1. Grouping parallel discovery results by IP into a single candidate
+// 1. The selector: WASM first and recommended, WebRTC, then both; a WebRTC-only host (a phone) has one choice
 {
-  const merged = DualPairing.mergeCandidates(
-    [{ address: '192.0.2.10', hostname: 'Gaming-PC', httpPort: 47989 }],
-    [
-      { address: '192.0.2.10', hostname: 'Gaming-PC', port: 8000, deviceKind: 'pc' },
-      { address: '192.0.2.25', hostname: 'Pixel-9', port: 8000, deviceKind: 'android' }
-    ]
-  );
-  assert.strictEqual(merged.length, 2);
-  const pc = merged.find(c => c.address === '192.0.2.10');
-  assert.strictEqual(pc.hasWasm, true);
-  assert.strictEqual(pc.hasWebRtc, true);
-  assert.strictEqual(pc.defaultMode, 'wasm');
+  const pc = { hasWasm: true, hasWebRtc: true };
   assert.deepStrictEqual(Array.from(DualPairing.modeOptions(pc).map(o => o.id)), ['wasm', 'webrtc', 'both']);
-
-  const phone = merged.find(c => c.address === '192.0.2.25');
-  assert.strictEqual(phone.hasWasm, false);
-  assert.strictEqual(phone.hasWebRtc, true);
-  assert.strictEqual(phone.defaultMode, 'webrtc');
+  const phone = { hasWasm: false, hasWebRtc: true };
   assert.deepStrictEqual(Array.from(DualPairing.modeOptions(phone).map(o => o.id)), ['webrtc']);
 }
 
@@ -83,12 +68,5 @@ const DualPairing = ctx.DualPairing;
   assert.deepStrictEqual(Array.from(both.map(o => o.recommended)), [true, false, false]);
   assert.strictEqual(DualPairing.modeOptions({ hasWasm: false, hasWebRtc: true })[0].recommended, true);
 
-  // 5. Discovery results join by address; a gateway's own identity (fingerprint) is carried, not guessed
-  const merged = DualPairing.mergeCandidates([{ address: '192.0.2.10', hostname: 'PC' }], [{ address: '192.0.2.10', port: 8000, name: 'Gaming PC', deviceKind: 'pc', fingerprint: 'a'.repeat(64) }]);
-  assert.strictEqual(merged.length, 1); assert.strictEqual(merged[0].webrtc.fingerprint, 'a'.repeat(64)); assert.strictEqual(merged[0].hostname, 'PC');
-  const gatewayOnly = DualPairing.mergeCandidates([], [{ address: '192.0.2.25', port: 8000, name: 'Pixel 8', deviceKind: 'android', fingerprint: 'b'.repeat(64) }]);
-  assert.strictEqual(gatewayOnly[0].hostname, 'Pixel 8', 'the gateway\'s own name is used when it is the only one that answered');
-  assert.strictEqual(gatewayOnly[0].deviceKind, 'android');
-
-  console.log('dual_pairing_test: candidate merge, direct-flow rules, WASM default, partial-failure outcomes and translation-key labels PASS');
+  console.log('dual_pairing_test: direct-flow rules, WASM default, partial-failure outcomes and translation-key labels PASS');
 })().catch(err => { console.error(err); process.exit(1); });

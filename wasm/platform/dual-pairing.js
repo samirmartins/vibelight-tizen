@@ -1,60 +1,7 @@
-// Pure rules for parallel WASM + WebRTC discovery merging and dual-sync pairing.
+// Pure rules for choosing how to pair a host that answers on WASM, WebRTC or both, and for pairing both in order.
 // No DOM, timers or network side effects at load.
 var DualPairing = (function() {
   'use strict';
-
-  function normAddr(addr) {
-    return String(addr || '').trim().toLowerCase();
-  }
-
-  function mergeCandidates(wasmList, webrtcList) {
-    var byAddr = Object.create(null);
-    var order = [];
-
-    function ensure(addr, hostname) {
-      var key = normAddr(addr);
-      if (!key) return null;
-      if (!byAddr[key]) {
-        byAddr[key] = {
-          address: String(addr).trim(),
-          hostname: String(hostname || addr).trim(),
-          hasWasm: false,
-          hasWebRtc: false,
-          wasm: null,
-          webrtc: null,
-          deviceKind: 'pc',
-          defaultMode: 'wasm'
-        };
-        order.push(byAddr[key]);
-      } else if (hostname && (!byAddr[key].hostname || byAddr[key].hostname === byAddr[key].address)) {
-        byAddr[key].hostname = String(hostname).trim();
-      }
-      return byAddr[key];
-    }
-
-    (Array.isArray(wasmList) ? wasmList : []).forEach(function(item) {
-      if (!item || !item.address) return;
-      var c = ensure(item.address, item.hostname);
-      if (!c) return;
-      c.hasWasm = true;
-      c.wasm = Object.assign({ httpPort: 47989 }, item);
-    });
-
-    (Array.isArray(webrtcList) ? webrtcList : []).forEach(function(item) {
-      if (!item || !item.address) return;
-      var c = ensure(item.address, item.hostname || item.name);
-      if (!c) return;
-      c.hasWebRtc = true;
-      c.webrtc = Object.assign({ port: 8000, deviceKind: 'pc' }, item);
-      if (item.deviceKind === 'android' && !c.hasWasm) c.deviceKind = 'android';
-    });
-
-    order.forEach(function(c) {
-      c.defaultMode = c.hasWasm ? 'wasm' : 'webrtc';
-    });
-
-    return order;
-  }
 
   function decideFlow(candidate) {
     if (!candidate) return 'none';
@@ -107,7 +54,6 @@ var DualPairing = (function() {
   }
 
   return {
-    mergeCandidates: mergeCandidates,
     decideFlow: decideFlow,
     modeOptions: modeOptions,
     runDualPair: runDualPair

@@ -51,18 +51,11 @@ assert.strictEqual(badge.hidden, false);
 assert.strictEqual(badge.getAttribute('data-transport'), 'wasm');
 assert.strictEqual(badgeLabel.textContent, 'WASM');
 assert.strictEqual(badge.classList.contains('transport-badge-switchable'), false);
-assert.strictEqual(router.isWasmOnlySetting('framePacingSwitch'), true);
-assert.strictEqual(router.isWasmOnlySetting('gameModeSwitch'), true);
-assert.strictEqual(router.isWasmOnlySetting('jitterSlider'), true);
-assert.strictEqual(router.isWasmOnlySetting('selectResolution'), false);
 
-// Dual-sync host: switchable, teardown runs before switch
-let tornDown = 0;
+// Dual-sync host: switchable, and the badge follows the transport the Library was opened with
 router.setHost({ id: 'h2', defaultTransport: 'wasm', canSwitch: true });
 assert.strictEqual(badge.classList.contains('transport-badge-switchable'), true);
-const switched = router.switchTo('webrtc', () => { tornDown++; });
-assert.strictEqual(switched, true);
-assert.strictEqual(tornDown, 1, 'teardown must execute before switching transport');
+router.setHost({ id: 'h2', defaultTransport: 'wasm', canSwitch: true }, 'webrtc');
 assert.strictEqual(router.current(), 'webrtc');
 assert.strictEqual(badge.getAttribute('data-transport'), 'webrtc');
 assert.strictEqual(badgeLabel.textContent, 'WebRTC');
@@ -72,4 +65,4 @@ router.clearHost();
 assert.strictEqual(badge.hidden, true);
 assert.strictEqual(video.hidden, true);
 
-console.log('transport_router_test: WASM default, dual switch teardown, Library badge and WASM-only settings guard PASS');
+console.log('transport_router_test: WASM default, the badge follows the transport and is cleared with the host PASS');

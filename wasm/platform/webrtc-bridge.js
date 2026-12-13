@@ -40,6 +40,15 @@ var WebRtcBridge = (function() {
     return cachedTrust;
   }
 
+  // A host the owner removes takes its credential with it: the host list tells the engine's store, which holds the token.
+  function linkStores() {
+    if (typeof DualHostStore === 'undefined' || DualHostStore.onForgetWebRtc || !runtime()) return;
+    DualHostStore.onForgetWebRtc = function(fingerprint) {
+      var t = trust();
+      if (t) t.forget(fingerprint);
+    };
+  }
+
   function hasCredential(fingerprint) {
     try { return !!trust().load(fingerprint); } catch (e) { return false; }
   }
@@ -322,6 +331,7 @@ var WebRtcBridge = (function() {
   // for a host whose credential the TV no longer holds.
   function renderStoredWebRtcHosts(options) {
     if (typeof DualHostStore === 'undefined') return;
+    linkStores();
     bindBadge();
     var grid = el('host-grid');
     if (!grid) return;
@@ -360,6 +370,7 @@ var WebRtcBridge = (function() {
 
   // The menu of a card that only speaks WebRTC (hostMenuDialog shows it).
   function menuActionsFor(host) {
+    linkStores();
     var entry = host && (host.webrtc ? host : (host.dualId ? DualHostStore.get(host.dualId) : null));
     if (!entry) return [];
     var key = (entry.hostname || 'host');
@@ -371,6 +382,7 @@ var WebRtcBridge = (function() {
 
   // The owner deleted a PC the WASM way: its WASM side goes, a WebRTC side keeps its own card and credential.
   function onWasmHostRemoved(wasmHost) {
+    linkStores();
     if (typeof DualHostStore === 'undefined' || !wasmHost) return;
     var dual = DualHostStore.list().find(function(h) { return h.wasm && h.wasm.serverUid === wasmHost.serverUid; });
     if (dual) DualHostStore.removeTransport(dual.id, 'wasm');
@@ -379,6 +391,7 @@ var WebRtcBridge = (function() {
 
   // "Delete all hosts" empties the grid, WebRTC hosts included (their credentials go with them).
   function onAllHostsRemoved() {
+    linkStores();
     if (typeof DualHostStore === 'undefined') return;
     DualHostStore.list().forEach(function(entry) { DualHostStore.removeHost(entry.id); });
     renderStoredWebRtcHosts();
@@ -390,6 +403,7 @@ var WebRtcBridge = (function() {
 
   // Extra items on the menu of a WASM PC card.
   function extraHostMenuActions(wasmHost) {
+    linkStores();
     if (!wasmHost || typeof DualHostStore === 'undefined') return [];
     var dual = DualHostStore.list().find(function(h) { return h.wasm && h.wasm.serverUid === wasmHost.serverUid; });
     var key = wasmHost.hostname;

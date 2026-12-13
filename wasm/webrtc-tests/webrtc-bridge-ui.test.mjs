@@ -102,6 +102,24 @@ test('start-up forgets a WebRTC host whose credential is gone, instead of showin
   assert.equal(t.store.list().length,0);assert.equal(t.doc.getElementById('host-grid').querySelectorAll('.host-container').length,0);
 });
 
+test('forgetting a host also forgets its credential in the engine\'s trust store (the dead-code scan found nobody wired this)',()=>{
+  const t=tv();
+  t.store.upsertWebRtc({fingerprint:FP2,hostname:'Pixel 8',address:'192.0.2.25',port:8000,deviceKind:'android',paired:true});
+  t.trust().save({host:'192.0.2.25',port:8000,fingerprint:FP2,deviceId:'e'.repeat(32),token:'f'.repeat(64)});
+  t.bridge.renderStoredWebRtcHosts(); // the bridge connects the two lists when it first looks at them
+  t.bridge.menuActionsFor(t.store.list()[0])[1].action();
+  assert.equal(t.store.list().length,0);assert.equal(t.trust().load(FP2),null,'the token must not outlive the host');
+  // and so for Remove WebRTC on a PC that also has WASM, and for Delete all hosts
+  t.trust().save({host:'192.0.2.10',port:8000,fingerprint:FP1,deviceId:'e'.repeat(32),token:'f'.repeat(64)});
+  t.store.upsertWasm({serverUid:'uid1',hostname:'PC',address:'192.0.2.10',paired:true});
+  t.store.upsertWebRtc({fingerprint:FP1,hostname:'PC',address:'192.0.2.10',port:8000,deviceKind:'pc',paired:true});
+  t.bridge.extraHostMenuActions({serverUid:'uid1',hostname:'PC',address:'192.0.2.10'})[1].action();
+  assert.equal(t.trust().load(FP1),null);
+  t.trust().save({host:'192.0.2.25',port:8000,fingerprint:FP2,deviceId:'e'.repeat(32),token:'f'.repeat(64)});
+  t.store.upsertWebRtc({fingerprint:FP2,hostname:'Pixel 8',address:'192.0.2.25',port:8000,deviceKind:'android',paired:true});
+  t.bridge.onAllHostsRemoved();assert.equal(t.trust().load(FP2),null);
+});
+
 test('menus: a WebRTC-only host can be opened and forgotten; a PC with only WASM is offered WebRTC sync',()=>{
   const t=tv();
   t.store.upsertWebRtc({fingerprint:FP2,hostname:'Pixel 8',address:'192.0.2.25',port:8000,deviceKind:'android',paired:true});
