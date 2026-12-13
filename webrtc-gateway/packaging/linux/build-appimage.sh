@@ -13,6 +13,7 @@ mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/i
 # everything it needs (libdatachannel in /opt/libdatachannel, GTK3, OpenSSL, libcurl, pugixml, dav1d).
 BUILD_DIR="${BUILD_DIR:-$ROOT/build/appimage-$ARCH}"
 PREFIX="${LIBDATACHANNEL_PREFIX:-/opt/libdatachannel}"
+mkdir -p "$(dirname "$BUILD_DIR")"
 cmake -S "$ROOT/tools/linux" -B "$BUILD_DIR" -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DVIBELIGHT_LINUX_VERSION="$VERSION" -DCMAKE_PREFIX_PATH="$PREFIX" > "$BUILD_DIR.log" 2>&1 || { tail -30 "$BUILD_DIR.log"; exit 1; }
 ninja -C "$BUILD_DIR" vibelight_gateway_linux
