@@ -223,11 +223,6 @@ std::uint16_t SunshineHttpClient::httpsPort() const
     return httpsPort_;
 }
 
-const std::string& SunshineHttpClient::pinnedServerCertificate() const
-{
-    return pinnedServerCertificatePem_;
-}
-
 void SunshineHttpClient::setHttpsPort(std::uint16_t port)
 {
     httpsPort_ = port;
@@ -610,12 +605,6 @@ void SunshineHttpClient::verifyResponseStatus(const std::string& xml)
                                 "Sunshine request failed: " + std::to_string(status) + " "
                                     + message);
     }
-}
-
-bool SunshineHttpClient::certificatesMatch(const std::string& firstPem,
-                                            const std::string& secondPem)
-{
-    return certificateDer(firstPem) == certificateDer(secondPem);
 }
 
 bool SunshineHttpClient::isSupportedArtworkMimeType(std::string_view contentType)

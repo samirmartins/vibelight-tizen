@@ -628,11 +628,6 @@ void MoonlightInputBridge::shutdown()
     }
 }
 
-bool MoonlightInputBridge::controllerConnected() const
-{
-    return controllerCount() != 0;
-}
-
 std::size_t MoonlightInputBridge::controllerCount() const
 {
     const std::lock_guard lock(mutex_);

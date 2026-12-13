@@ -43,7 +43,6 @@ public:
 
     const std::string& host() const;
     std::uint16_t httpsPort() const;
-    const std::string& pinnedServerCertificate() const;
 
     void setHttpsPort(std::uint16_t port);
     void setCancellationFlag(const std::atomic<bool>* flag){cancellation_=flag;}
@@ -87,7 +86,6 @@ public:
     static std::vector<std::uint8_t> xmlHexValue(const std::string& xml,
                                                  const std::string& elementName);
     static void verifyResponseStatus(const std::string& xml);
-    static bool certificatesMatch(const std::string& firstPem, const std::string& secondPem);
     static bool isSupportedArtworkMimeType(std::string_view contentType);
     static bool isLikelyArtworkImage(std::string_view mimeType,
                                      const std::vector<std::uint8_t>& bytes);

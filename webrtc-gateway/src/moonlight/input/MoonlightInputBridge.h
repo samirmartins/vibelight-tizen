@@ -109,7 +109,6 @@ public:
     void onTransportClosed();
     void shutdown();
 
-    bool controllerConnected() const;
     std::size_t controllerCount() const;
     std::uint16_t activeGamepadMask() const;
     std::optional<std::uint8_t> slotForController(std::uint32_t clientControllerId) const;

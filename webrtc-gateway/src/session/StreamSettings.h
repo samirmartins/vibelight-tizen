@@ -78,7 +78,6 @@ StreamSettings defaultStreamSettings(
     std::optional<VideoCodec> codec = std::nullopt);
 std::optional<std::string> validateStreamSettings(const StreamSettings& settings);
 std::string_view videoCodecName(VideoCodec codec);
-std::string_view videoCodecDisplayName(VideoCodec codec);
 std::optional<VideoCodec> parseVideoCodec(std::string_view name);
 
 } // namespace gateway

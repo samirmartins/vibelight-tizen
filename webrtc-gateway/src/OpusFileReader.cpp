@@ -252,13 +252,4 @@ std::chrono::microseconds OpusFileReader::packetDuration(std::size_t index) cons
         static_cast<std::int64_t>(packetSampleCounts_[index]) * 1000000 / OpusSampleRate);
 }
 
-std::chrono::microseconds OpusFileReader::totalPacketDuration() const
-{
-    const std::uint64_t totalSamples = std::accumulate(packetSampleCounts_.begin(),
-                                                       packetSampleCounts_.end(),
-                                                       std::uint64_t{0});
-    return std::chrono::microseconds(
-        static_cast<std::int64_t>(totalSamples * 1000000 / OpusSampleRate));
-}
-
 } // namespace moonlight

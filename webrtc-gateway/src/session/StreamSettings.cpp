@@ -106,19 +106,6 @@ std::string_view videoCodecName(VideoCodec codec)
     return "unknown";
 }
 
-std::string_view videoCodecDisplayName(VideoCodec codec)
-{
-    switch (codec) {
-    case VideoCodec::H264:
-        return "H.264";
-    case VideoCodec::HEVC:
-        return "HEVC (H.265)";
-    case VideoCodec::AV1:
-        return "AV1";
-    }
-    return "Unknown";
-}
-
 std::optional<VideoCodec> parseVideoCodec(std::string_view name)
 {
     std::string lowercase(name);

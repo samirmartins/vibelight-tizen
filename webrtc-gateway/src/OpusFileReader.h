@@ -20,7 +20,6 @@ public:
     std::uint8_t channels() const;
     std::uint16_t preSkip() const;
     std::chrono::microseconds packetDuration(std::size_t index) const;
-    std::chrono::microseconds totalPacketDuration() const;
 
 private:
     std::vector<Packet> packets_;
