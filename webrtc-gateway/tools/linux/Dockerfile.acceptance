@@ -1,0 +1,4 @@
+# The Linux host image plus what answers the gateway's approval window like its owner would.
+# Build once: docker build -t vibelight-linux-acceptance:local -f tools/linux/Dockerfile.acceptance tools/linux
+FROM vibelight-linux-host:local
+RUN apt-get update && apt-get install -y --no-install-recommends xdotool x11-utils imagemagick && rm -rf /var/lib/apt/lists/*

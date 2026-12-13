@@ -101,6 +101,7 @@ if(VIBELIGHT_BUILD_LINUX_HOST)
     endif()
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(GTK3 REQUIRED IMPORTED_TARGET gtk+-3.0)
+    pkg_check_modules(GLIB REQUIRED IMPORTED_TARGET glib-2.0)
     pkg_check_modules(PUGIXML REQUIRED IMPORTED_TARGET pugixml)
     find_package(CURL REQUIRED)
     find_package(LibDataChannel CONFIG REQUIRED)
@@ -113,7 +114,7 @@ if(VIBELIGHT_BUILD_LINUX_HOST)
     target_link_libraries(vg_host_control PUBLIC vg_media vg_input CURL::libcurl PkgConfig::PUGIXML OpenSSL::SSL)
     add_executable(vibelight_gateway_linux src/main.cpp src/H264AnnexBReader.cpp src/OpusFileReader.cpp
         src/gateway/LinuxEntry.cpp src/gateway/LinuxGatewayUi.cpp src/gateway/LinuxTvApproval.cpp
-        src/gateway/LinuxGatewayDiscovery.cpp src/gateway/LinuxStartupSettings.cpp
+        src/gateway/LinuxGatewayDiscovery.cpp src/gateway/LinuxStartupSettings.cpp src/gateway/LinuxMainLoop.cpp
         # Compiled into the executable itself: nothing references them directly (the linker's --wrap does).
         src/platform/WindowsUdpSendHook.cpp src/platform/SrtpProfileHook.cpp)
     target_include_directories(vibelight_gateway_linux PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/shared)
@@ -123,9 +124,9 @@ if(VIBELIGHT_BUILD_LINUX_HOST)
     target_link_options(vibelight_gateway_linux PRIVATE -Wl,--wrap=udp_sendto -Wl,--wrap=SSL_set_tlsext_use_srtp)
     if(BUILD_TESTING)
         add_executable(LinuxPlatformTest tests/LinuxPlatformTest.cpp src/gateway/LinuxGatewayDiscovery.cpp
-            src/gateway/LinuxStartupSettings.cpp src/platform/LinuxPlatformPolicy.cpp)
+            src/gateway/LinuxStartupSettings.cpp src/gateway/LinuxMainLoop.cpp src/platform/LinuxPlatformPolicy.cpp)
         target_include_directories(LinuxPlatformTest PRIVATE src shared)
-        target_link_libraries(LinuxPlatformTest PRIVATE vg_core Threads::Threads)
+        target_link_libraries(LinuxPlatformTest PRIVATE vg_core PkgConfig::GLIB Threads::Threads)
         add_test(NAME LinuxPlatform COMMAND LinuxPlatformTest)
         set_tests_properties(LinuxPlatform PROPERTIES TIMEOUT 60)
     endif()

@@ -1,11 +1,13 @@
 // The pieces the Linux gateway adds under the names the gateway code uses: startup settings with the autostart entry, the
 // discovery responder of an open pairing, the process priority and the network marking of the media socket.
 #include "gateway/LinuxGatewayDiscovery.h"
+#include "gateway/LinuxMainLoop.h"
 #include "gateway/LinuxStartupSettings.h"
 #include "gateway/PrivateRuntimeFile.h"
 #include "platform/PlatformPolicy.h"
 #include "discovery.hpp"
 
+#include <glib.h>
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
@@ -44,6 +46,21 @@ void firstRunFolder()
     struct stat status{};
     require(::stat(root.c_str(), &status) == 0 && S_ISDIR(status.st_mode) && (status.st_mode & 0077) == 0, "private gateway folder with new parents");
     ensurePrivateRuntimeDirectory(root); // and again when it exists
+}
+
+// The approval window is built on GLib's default context, from whichever thread a TV's request arrives on. In the console
+// mode nothing served that context, so the window came up blank and dead. runWithMainLoop gives the work a served context.
+void mainLoopServesTheDefaultContext()
+{
+    gboolean served = FALSE;
+    const int result = gateway::runWithMainLoop([&served] {
+        g_main_context_invoke(nullptr, [](gpointer flag) -> gboolean { *static_cast<gboolean*>(flag) = TRUE; return G_SOURCE_REMOVE; }, &served);
+        for (int i = 0; i < 300 && !__atomic_load_n(&served, __ATOMIC_SEQ_CST); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        return __atomic_load_n(&served, __ATOMIC_SEQ_CST) ? 7 : 1;
+    });
+    require(result == 7, "a call made to the default context from the work was never served");
+    require(gateway::runWithMainLoop([] { return 3; }) == 3, "the result of the work is not returned");
+    require(gateway::runWithMainLoop([]() -> int { throw std::runtime_error("boom"); }) == 1, "an exception in the work must end it with an error, not the program");
 }
 
 void startupSettings()
@@ -151,6 +168,7 @@ void policies()
 int main()
 {
     try {
+        mainLoopServesTheDefaultContext();
         firstRunFolder();
         startupSettings();
         discovery();
