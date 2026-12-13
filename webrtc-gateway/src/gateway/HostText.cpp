@@ -167,7 +167,6 @@ constexpr Row Rows[] = {
     {"Setup complete. Use the tray icon to open VibeLight.", "Configuração concluída. Use o ícone da bandeja para abrir o VibeLight.", "Configuración completada. Usa el icono de la bandeja para abrir VibeLight."},
     {"Start the gateway before finishing setup.", "Inicie o gateway antes de concluir a configuração.", "Inicia el gateway antes de completar la configuración."},
     {"TV pairing open for up to 15 minutes. On the TV, choose Add PC and select this PC.", "Pareamento de TV aberto por até 15 minutos. Na TV, escolha Adicionar PC e selecione este PC.", "Emparejamiento de TV abierto hasta 15 minutos. En la TV, elige Añadir PC y selecciona este PC."},
-    {"TV pairing open. Automatic discovery unavailable; enter the PC address on the TV.", "Pareamento de TV aberto. A descoberta automática não está disponível; digite o endereço do PC na TV.", "Emparejamiento de TV abierto. El descubrimiento automático no está disponible; escribe la dirección del PC en la TV."},
     {"TV pairing closed. Existing authorizations were preserved.", "Pareamento de TV fechado. As autorizações existentes foram mantidas.", "Emparejamiento de TV cerrado. Se mantuvieron las autorizaciones existentes."},
     {"TV access revoked. Its open connections were closed.", "Acesso da TV revogado. As conexões dela foram fechadas.", "Acceso de la TV revocado. Se cerraron sus conexiones."},
     {"TV renamed.", "TV renomeada.", "TV renombrada."},

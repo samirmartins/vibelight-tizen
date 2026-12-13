@@ -56,7 +56,7 @@ if(BUILD_TESTING)
 endif()
 
 if(BUILD_TESTING)
-    target_include_directories(CorePoliciesTest PRIVATE third_party/libdatachannel/include shared)
+    target_include_directories(CorePoliciesTest PRIVATE third_party/libdatachannel/include)
     target_include_directories(VideoBufferOwnershipTest PRIVATE third_party/libdatachannel/include)
     target_compile_definitions(VideoBufferOwnershipTest PRIVATE RTC_STATIC)
     set(protocol_configuration_sources
@@ -91,7 +91,7 @@ if(BUILD_TESTING)
 endif()
 
 # The Linux gateway: the same gateway program as the Windows one (src/main.cpp) with the desktop's own window, approval
-# dialog, discovery and startup entry. Dependencies come from the system (curl, pugixml, dav1d, GTK 3) and from libdatachannel
+# dialog and startup entry. Dependencies come from the system (curl, pugixml, dav1d, GTK 3) and from libdatachannel
 # built as static libraries at the commit the Windows gateway uses (tools/linux/Dockerfile.host builds them into /opt).
 option(VIBELIGHT_BUILD_LINUX_HOST "Build the Linux gateway program" OFF)
 set(VIBELIGHT_LINUX_VERSION "5.0.2" CACHE STRING "Product version shown by the Linux gateway")
@@ -114,18 +114,17 @@ if(VIBELIGHT_BUILD_LINUX_HOST)
     target_link_libraries(vg_host_control PUBLIC vg_media vg_input CURL::libcurl PkgConfig::PUGIXML OpenSSL::SSL)
     add_executable(vibelight_gateway_linux src/main.cpp src/H264AnnexBReader.cpp src/OpusFileReader.cpp
         src/gateway/LinuxEntry.cpp src/gateway/LinuxGatewayUi.cpp src/gateway/LinuxTvApproval.cpp
-        src/gateway/LinuxGatewayDiscovery.cpp src/gateway/LinuxStartupSettings.cpp src/gateway/LinuxMainLoop.cpp
+        src/gateway/LinuxStartupSettings.cpp src/gateway/LinuxMainLoop.cpp
         # Compiled into the executable itself: nothing references them directly (the linker's --wrap does).
         src/platform/WindowsUdpSendHook.cpp src/platform/SrtpProfileHook.cpp)
-    target_include_directories(vibelight_gateway_linux PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/shared)
     target_compile_definitions(vibelight_gateway_linux PRIVATE VIBELIGHT_VERSION="${VIBELIGHT_LINUX_VERSION}"
         VIBELIGHT_RELEASE_REPOSITORY="samirmartins/vibelight-tizen" VIBELIGHT_CANDIDATE_LABEL="")
     target_link_libraries(vibelight_gateway_linux PRIVATE vg_host_control vg_webrtc PkgConfig::GTK3 Threads::Threads)
     target_link_options(vibelight_gateway_linux PRIVATE -Wl,--wrap=udp_sendto -Wl,--wrap=SSL_set_tlsext_use_srtp)
     if(BUILD_TESTING)
-        add_executable(LinuxPlatformTest tests/LinuxPlatformTest.cpp src/gateway/LinuxGatewayDiscovery.cpp
+        add_executable(LinuxPlatformTest tests/LinuxPlatformTest.cpp
             src/gateway/LinuxStartupSettings.cpp src/gateway/LinuxMainLoop.cpp src/platform/LinuxPlatformPolicy.cpp)
-        target_include_directories(LinuxPlatformTest PRIVATE src shared)
+        target_include_directories(LinuxPlatformTest PRIVATE src)
         target_link_libraries(LinuxPlatformTest PRIVATE vg_core PkgConfig::GLIB Threads::Threads)
         add_test(NAME LinuxPlatform COMMAND LinuxPlatformTest)
         set_tests_properties(LinuxPlatform PROPERTIES TIMEOUT 60)
@@ -161,9 +160,6 @@ if(VIBELIGHT_BUILD_WINDOWS_HOST)
         pugixml::pugixml OpenSSL::SSL advapi32 shell32 ole32 user32 ws2_32 winmm)
     add_library(vg_windows_startup src/gateway/WindowsStartupSettings.cpp)
     target_link_libraries(vg_windows_startup PUBLIC vg_core advapi32 user32)
-    add_library(vg_windows_discovery src/gateway/WindowsGatewayDiscovery.cpp)
-    target_include_directories(vg_windows_discovery PUBLIC src)
-    target_link_libraries(vg_windows_discovery PUBLIC ws2_32 Threads::Threads)
     add_executable(vibelight_gateway WIN32 src/main.cpp src/H264AnnexBReader.cpp src/OpusFileReader.cpp
         src/gateway/WindowsEntry.cpp src/gateway/WindowsTray.cpp resources/WindowsResources.rc
         src/gateway/WindowsUiStyle.cpp
@@ -186,7 +182,7 @@ if(VIBELIGHT_BUILD_WINDOWS_HOST)
     string(JSON vibelight_label GET "${vibelight_release_channel}" candidateLabel)
     target_compile_definitions(vibelight_gateway PRIVATE VIBELIGHT_VERSION="${vibelight_version}"
         VIBELIGHT_RELEASE_REPOSITORY="${vibelight_repository}" VIBELIGHT_CANDIDATE_LABEL="${vibelight_label}")
-    target_link_libraries(vibelight_gateway PRIVATE vg_host_control vg_webrtc vg_windows_startup vg_windows_discovery wtsapi32 gdi32 iphlpapi)
+    target_link_libraries(vibelight_gateway PRIVATE vg_host_control vg_webrtc vg_windows_startup wtsapi32 gdi32 iphlpapi)
     if(MINGW)
         target_link_options(vibelight_gateway PRIVATE -municode
             # The media socket joins an audio/video flow through this hook; libjuice itself stays unmodified.

@@ -454,7 +454,6 @@ public:
     {
         gateway::platform::streamNetworkPriority().setDestination(std::nullopt);
         gateway::platform::setStreamNetworkPriorityLogger({});
-        discovery_.stop();
         pairingCancel_.store(true);
         if (tvApproval_) tvApproval_->shutdown();
         server_.stop();
@@ -1456,11 +1455,8 @@ public:
     void openTvPairing(){
         if(!tvPairing_||!tvApproval_)throw std::runtime_error("TV pairing unavailable");
         tvPairing_->open(gateway::TvPairing::Clock::now());
-        const auto label=computerName();
-        discoveryAvailable_=discovery_.start(label,std::chrono::milliseconds(tvPairingRemaining()),[this]{return tvPairingRemaining()>0;},server_.port());
     }
-    void closeTvPairing(){discovery_.stop();if(tvPairing_)tvPairing_->close();}
-    bool discoveryAvailable()const{return discoveryAvailable_;}
+    void closeTvPairing(){if(tvPairing_)tvPairing_->close();}
     std::uint64_t tvPairingRemaining()const{return tvPairing_?static_cast<std::uint64_t>(tvPairing_->remaining(gateway::TvPairing::Clock::now()).count()):0;}
     void revokeTv(const std::string& id){
         std::vector<std::shared_ptr<Session>> revoked;
@@ -2422,7 +2418,6 @@ private:
     std::unique_ptr<gateway::TvLabels> tvLabels_; // Names and times only; never an authorization.
     std::unique_ptr<gateway::TvApproval> tvApproval_;
     bool lanWebSocket_ = false;
-    gateway::GatewayDiscovery discovery_;bool discoveryAvailable_=false;
     std::mutex pairingMutex_;
     std::thread pairingThread_;
     bool pairingInProgress_ = false;
@@ -2868,9 +2863,8 @@ int runManagedGateway(const ProgramOptions& initial){
         else{
             if(!server)throw std::runtime_error("Start gateway first");
             switch(action){
-            case gateway::HostAction::OpenTv:server->openTvPairing();view.status=server->discoveryAvailable()?
-                "TV pairing open for up to 15 minutes. On the TV, choose Add PC and select this PC.":
-                "TV pairing open. Automatic discovery unavailable; enter the PC address on the TV.";break;
+            case gateway::HostAction::OpenTv:server->openTvPairing();view.status=
+                "TV pairing open for up to 15 minutes. On the TV, choose Add PC and select this PC.";break;
             case gateway::HostAction::CloseTv:server->closeTvPairing();view.status="TV pairing closed. Existing authorizations were preserved.";break;
             case gateway::HostAction::Revoke:server->revokeTv(argument);view.status="TV access revoked. Its open connections were closed.";break;
             case gateway::HostAction::List:view.status="Authorized TVs refreshed. No Sunshine query was sent.";break;

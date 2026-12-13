@@ -1,11 +1,9 @@
-// The pieces the Linux gateway adds under the names the gateway code uses: startup settings with the autostart entry, the
-// discovery responder of an open pairing, the process priority and the network marking of the media socket.
-#include "gateway/LinuxGatewayDiscovery.h"
+// The pieces the Linux gateway adds under the names the gateway code uses: startup settings with the autostart entry,
+// the window loop of the console mode, the process priority and the network marking of the media socket.
 #include "gateway/LinuxMainLoop.h"
 #include "gateway/LinuxStartupSettings.h"
 #include "gateway/PrivateRuntimeFile.h"
 #include "platform/PlatformPolicy.h"
-#include "discovery.hpp"
 
 #include <glib.h>
 #include <arpa/inet.h>
@@ -100,45 +98,6 @@ void startupSettings()
     ::unsetenv("XDG_CONFIG_HOME");
 }
 
-std::string ask(const std::string& datagram, bool expectAnswer)
-{
-    const int fd = ::socket(AF_INET, SOCK_DGRAM, 0);
-    sockaddr_in to{};
-    to.sin_family = AF_INET;
-    to.sin_port = htons(vibelight::discovery::Port);
-    ::inet_pton(AF_INET, "127.0.0.1", &to.sin_addr);
-    timeval timeout{expectAnswer ? 2 : 0, expectAnswer ? 0 : 400000};
-    ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof timeout);
-    ::sendto(fd, datagram.data(), datagram.size(), 0, reinterpret_cast<sockaddr*>(&to), sizeof to);
-    char buffer[512]{};
-    const auto count = ::recv(fd, buffer, sizeof buffer, 0);
-    ::close(fd);
-    return count > 0 ? std::string(buffer, static_cast<std::size_t>(count)) : std::string();
-}
-
-void discovery()
-{
-    const std::string token(32, 'a');
-    LinuxGatewayDiscovery responder;
-    require(!responder.start("PC", std::chrono::milliseconds(0), [] { return true; }), "a lifetime is required");
-    require(!responder.start("PC", std::chrono::minutes(16), [] { return true; }), "a pairing lasts at most 15 minutes");
-    bool open = true;
-    require(responder.start("Gaming PC", std::chrono::seconds(20), [&open] { return open; }, 8123), "the responder starts");
-    const auto answer = ask(vibelight::discovery::query(token), true);
-    require(vibelight::discovery::readReply(answer, token, 8123) == "Gaming PC", "a query is answered with the name and the port: " + answer);
-    require(ask("not a query", false).empty(), "anything else is ignored");
-    open = false;
-    std::this_thread::sleep_for(std::chrono::milliseconds(300)); // past the per-address interval
-    require(ask(vibelight::discovery::query(std::string(32, 'b')), false).empty(), "a closed pairing does not answer");
-    const auto before = std::chrono::steady_clock::now();
-    responder.stop();
-    require(std::chrono::steady_clock::now() - before < std::chrono::seconds(1), "stopping is immediate");
-    require(ask(vibelight::discovery::query(token), false).empty(), "and nothing answers afterwards");
-    // A second responder can take the port again.
-    LinuxGatewayDiscovery second;
-    require(second.start("Again", std::chrono::seconds(5), [] { return true; }), "the port is free again");
-}
-
 void policies()
 {
     auto api = platform::makeProcessPolicyApi();
@@ -171,9 +130,8 @@ int main()
         mainLoopServesTheDefaultContext();
         firstRunFolder();
         startupSettings();
-        discovery();
         policies();
-        std::cout << "LinuxPlatformTest: startup settings and autostart entry, discovery responder, process priority and media socket marking OK\n";
+        std::cout << "LinuxPlatformTest: startup settings and autostart entry, the window loop, process priority and media socket marking OK\n";
     } catch (const std::exception& error) {
         std::cerr << "LinuxPlatformTest: " << error.what() << "\n";
         return 1;

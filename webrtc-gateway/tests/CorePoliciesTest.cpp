@@ -4,7 +4,6 @@
 #include "gateway/WindowsStartupPreferences.h"
 #include "gateway/SignalingConfiguration.h"
 #include "gateway/GatewayArguments.h"
-#include "discovery.hpp"
 
 #include <atomic>
 #include <iostream>
@@ -43,13 +42,6 @@ int main() {
         auto invalidPreferences=legacy;invalidPreferences["gatewayPort"]=65536;
         bool rejectedPort=false;try{(void)gateway::decodeStartupPreferences(invalidPreferences);}catch(const std::exception&){rejectedPort=true;}
         require(rejectedPort,"Invalid saved port accepted");
-        const std::string discoveryNonce(32,'d');
-        require(vibelight::discovery::readReply(vibelight::discovery::reply(discoveryNonce,"Local PC",8123),discoveryNonce,8123)=="Local PC",
-            "Discovery discarded the configured gateway port");
-        require(vibelight::discovery::readReply(vibelight::discovery::reply(discoveryNonce,"Local PC",8123),discoveryNonce).empty(),
-            "Discovery silently substituted the default port");
-        require(vibelight::discovery::readReply(vibelight::discovery::reply(discoveryNonce,"Local PC"),discoveryNonce)=="Local PC",
-            "Default discovery compatibility regressed");
         const auto identityFixture=std::filesystem::current_path()/"synthetic-identity.pem";
         {std::ofstream output(identityFixture);output<<"Synthetic fixture, not a certificate";}
         const auto lan=gateway::signalingConfiguration(8123,true,identityFixture,identityFixture,"",1048576);
