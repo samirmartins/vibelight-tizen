@@ -60,10 +60,12 @@ const requiredExports = [
   'TrustStore',
   'MediaNegotiation',
   'GameplayInput',
-  'Rumble',
   'DiagnosticsSampler',
   'WebRtcMedia',
-  'WakeAdapter'
+  'ConnectionErrors',
+  'NativeWebSocket',
+  'ControllerMapping',
+  'Preferences'
 ];
 for (const name of requiredExports) {
   assert(sandbox.VibeLightWebRtc[name], 'VibeLightWebRtc must export ' + name);

@@ -148,14 +148,6 @@
   });
 
   // wasm/platform/webrtc/src/gateway-address.mjs
-  var gateway_address_exports = {};
-  __export(gateway_address_exports, {
-    endpoint: () => endpoint,
-    formatEndpoint: () => formatEndpoint,
-    localIpv6: () => localIpv6,
-    parseGatewayAddress: () => parseGatewayAddress,
-    privateIpv4: () => privateIpv4
-  });
   var hostnamePattern = /^(([a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9-]*[a-zA-Z0-9])\.)*([A-Za-z0-9]|[A-Za-z0-9][A-Za-z0-9-]*[A-Za-z0-9])$/;
   function privateIpv4(host) {
     const parts = host.split(".");
@@ -182,25 +174,6 @@
     if (!mapped) return false;
     const a = parseInt(mapped[1], 16), b = parseInt(mapped[2], 16);
     return privateIpv4([a >> 8, a & 255, b >> 8, b & 255].join("."));
-  }
-  function formatEndpoint(host, port = 8e3) {
-    const target = endpoint(host, port);
-    return (target.host.includes(":") ? "[" + target.host + "]" : target.host) + (port === 8e3 ? "" : ":" + port);
-  }
-  function parseGatewayAddress(value) {
-    const text = String(value != null ? value : "").trim();
-    if (!text) return null;
-    try {
-      if (text.startsWith("[")) {
-        const match2 = /^\[([^\]]+)\](?::([0-9]{1,5}))?$/.exec(text);
-        return match2 ? endpoint(match2[1], match2[2] === void 0 ? 8e3 : Number(match2[2])) : null;
-      }
-      if ((text.match(/:/g) || []).length > 1) return endpoint(text);
-      const match = /^([^:]+)(?::([0-9]{1,5}))?$/.exec(text);
-      return match ? endpoint(match[1], match[2] === void 0 ? 8e3 : Number(match[2])) : null;
-    } catch (_) {
-      return null;
-    }
   }
 
   // wasm/platform/webrtc/src/trust-store.mjs
@@ -1818,11 +1791,6 @@
   }
 
   // wasm/platform/webrtc/src/rumble.mjs
-  var rumble_exports = {};
-  __export(rumble_exports, {
-    RumbleExecutor: () => RumbleExecutor,
-    haptics: () => haptics
-  });
   var zero = Object.freeze([0, 0, 0, 0]);
   function haptics(pad, enabled) {
     var _a, _b;
@@ -3935,16 +3903,6 @@
   }
 
   // wasm/platform/webrtc/webrtc-adapter.mjs
-  var WakeAdapter = {
-    // Reuse the existing native WASM Wake-on-LAN bridge (wasm/wakeonlan.hpp)
-    // so the unified WGT needs no second wake-only WASM binary.
-    send(macAddress, broadcastAddress) {
-      if (typeof sendMessage !== "function") {
-        return Promise.reject(new Error("WASM Wake-on-LAN bridge unavailable"));
-      }
-      return sendMessage("wakeOnLan", [String(macAddress || ""), String(broadcastAddress || "")]);
-    }
-  };
   var api = {
     GatewayClient: gateway_client_exports,
     SessionController: session_controller_exports,
@@ -3954,15 +3912,12 @@
     TrustStore: trust_store_exports,
     MediaNegotiation: media_negotiation_exports,
     GameplayInput: gameplay_input_exports,
-    Rumble: rumble_exports,
     DiagnosticsSampler: diagnostics_sampler_exports,
     WebRtcMedia: webrtc_media_exports,
-    GatewayAddress: gateway_address_exports,
     ConnectionErrors: connection_errors_exports,
     NativeWebSocket: native_websocket_exports,
     ControllerMapping: controller_mapping_exports,
-    Preferences: preferences_exports,
-    WakeAdapter
+    Preferences: preferences_exports
   };
   if (typeof globalThis !== "undefined") {
     globalThis.VibeLightWebRtc = api;
