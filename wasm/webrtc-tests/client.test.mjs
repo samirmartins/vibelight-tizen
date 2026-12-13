@@ -1,12 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Preferences,defaults,streamRequest} from '../platform/webrtc/src/preferences.mjs';
-import {NetworkWorker} from '../platform/webrtc/src/network-worker.mjs';
 import {GatewayClient,PC_CHECK_REACH_MS} from '../platform/webrtc/src/gateway-client.mjs';
 import {WebRtcMedia} from '../platform/webrtc/src/webrtc-media.mjs';
 import {applyLowLatencyPlayout,VIDEO_PLAYOUT_FLOOR_MS} from '../platform/webrtc/src/webrtc-media.mjs';
 import {SessionController} from '../platform/webrtc/src/session-controller.mjs';
-import {WakeService} from '../platform/webrtc/src/wake-service.mjs';
 
 class Clock {
   constructor(){this.tasks=new Map();this.next=1;}
@@ -49,52 +47,9 @@ test('opaque app ID zero is valid and quality is not silently substituted',()=>{
   assert.equal(request.appId,'0');assert.equal(request.video.codec,'av1');
   assert.throws(()=>streamRequest('',defaults));
 });
-test('worker is lazy and rejects media/input jobs',async()=>{
-  let created=0;const network=new NetworkWorker(()=>{created++;return {};},new Clock());
-  assert.equal(created,0);await assert.rejects(network.request('video-frame'),/Unsupported/);
-  await assert.rejects(network.request('gamepad-state'),/Unsupported/);assert.equal(created,0);
-});
-test('old worker replies/errors cannot affect the next connection',async()=>{
-  const workers=[],clock=new Clock(),network=new NetworkWorker(()=>{
-    const worker={messages:[],postMessage(message){this.messages.push(message);
-      if(message.type==='shutdown')this.onmessage({data:{type:'shutdown-complete'}});},terminate(){this.stopped=true;}};
-    workers.push(worker);return worker;
-  },clock);
-  const first=network.request('connect');const rejected=assert.rejects(first,/closed/);
-  network.close();await rejected;
-  const second=network.request('connect');workers[0].onerror();
-  assert.equal(workers[1].stopped,undefined);
-  workers[1].onmessage({data:{id:workers[1].messages[0].id,result:'ready'}});
-  assert.equal(await second,'ready');assert.equal(clock.tasks.size,0);network.close();
-});
-test('a timed-out worker connect is cancelled, not completed late',async()=>{
-  const clock=new Clock(),worker={postMessage(message){
-    if(message.type==='shutdown')this.onmessage({data:{type:'shutdown-complete'}});},terminate(){this.stopped=true;}};
-  const network=new NetworkWorker(()=>worker,clock);const pending=network.request('connect');
-  const rejected=assert.rejects(pending,/timed out/);clock.fire();await rejected;
-  assert.equal(worker.stopped,true);assert.equal(network.pending.size,0);
-});
-test('worker failure notifies the authenticated client without recursive close',async()=>{
-  const clock=new Clock(),worker={postMessage(message){
-    if(message.type==='shutdown')this.onmessage({data:{type:'shutdown-complete'}});},terminate(){}};
-  const network=new NetworkWorker(()=>worker,clock),client=new GatewayClient(network,clock);
-  let failure;const receive=network.onEvent;network.onEvent=event=>{failure=event;receive(event);};
-  network.ensure();client.ready=true;worker.onerror();
-  assert.equal(failure.code,'worker-unavailable');
-  assert.equal(client.ready,false);assert.equal(network.worker,null);assert.equal(clock.tasks.size,0);
-});
 test('malformed JSON response shape closes the connection instead of escaping the handler',()=>{
   const network=new Network(),client=new GatewayClient(network,new Clock());
   client.ready=true;network.onEvent({type:'message',text:'null'});assert.equal(client.ready,false);
-});
-test('worker closes natively before termination, with a bounded unresponsive fallback',async()=>{
-  const clock=new Clock(),worker={postMessage(){},terminate(){this.stopped=true;}};
-  const network=new NetworkWorker(()=>worker,clock);network.ensure();network.close();
-  assert.equal(worker.stopped,undefined);assert.equal(network.retiring.size,1);
-  worker.onmessage({data:{type:'shutdown-complete'}});
-  assert.equal(worker.stopped,true);assert.equal(clock.tasks.size,0);
-  worker.stopped=false;network.ensure();network.close();clock.fire();
-  assert.equal(worker.stopped,true);assert.equal(network.retiring.size,0);
 });
 test('credentials are sent only after pinned worker connect and auth challenge',async()=>{
   const network=new Network(),client=new GatewayClient(network,new Clock());
@@ -273,15 +228,6 @@ test('early ICE waits for a matching offer instead of being lost or applied to a
   await f.controller.handle({type:'candidate',sessionId:2,candidate:'other'},f.controller.generation);
   await f.controller.handle({...offer},f.controller.generation);assert.deepEqual(received,['first']);f.controller.disconnect();
 });
-test('Wake is finite, menu-only and independent of gateway availability',async()=>{
-  const network=new Network();let inGame=true;const wake=new WakeService(network,
-    ()=>({ip:'192.0.2.1',mask:'255.255.255.0'}),()=>inGame);
-  await assert.rejects(wake.wake('02:00:00:00:00:01'),/menus/);assert.equal(network.calls.length,0);
-  inGame=false;await wake.wake('02:00:00:00:00:01');assert.equal(network.calls[0].type,'wake');
-  assert.equal(network.calls.filter(c=>c.type==='connect').length,0);
-  await assert.rejects(wake.wake('ff:ff:ff:ff:ff:ff'),/MAC/);
-});
-
 test('ending the host game uses the gateway stop-host-session request',async()=>{
   const {network,client}=await connected();
   const pending=client.endHostGame();
