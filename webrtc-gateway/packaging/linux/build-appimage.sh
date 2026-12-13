@@ -21,12 +21,14 @@ install -m 0755 "$BINARY" "$APPDIR/usr/bin/vibelight-gateway"
 strip "$APPDIR/usr/bin/vibelight-gateway" || true
 
 # What the usual desktop does not bring comes along: the gateway's own libraries and the ones with versions that differ
-# between distributions. GTK, curl, glibc and the C++ runtime come from the system the AppImage runs on.
+# between distributions. GTK, curl, OpenSSL, glibc and the C++ runtime come from the system the AppImage runs on: the
+# system libcurl is linked to the system OpenSSL, and a second, older OpenSSL in the same process makes it fail to
+# load (OPENSSL_3.2.0 not found) on newer distributions.
 mkdir -p "$APPDIR/usr/lib"
 LIBRARY_PATH_FOR_LDD="$(dirname "$(find "$BUILD_DIR" -name 'libmoonlight-common-c.so' | head -n 1)")"
 LD_LIBRARY_PATH="$LIBRARY_PATH_FOR_LDD" ldd "$APPDIR/usr/bin/vibelight-gateway" \
   | awk '/=> \// {print $3}' \
-  | grep -E '/(libpugixml|libdav1d|libssl|libcrypto|libmoonlight-common-c)\.so' \
+  | grep -E '/(libpugixml|libdav1d|libmoonlight-common-c)\.so' \
   | while read -r library; do cp -L "$library" "$APPDIR/usr/lib/"; done
 test -f "$APPDIR/usr/lib/libmoonlight-common-c.so" || { echo "libmoonlight-common-c.so was not bundled" >&2; exit 1; }
 
