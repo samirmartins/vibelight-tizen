@@ -10,6 +10,19 @@ function remoteFocusIsEditable() {
     .includes(String(active.type || '').toLowerCase());
 }
 
+// True when the focused element is any form field: its arrow keys keep their native behavior.
+function remoteFocusIsFormField() {
+  const active = typeof document !== 'undefined' ? document.activeElement : null;
+  if (!active) return false;
+  if (active.isContentEditable) return true;
+  return ['INPUT', 'TEXTAREA', 'SELECT'].includes(String(active.tagName || '').toUpperCase());
+}
+
+// The app moves the focus itself; the browser must not also scroll the focused card's container.
+function remoteCancelNativeArrow(e) {
+  if (e.cancelable && !remoteFocusIsFormField()) e.preventDefault();
+}
+
 function remoteControllerHandler(e) {
   const keyCode = e.keyCode;
 
@@ -17,18 +30,22 @@ function remoteControllerHandler(e) {
     case tvKey.KEY_UP:
       // Navigate in the up direction
       Navigation.up();
+      remoteCancelNativeArrow(e);
       break;
     case tvKey.KEY_DOWN:
       // Navigate in the down direction
       Navigation.down();
+      remoteCancelNativeArrow(e);
       break;
     case tvKey.KEY_LEFT:
       // Navigate in the left direction
       Navigation.left();
+      remoteCancelNativeArrow(e);
       break;
     case tvKey.KEY_RIGHT:
       // Navigate in the right direction
       Navigation.right();
+      remoteCancelNativeArrow(e);
       break;
     case tvKey.KEY_ENTER:
     case tvKey.KEY_REMOTE_ENTER:

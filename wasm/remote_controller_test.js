@@ -54,12 +54,35 @@ for (const active of [element('INPUT', {type: 'text'}), element('INPUT', {type: 
   assert.strictEqual(event.prevented, false);
 }
 
+// Arrows: the app moves the focus itself, so the browser must not ALSO scroll the focused card's container
+// (a smooth scroll animation of the grid or page on every press). Form fields keep their native arrows.
+const ARROWS = [[KEYS.KEY_UP, 'up'], [KEYS.KEY_DOWN, 'down'], [KEYS.KEY_LEFT, 'left'], [KEYS.KEY_RIGHT, 'right']];
+for (const active of [element('BUTTON'), element('DIV'), element('A'), element('LI'), null]) {
+  for (const [code, expected] of ARROWS) {
+    const e = env(active), event = e.press(code);
+    assert.deepStrictEqual(e.calls, [expected]);
+    assert.strictEqual(event.prevented, true, `${active && active.tagName} arrow ${code} must cancel the native scroll`);
+  }
+}
+for (const active of [element('INPUT', {type: 'text'}), element('INPUT', {type: 'range'}), element('INPUT', {type: 'checkbox'}),
+  element('INPUT', {type: 'number'}), element('TEXTAREA'), element('SELECT'), element('DIV', {isContentEditable: true})]) {
+  for (const [code, expected] of ARROWS) {
+    const e = env(active), event = e.press(code);
+    assert.deepStrictEqual(e.calls, [expected]);
+    assert.strictEqual(event.prevented, false, `${active.tagName}/${active.type} arrow ${code} keeps its default`);
+  }
+}
+for (const [code] of ARROWS) {
+  const e = env(element('BUTTON')), event = e.press(code, false);
+  assert.strictEqual(event.prevented, false, 'an arrow that cannot be cancelled is left alone');
+}
+
 // Other keys are unchanged: same actions, no cancellation added.
-for (const [code, expected] of [[KEYS.KEY_UP, 'up'], [KEYS.KEY_DOWN, 'down'], [KEYS.KEY_LEFT, 'left'], [KEYS.KEY_RIGHT, 'right'],
+for (const [code, expected] of [
   [KEYS.KEY_RETURN, 'back'], [KEYS.KEY_CHANNEL_UP, 'press'], [KEYS.KEY_CHANNEL_DOWN, 'switch'],
   [KEYS.KEY_VOLUME_UP, 'volume-up'], [KEYS.KEY_VOLUME_DOWN, 'volume-down'], [KEYS.KEY_VOLUME_MUTE, 'mute']]) {
   const e = env(element('BUTTON')), event = e.press(code);
   assert.deepStrictEqual(e.calls, [expected]);
   assert.strictEqual(event.prevented, false, `key ${code} behavior unchanged`);
 }
-console.log('remote_controller_test: OK is handled once (default click cancelled), text fields and other keys unchanged PASS');
+console.log('remote_controller_test: OK is handled once (default click cancelled), arrows do not also scroll natively, form fields and other keys unchanged PASS');
