@@ -136,8 +136,9 @@ class AndroidMediaEngine(
             capturer.initialize(helper, context, videoSource.capturerObserver)
             capturer.startCapture(width, height, settings.fps)
             // Game sound only if the owner allowed the microphone permission it needs; the stream is valid without it.
-            if (Build.VERSION.SDK_INT >= 29 && capturer.mediaProjection != null) {
-                val capture = PlaybackAudioCapture(capturer.mediaProjection, ring, log)
+            val projection = capturer.mediaProjection
+            if (Build.VERSION.SDK_INT >= 29 && projection != null) {
+                val capture = PlaybackAudioCapture(projection, ring, log)
                 if (capture.start()) state.audioCapture = capture
             }
             val constraints = MediaConstraints().apply {
