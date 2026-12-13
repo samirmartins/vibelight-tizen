@@ -17,7 +17,6 @@ import com.vibelight.host.core.StoreException
 import com.vibelight.host.core.StreamSettings
 import com.vibelight.host.core.TvPairing
 import com.vibelight.host.core.TvRegistry
-import com.vibelight.host.core.discovery.LanDiscoveryServer
 import com.vibelight.host.core.ws.WebSocketServer
 import com.vibelight.host.media.AndroidMediaEngine
 import com.vibelight.host.media.CaptureSource
@@ -61,7 +60,6 @@ class HostRuntime private constructor(private val app: Context) {
     private var endpoint: GatewayEndpoint? = null
     private var mediaEngine: MediaEngine? = null
     private var server: WebSocketServer? = null
-    private var discovery: LanDiscoveryServer? = null
     private var wifiLock: WifiManager.WifiLock? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
@@ -131,8 +129,6 @@ class HostRuntime private constructor(private val app: Context) {
         val ws = WebSocketServer(PORT, endpoint)
         try { ws.start() } catch (_: IOException) { return StartResult.PORT_BUSY.also { lastError = it; changed() } }
         server = ws
-        // Discovery by UDP is a courtesy: the TV also finds the phone by its WebSocket greeting.
-        discovery = LanDiscoveryServer(::hostName).also { try { it.start() } catch (_: Exception) { discovery = null } }
         val wifi = app.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "vibelight:host").apply { setReferenceCounted(false); acquire() }
         wakeLock = (app.getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "vibelight:host").apply { setReferenceCounted(false); acquire() }
@@ -143,7 +139,7 @@ class HostRuntime private constructor(private val app: Context) {
     @Synchronized fun stop() {
         if (!running) return
         running = false
-        endpoint?.closeAll(); server?.stop(); server = null; discovery?.stop(); discovery = null
+        endpoint?.closeAll(); server?.stop(); server = null
         pairing.close(); prompt?.decide(false)
         try { wifiLock?.release() } catch (_: Exception) { }; try { wakeLock?.release() } catch (_: Exception) { }
         wifiLock = null; wakeLock = null
