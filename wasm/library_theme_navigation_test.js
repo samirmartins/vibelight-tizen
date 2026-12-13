@@ -481,4 +481,29 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   assert(!/dashboard-tiles.*console-filters[^}]*background/.test(libCss) && !/dashboard-tiles.*console-filters[^}]*position:\s*sticky/.test(libCss), 'Emerald filter row stays in place without extra background or sticky offset');
 }
 
-console.log('library_theme_navigation_test: rail, carousel, dashboard-tiles and classic navigation PASS');
+// 12. The big cover never swaps while a direction is held: it waits until the focus has rested longer than the
+// direction repeat (100 ms), then shows the new cover only once it is decoded (the swap never waits on a decode).
+const heroTiming = (async () => {
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const watch = h => { const writes = [], set = h.nodes.libraryHeroArt.setAttribute;
+    h.nodes.libraryHeroArt.setAttribute = (k, v) => { if (k === 'src') writes.push(v); set(k, v); }; return writes; };
+
+  const held = loadLibraryHarness('midnight', 4, 3), heldWrites = watch(held);
+  for (const dx of [1, -1, 1, -1, 1]) { held.lib.move(dx, 0); await wait(110); }
+  assert.deepStrictEqual(heldWrites, [], 'no big-cover swap while the direction repeats');
+  await wait(320);
+  assert.deepStrictEqual(heldWrites, ['data:image/png;base64,COVER_2'], 'one swap once the focus rests');
+
+  // With a decoder: the swap waits for decode(); a decode for a game the focus already left never shows.
+  const decoded = loadLibraryHarness('midnight', 4, 3), decodedWrites = watch(decoded), pending = [];
+  decoded.sandbox.Image = function() { this.decode = () => new Promise(resolve => pending.push({src: this.src, resolve})); };
+  decoded.lib.move(1, 0); await wait(320);
+  assert.deepStrictEqual(decodedWrites, [], 'nothing shown before the cover is decoded');
+  assert.deepStrictEqual(pending.map(p => p.src), ['data:image/png;base64,COVER_2'], 'the rested game is decoded off the page');
+  decoded.lib.move(-1, 0); await wait(320);
+  pending[0].resolve(); await wait(0);
+  assert.deepStrictEqual(decodedWrites, [], 'a stale decode does not swap the cover');
+  assert.strictEqual(decoded.nodes.libraryHeroArt.getAttribute('src'), 'data:image/png;base64,COVER_1', 'back on game 1: its cover stays');
+})();
+
+heroTiming.then(() => console.log('library_theme_navigation_test: rail, carousel, dashboard-tiles and classic navigation PASS'));

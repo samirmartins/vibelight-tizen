@@ -160,7 +160,7 @@ var ConsoleLibrary = (function() {
     if (!preserveLaunch && typeof startGame === 'function' && startGame.pending) startGame.pending.cancel();
     cancel(); active = false;
     clearTimeout(launchTimer); launchTimer = 0; launchPending = false;
-    clearTimeout(heroArtTimer); heroArtTimer = 0;
+    cancelHeroArt();
     document.body.classList.remove('console-library');
     el('console-panel').style.display = 'none';
     el('libraryPCsBtn').style.display = 'none';
@@ -176,7 +176,7 @@ var ConsoleLibrary = (function() {
   function pause() {
     cancel();
     clearTimeout(launchTimer); launchTimer = 0; launchPending = false;
-    clearTimeout(heroArtTimer); heroArtTimer = 0;
+    cancelHeroArt();
   }
   function resume() {
     if (document.hidden) return;
@@ -194,7 +194,10 @@ var ConsoleLibrary = (function() {
   var preferredCol = null;
   var cachedColumns = null;
   var lastHeroArtSrc = '';
-  var heroArtTimer = 0;
+  var heroArtTimer = 0, heroArtToken = 0;
+  // Longer than any direction repeat (gamepad 100 ms): a held direction never swaps the big cover.
+  var HERO_ART_REST_MS = 300;
+  function cancelHeroArt() { clearTimeout(heroArtTimer); heroArtTimer = 0; heroArtToken++; }
   if (typeof window !== 'undefined' && window && typeof window.addEventListener === 'function') {
     window.addEventListener('resize', function() { cachedColumns = null; });
   }
@@ -406,21 +409,26 @@ var ConsoleLibrary = (function() {
   }
   function picked() { return apps.find(function(app) { return app.id === selected; }); }
   function hostReady() { return host.online && (!host.ppkstr || host._authenticatedOnline === true); }
-  function syncHeroArtNow() {
-    clearTimeout(heroArtTimer); heroArtTimer = 0;
-    var heroArt = el('libraryHeroArt');
-    if (!heroArt) return;
+  function heroArtShown() {
     var modeNow = layoutMode();
-    var showHeroArt = modeNow === 'showcase-rail' || modeNow === 'dashboard-tiles';
-    if (!showHeroArt) {
-      if (!heroArt.hidden) heroArt.hidden = true;
-      return;
-    }
+    return modeNow === 'showcase-rail' || modeNow === 'dashboard-tiles';
+  }
+  function heroArtSource() {
     var app = picked();
     var card = el('game-container-' + selected);
     if (card && card.parentNode !== el('game-grid')) card = null;
     var coverImg = card && typeof card.querySelector === 'function' ? card.querySelector('img') : null;
-    var coverSrc = (coverImg && (coverImg.getAttribute && coverImg.getAttribute('src') || coverImg.src)) || (app ? cachedCover(app) : '') || '';
+    return (coverImg && (coverImg.getAttribute && coverImg.getAttribute('src') || coverImg.src)) || (app ? cachedCover(app) : '') || '';
+  }
+  function syncHeroArtNow() {
+    cancelHeroArt();
+    var heroArt = el('libraryHeroArt');
+    if (!heroArt) return;
+    if (!heroArtShown()) {
+      if (!heroArt.hidden) heroArt.hidden = true;
+      return;
+    }
+    var coverSrc = heroArtSource();
     if (coverSrc) {
       if (coverSrc !== lastHeroArtSrc) {
         lastHeroArtSrc = coverSrc;
@@ -432,15 +440,25 @@ var ConsoleLibrary = (function() {
       heroArt.hidden = true;
     }
   }
+  // Once the focus rests, the new cover is decoded off the page and only then shown, so the swap never waits on a decode.
+  function restHeroArt() {
+    heroArtTimer = 0;
+    var src = heroArtSource();
+    if (!src || src === lastHeroArtSrc || typeof Image !== 'function') { syncHeroArtNow(); return; }
+    var token = heroArtToken, probe = new Image();
+    var show = function() { if (token === heroArtToken && active && !isInGame) syncHeroArtNow(); };
+    probe.src = src;
+    if (typeof probe.decode === 'function') probe.decode().then(show, show);
+    else { probe.onload = probe.onerror = show; }
+  }
   function scheduleHeroArt() {
-    clearTimeout(heroArtTimer);
-    var modeNow = layoutMode();
-    if (modeNow !== 'showcase-rail' && modeNow !== 'dashboard-tiles') {
+    cancelHeroArt();
+    if (!heroArtShown()) {
       var heroArt = el('libraryHeroArt');
       if (heroArt && !heroArt.hidden) heroArt.hidden = true;
       return;
     }
-    heroArtTimer = setTimeout(syncHeroArtNow, 75);
+    heroArtTimer = setTimeout(restHeroArt, HERO_ART_REST_MS);
   }
   function setTextIfChanged(node, text) {
     if (node && node.textContent !== text) node.textContent = text;
@@ -941,7 +959,7 @@ var ConsoleLibrary = (function() {
     if (!pc || isDialogOpen || document.hidden) return Promise.resolve();
     cancel(); stopPollingHosts(); stopSubnetScanner();
     clearTimeout(launchTimer); launchTimer = 0; launchPending = false;
-    clearTimeout(heroArtTimer); heroArtTimer = 0;
+    cancelHeroArt();
     host = pc; api = pc; active = true; busy = checking = false;
     prefs.preferred = String(pc.serverUid); filter = 'all';
     var r = record(); apps = cleanApps(pc._memCachedApplist || r.apps);
