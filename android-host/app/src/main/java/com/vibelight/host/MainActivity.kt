@@ -32,6 +32,8 @@ import com.vibelight.host.core.AppFilter
 import com.vibelight.host.core.Palette
 import com.vibelight.host.core.Palettes
 import com.vibelight.host.core.ProjectionGate
+import com.vibelight.host.core.StartStep
+import com.vibelight.host.core.StartSteps
 import com.vibelight.host.service.HostRuntime
 import com.vibelight.host.service.HostService
 import com.vibelight.host.service.StartResult
@@ -85,13 +87,20 @@ class MainActivity : AppCompatActivity() {
 
     private fun granted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
-    private fun startHost() { pendingStart = true; continueStart() }
+    private val asked = mutableSetOf<StartStep>()
+
+    private fun startHost() { pendingStart = true; asked.clear(); continueStart() }
 
     /** Optional permissions first (sound, notices), then the screen-capture permission, then the service. */
     private fun continueStart() {
-        if (!granted(Manifest.permission.RECORD_AUDIO)) { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO); return }
-        if (Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS)) { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS); return }
-        requestCapture()
+        val step = StartSteps.next(granted(Manifest.permission.RECORD_AUDIO),
+            Build.VERSION.SDK_INT < 33 || granted(Manifest.permission.POST_NOTIFICATIONS), asked, Build.VERSION.SDK_INT)
+        asked.add(step)
+        when (step) {
+            StartStep.ASK_MICROPHONE -> permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            StartStep.ASK_NOTIFICATIONS -> permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            StartStep.ASK_CAPTURE -> requestCapture()
+        }
     }
 
     private fun requestCapture() {
