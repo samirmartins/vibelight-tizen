@@ -292,11 +292,11 @@ test('Play with a setting the engine cannot send names it and starts nothing',{s
 });
 
 // ---- with the real phone-side host ------------------------------------------------------------------------------
-test('pairing for real: the owner compares the 16 groups, continues, approves the code, and a card appears',{skip},async()=>{
+test('pairing for real: approval shows the phone card and its library opens without pairing again',{skip},async()=>{
   const host=await startHarness();
   try{
     await host.send('open-pairing');await host.send('auto approve');
-    const t=tv({translate:true});
+    const t=tv({translate:true});appShell(t,[]);
     const paired=t.bridge.pairWebRtc({address:'127.0.0.1',port:host.port});
     await until(()=>t.button('Continuar'),'the comparison screen');
     const groups=t.page.dialog.querySelectorAll('.pairing-fingerprint-group');
@@ -306,8 +306,22 @@ test('pairing for real: the owner compares the 16 groups, continues, approves th
     const result=await paired;
     assert.equal(result.status,'paired');assert.equal(t.page.dialog.open,false);
     const card=t.doc.getElementById('host-grid').querySelector('.host-container');
-    assert.equal(card.querySelector('.host-text').textContent,'Harness Phone');assert.equal(card.querySelector('.host-transport-tag').textContent,'Android · WebRTC');
+    assert.equal(card.querySelector('.host-text').textContent,'Harness Phone');
+    assert.deepEqual(card.querySelectorAll('.host-transport-label').map(label=>label.textContent),['Android','WebRTC']);
     assert.ok(t.trust().load(t.store.list()[0].webrtc.fingerprint));assert.equal(await host.settle(0),0);
+    card.click();
+    const firstLibrary=t.context.__libraryHost;
+    await firstLibrary.connect();
+    const apps=await firstLibrary.getAppListWithCacheFlush();
+    assert.ok(apps.length>0,'the authenticated library contains apps');
+    firstLibrary.close();
+    const reopened=tv({storage:t.storage});appShell(reopened,[]);
+    reopened.bridge.renderStoredWebRtcHosts();
+    reopened.doc.getElementById('host-grid').querySelector('.host-container').click();
+    const savedLibrary=reopened.context.__libraryHost;
+    await savedLibrary.connect();
+    assert.deepEqual(Array.from(await savedLibrary.getAppListWithCacheFlush(),app=>app.title),Array.from(apps,app=>app.title));
+    savedLibrary.close();
   }finally{await host.stop();}
 });
 
