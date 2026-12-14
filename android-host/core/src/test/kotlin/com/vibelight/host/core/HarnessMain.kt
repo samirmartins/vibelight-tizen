@@ -8,8 +8,9 @@ import java.util.concurrent.atomic.AtomicReference
  * A phone-side host the TV's tests can drive from outside: Node starts this program, reads the port it prints and sends
  * commands on stdin. It is the same core the APK runs (protocol, trust, pairing), with fake media and a fixed catalog.
  *
- *   commands: open-pairing | close-pairing | approve | decline | auto approve|decline|off | revoke <deviceId> | tvs | count | stop
- *   events:   PORT <n> · PROMPT <code> · TV <deviceId> <name> · START <appId>:<codec> · STOP · OK
+ *   commands: open-pairing | close-pairing | approve | decline | auto approve|decline|off | revoke <deviceId> | tvs | count
+ *             | control <text the TV sent on its control channel> | control-reset | stop
+ *   events:   PORT <n> · PROMPT <code> · TV <deviceId> <name> · START <appId>:<codec> · STOP · CONTROL <text for the TV> · OK
  */
 fun main() {
     val registry = TvRegistry(MemoryStore())
@@ -18,6 +19,9 @@ fun main() {
     val pending = AtomicReference<((Boolean) -> Unit)?>(null)
     var auto = "off" // read on the server threads: a stale read only delays one auto-answer
     fun say(line: String) { println(line); System.out.flush() }
+
+    // What the phone answers on the control channel; the TV's tests carry the text both ways.
+    val controller = ControllerLink({ say("CONTROL $it") })
 
     val media = object : MediaEngine {
         @Volatile var sink: MediaSink? = null
@@ -48,6 +52,8 @@ fun main() {
             "decline" -> { pending.getAndSet(null)?.invoke(false); say("OK") }
             "auto" -> { auto = words.getOrElse(1) { "off" }; say("OK") }
             "revoke" -> say(if (registry.revoke(words.getOrElse(1) { "" })) "OK" else "NO")
+            "control" -> { controller.onMessage(line.trim().removePrefix("control").trimStart()); say("OK") }
+            "control-reset" -> { controller.close(); say("OK") }
             "count" -> say("COUNT " + server.connections().size)
             "tvs" -> say("TVS " + registry.list().joinToString(",") { "${it.deviceId}:${it.name}" })
             "stop" -> { server.stop(); say("OK"); return }
