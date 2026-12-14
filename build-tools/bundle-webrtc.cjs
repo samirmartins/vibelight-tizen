@@ -7,8 +7,7 @@ const vm = require('vm');
 function loadEsbuild() {
   const candidates = [
     'esbuild',
-    path.resolve(__dirname, '../../..', 'moonlight_tizen_webrtc/local-data/node_modules/esbuild'),
-    '/home/samir/syncthing/moonlight_tizen_webrtc/local-data/node_modules/esbuild'
+    path.resolve(__dirname, '../../..', 'moonlight_tizen_webrtc/local-data/node_modules/esbuild')
   ];
   for (const candidate of candidates) {
     try { return require(candidate); } catch (e) {}
