@@ -91,6 +91,17 @@ void lanAddressComesFirst()
     require(defaultRouteInterface(routes) == "enp6s0", "the default route with the lowest metric");
 }
 
+// Wake-on-LAN learns the MAC through an address of a real network card: a container bridge has a MAC too, but waking it
+// does nothing. The gateway asks Sunshine about these addresses, in this order.
+void macLookupAsksOnlyRealNetworks()
+{
+    const std::vector<std::string> asked = lanAddresses({{"docker0", "172.17.0.1", false}, {"br-1a2b", "172.18.0.1", false},
+        {"wlan0", "192.168.1.30", false}, {"enp6s0", "192.168.3.119", false}}, "enp6s0");
+    require(asked == std::vector<std::string>{"192.168.3.119", "192.168.1.30"},
+        "virtual adapters are never asked, the default route is asked first");
+    require(lanAddresses({{"docker0", "172.17.0.1", false}}, "").empty(), "no real network, nothing to ask");
+}
+
 void mainLoopServesTheDefaultContext()
 {
     gboolean served = FALSE;
@@ -174,6 +185,7 @@ int main()
         firstRunFolder();
         looseFolderIsRepaired();
         lanAddressComesFirst();
+        macLookupAsksOnlyRealNetworks();
         startupSettings();
         policies();
         std::cout << "LinuxPlatformTest: startup settings and autostart entry, the window loop, process priority and media socket marking OK\n";

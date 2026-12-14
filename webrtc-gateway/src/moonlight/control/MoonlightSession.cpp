@@ -23,6 +23,14 @@
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#else
+#include "gateway/LinuxAddresses.h"
+
+#include <arpa/inet.h>
+#include <fstream>
+#include <ifaddrs.h>
+#include <net/if.h>
+#include <netinet/in.h>
 #endif
 
 namespace gateway::moonlight {
@@ -59,10 +67,30 @@ std::vector<std::string> localIpv4Addresses()
         }
     }
     WSACleanup();
-#endif
     std::sort(addresses.begin(), addresses.end());
     addresses.erase(std::unique(addresses.begin(), addresses.end()), addresses.end());
     return addresses;
+#else
+    std::vector<InterfaceAddress> entries;
+    ifaddrs* list = nullptr;
+    if (getifaddrs(&list) != 0) {
+        return addresses;
+    }
+    for (auto* entry = list; entry; entry = entry->ifa_next) {
+        if (!entry->ifa_addr || entry->ifa_addr->sa_family != AF_INET || !(entry->ifa_flags & IFF_UP)
+            || (entry->ifa_flags & IFF_LOOPBACK)) {
+            continue;
+        }
+        const auto* address = reinterpret_cast<const sockaddr_in*>(entry->ifa_addr);
+        std::array<char, INET_ADDRSTRLEN> text{};
+        if (inet_ntop(AF_INET, &address->sin_addr, text.data(), text.size())) {
+            entries.push_back({entry->ifa_name, text.data(), false});
+        }
+    }
+    freeifaddrs(list);
+    std::ifstream routes("/proc/net/route");
+    return lanAddresses(std::move(entries), defaultRouteInterface(routes));
+#endif
 }
 
 std::unique_ptr<SunshineHttpClient> configuredClient(const MoonlightIdentity& identity,

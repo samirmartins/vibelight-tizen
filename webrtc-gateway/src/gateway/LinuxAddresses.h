@@ -49,4 +49,13 @@ inline std::vector<std::string> orderAddresses(std::vector<InterfaceAddress> ent
     return ordered;
 }
 
+
+// The addresses Sunshine is asked about for the PC's MAC: real networks only. A container bridge or a tunnel has its own
+// MAC (or none), and a wake packet sent to it never reaches the PC.
+inline std::vector<std::string> lanAddresses(std::vector<InterfaceAddress> entries, const std::string& defaultInterface)
+{
+    entries.erase(std::remove_if(entries.begin(), entries.end(),
+        [](const auto& entry) { return virtualInterface(entry.interfaceName); }), entries.end());
+    return orderAddresses(std::move(entries), defaultInterface);
+}
 } // namespace gateway
