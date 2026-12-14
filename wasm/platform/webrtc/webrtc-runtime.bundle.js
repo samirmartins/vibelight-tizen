@@ -1994,8 +1994,73 @@
   };
 
   // wasm/platform/webrtc/src/tv-platform.mjs
+  var platformApi = null;
   function isBackKey(event) {
     return event.key === "Escape" || event.key === "GoBack" || event.key === "BrowserBack" || event.key === "10009" || event.keyCode === 10009;
+  }
+  async function loadNetworkApi(scope) {
+    var _a, _b;
+    if (!((_a = scope.webapis) == null ? void 0 : _a.network)) {
+      if (!scope.tizen || !scope.document) throw new Error("TV network API is unavailable");
+      if (!platformApi) platformApi = new Promise((resolve, reject) => {
+        const script = scope.document.createElement("script");
+        script.src = "$WEBAPIS/webapis/webapis.js";
+        const timer = scope.setTimeout(() => {
+          script.remove();
+          reject(new Error("TV network API timed out"));
+        }, 3e3);
+        script.onload = () => {
+          scope.clearTimeout(timer);
+          resolve();
+        };
+        script.onerror = () => {
+          scope.clearTimeout(timer);
+          script.remove();
+          reject(new Error("TV network API unavailable"));
+        };
+        scope.document.head.append(script);
+      });
+      try {
+        await platformApi;
+      } catch (error) {
+        platformApi = null;
+        throw error;
+      }
+    }
+    return (_b = scope.webapis) == null ? void 0 : _b.network;
+  }
+  function usableNetwork(ip, mask) {
+    return typeof ip === "string" && privateIpv4(ip) && !ip.startsWith("127.") && typeof mask === "string" && /^\d{1,3}(\.\d{1,3}){3}$/.test(mask) && mask !== "0.0.0.0";
+  }
+  async function tvNetworkInfo(scope = globalThis) {
+    var _a, _b;
+    let ip, mask;
+    try {
+      const api2 = await loadNetworkApi(scope);
+      ip = api2 == null ? void 0 : api2.getIp();
+      mask = api2 == null ? void 0 : api2.getSubnetMask();
+      if (usableNetwork(ip, mask)) return { ip, mask };
+    } catch (_) {
+    }
+    const system = (_a = scope.tizen) == null ? void 0 : _a.systeminfo;
+    if (typeof (system == null ? void 0 : system.getPropertyValue) !== "function") throw new Error("TV network API is unavailable");
+    const lookup = (kind) => new Promise((resolve) => {
+      const done = (value) => {
+        scope.clearTimeout(timer);
+        resolve(value);
+      };
+      const timer = scope.setTimeout(() => done(null), 1e3);
+      try {
+        system.getPropertyValue(kind, done, () => done(null));
+      } catch (_) {
+        done(null);
+      }
+    });
+    const links = (await Promise.all([lookup("ETHERNET_NETWORK"), lookup("WIFI_NETWORK")])).filter((link) => usableNetwork(link == null ? void 0 : link.ipAddress, link == null ? void 0 : link.subnetMask));
+    const knownIp = typeof ip === "string" && privateIpv4(ip) && !ip.startsWith("127.");
+    const chosen = (_b = links.find((link) => link.ipAddress === ip)) != null ? _b : !knownIp && links.length === 1 ? links[0] : null;
+    if (!chosen) throw new Error("TV network information is unavailable");
+    return { ip: chosen.ipAddress, mask: chosen.subnetMask };
   }
 
   // wasm/platform/webrtc/src/pointer-keyboard.mjs
@@ -3917,7 +3982,8 @@
     ConnectionErrors: connection_errors_exports,
     NativeWebSocket: native_websocket_exports,
     ControllerMapping: controller_mapping_exports,
-    Preferences: preferences_exports
+    Preferences: preferences_exports,
+    tvNetworkInfo
   };
   if (typeof globalThis !== "undefined") {
     globalThis.VibeLightWebRtc = api;

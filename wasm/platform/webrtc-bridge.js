@@ -427,14 +427,6 @@ var WebRtcBridge = (function() {
 
   // ---- Find PCs: gateways on the TV's own network ------------------------------------------------------------------
 
-  // The TV's address and mask, never guessed: without them the scan is refused and manual pairing stays available.
-  function tvNetworkInfo() {
-    return Promise.resolve().then(function() {
-      var network = webapis.network;
-      return { ip: String(network.getIp()), mask: String(network.getSubnetMask()) };
-    });
-  }
-
   var discovered = [];
 
   function foundCardId(host) { return 'host-container-found-' + host.fingerprint.slice(0, 16); }
@@ -481,7 +473,7 @@ var WebRtcBridge = (function() {
     var rt = runtime();
     if (!rt || typeof DualHostStore === 'undefined') return Promise.resolve(0);
     var controller = new rt.DiscoveryController.DiscoveryController((options && options.network) || new rt.LanDiscovery.NativeGatewayDiscovery(),
-      (options && options.networkInfo) || tvNetworkInfo, function() { return !inGame(); }, {});
+      (options && options.networkInfo) || rt.tvNetworkInfo, function() { return !inGame(); }, {});
     return Promise.resolve(controller.search()).then(function(hosts) {
       hosts = hosts || [];
       var fresh = [];

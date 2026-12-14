@@ -80,6 +80,16 @@ function world(options = {}) {
   }
   // Two new PCs are counted.
   {
+    const w = world();
+    w.c.webapis.network.getIp = () => '';
+    let scans = 0;
+    w.c.WebRtcBridge = {enabled: () => true, discoverGateways: async () => { scans++; return 1; }};
+    w.c.searchForPcsCard(); await w.advance(5000);
+    assert.strictEqual(scans, 1, 'WebRTC can discover hosts independently of the WASM scan');
+    assert.strictEqual(w.snack[1], '1 new PC(s) found. Select one to pair.');
+  }
+  // Two new WASM PCs are counted.
+  {
     const w = world({network: {[SECOND]: 'answer'}});
     w.c.searchForPcsCard(); await w.advance(5000);
     assert.strictEqual(w.added.length, 2);

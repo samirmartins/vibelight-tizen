@@ -611,22 +611,25 @@ function searchForPcsCard() {
   var card = document.getElementById('scanHostsContainer');
   if (!card || isInGame || card.getAttribute('aria-disabled') === 'true' || typeof searchForPcs !== 'function') return;
   // WebRTC gateways (a PC with the gateway, a phone) are looked for at the same time, on the same network.
-  var gatewayScan = null;
-  var started = searchForPcs(function(found) {
-    Promise.resolve(gatewayScan).then(function(gateways) { return gateways || 0; }).then(function(gateways) {
-      card.setAttribute('aria-disabled', 'false');
-      card.classList.remove('host-cell-inactive');
-      if (found === null && !gateways) return;
-      var total = (found || 0) + gateways;
-      snackbarLogLong(total > 0 ? total + ' new PC(s) found. Select one to pair.' :
-        'No new PC found. Check that the PC is on and on the same network, or use Add Host.');
-    });
+  var bridge = typeof WebRtcBridge !== 'undefined' && WebRtcBridge.enabled() ? WebRtcBridge : null;
+  var started;
+  var pcScan = new Promise(function(done) {
+    started = searchForPcs(done);
+    if (!started) done(0);
   });
-  if (!started) return;
-  if (typeof WebRtcBridge !== 'undefined' && WebRtcBridge.enabled()) gatewayScan = WebRtcBridge.discoverGateways();
+  if (!started && !bridge) return;
   card.setAttribute('aria-disabled', 'true');
   card.classList.add('host-cell-inactive');
   snackbarLog('Scanning the local network to discover new hosts...');
+  var gatewayScan = bridge ? bridge.discoverGateways() : 0;
+  Promise.all([pcScan, gatewayScan]).then(function(counts) {
+    card.setAttribute('aria-disabled', 'false');
+    card.classList.remove('host-cell-inactive');
+    if (counts[0] === null || isInGame) return;
+    var total = counts[0] + (counts[1] || 0);
+    snackbarLogLong(total > 0 ? total + ' new PC(s) found. Select one to pair.' :
+      'No new PC found. Check that the PC is on and on the same network, or use Add Host.');
+  });
 }
 
 // If the `Add Host +` is selected on the host grid, then show the 

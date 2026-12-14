@@ -157,6 +157,21 @@ test('Find PCs: no network information means no scan and no cards, never a guess
   assert.equal(await t.bridge.discoverGateways({network,networkInfo:async()=>{throw new Error('no network');}}),0);
 });
 
+test('Find PCs uses the active Tizen interface when the Samsung API cannot read its mask',async()=>{
+  const t=tv();
+  t.context.webapis={network:{getIp:()=> '192.168.50.9',getSubnetMask(){throw Error('unavailable');}}};
+  t.context.tizen={systeminfo:{getPropertyValue(kind,done){
+    done(kind==='ETHERNET_NETWORK'?{ipAddress:'192.168.50.9',subnetMask:'255.255.255.0'}:null);
+  }}};
+  let request;
+  const network={request(action,payload){
+    request={action,ip:payload.ip,mask:payload.mask,ports:Array.from(payload.ports)};
+    return Promise.resolve({hosts:[{host:'192.168.50.25',port:8000,name:'Gateway',fingerprint:FP2}]});
+  },close(){}};
+  assert.equal(await t.bridge.discoverGateways({network}),1);
+  assert.deepEqual(request,{action:'discover',ip:'192.168.50.9',mask:'255.255.255.0',ports:[8000]});
+});
+
 test('settings only WASM honours are marked while a WebRTC host is open, and unmarked after',()=>{
   const t=tv();for(const id of ['framePacingMenu','gameModeMenu','audioJitterMenu'])t.doc.page('div',id);
   const notes=()=>t.doc.querySelectorAll('.wasm-only-setting-note').length;

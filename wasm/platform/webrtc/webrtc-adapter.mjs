@@ -14,6 +14,7 @@ import * as ConnectionErrors from './src/connection-errors.mjs';
 import * as NativeWebSocket from './src/native-websocket.mjs';
 import * as ControllerMapping from './src/controller-mapping.mjs';
 import * as Preferences from './src/preferences.mjs';
+import { tvNetworkInfo } from './src/tv-platform.mjs';
 
 const api = {
   GatewayClient,
@@ -29,7 +30,8 @@ const api = {
   ConnectionErrors,
   NativeWebSocket,
   ControllerMapping,
-  Preferences
+  Preferences,
+  tvNetworkInfo
 };
 
 if (typeof globalThis !== 'undefined') {
