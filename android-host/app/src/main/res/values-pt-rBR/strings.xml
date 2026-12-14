@@ -83,4 +83,5 @@
     <string name="tvs_count">%1$d de 16</string>
     <string name="appearance">Aparência</string>
     <string name="theme_choose">Tema: %1$s</string>
+    <string name="pair_identity">Antes do código, a TV pede para conferir este SHA-256:</string>
 </resources>

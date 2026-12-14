@@ -355,6 +355,13 @@ class MainActivity : AppCompatActivity() {
                 pairingCountdown = title(getString(R.string.pair_wait_title, mmss(runtime.pairing.remainingMs())))
                 detail(if (address == null) getString(R.string.pair_wait_no_address) else getString(R.string.pair_wait_detail, address))
                 addressLines()
+                runtime.fingerprint?.let { fingerprint ->
+                    card.addView(ui.text(getString(R.string.pair_identity), 12f, muted = true).apply { setPadding(0, ui.dp(10), 0, 0) })
+                    // Sixteen groups of four, four per line, as the TV writes them.
+                    card.addView(ui.text(fingerprint.chunked(4).chunked(4).joinToString("\n") { it.joinToString(" ") }, 16f).apply {
+                        typeface = Typeface.MONOSPACE
+                    })
+                }
                 action(R.string.btn_cancel, Ui.Style.SECONDARY) { runtime.closePairing() }
             }
             PairingStep.COMPARE -> {

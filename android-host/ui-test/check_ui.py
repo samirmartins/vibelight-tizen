@@ -110,6 +110,8 @@ nodes = tap(nodes, "Pair TV")
 common(nodes, "tvs-waiting", "TVs and settings")
 check(find(nodes, r"Waiting for the TV · \d+:\d\d") is not None, "pairing: no countdown heading while waiting")
 check(any("Find PCs" in n.text for n in nodes), "pairing: does not say what to do on the TV")
+# The TV asks to compare a SHA-256 before the code: the phone has to show the same one, in the same groups.
+check(find(nodes, r"([0-9a-f]{4}\s){15}[0-9a-f]{4}") is not None, "pairing: the phone does not show the SHA-256 the TV asks to compare")
 nodes = tap(nodes, "Cancel")
 check(find(nodes, "Pair a TV") is not None, "pairing: Cancel did not close the window")
 

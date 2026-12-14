@@ -144,6 +144,9 @@ class HostRuntime private constructor(private val app: Context) {
         }
     }
 
+    /** This phone's certificate identity, which a TV shows before pairing so the owner can compare it. */
+    val fingerprint: String? get() = identity?.fingerprint
+
     private fun savedTvs(): Set<String> = try { registry.list().map { it.deviceId }.toSet() } catch (_: StoreException) { emptySet() }
 
     fun addListener(listener: () -> Unit) { listeners.add(listener) }
