@@ -153,7 +153,7 @@ class MainActivity : AppCompatActivity() {
         body.addView(label(getString(headline), 24f, bold = true))
         body.addView(label(getString(if (running) R.string.status_running else R.string.status_stopped), 13f, muted = true))
         val address = runtime.address()
-        body.addView(card(label(getString(R.string.address_label), 12f, muted = true), label(if (address != null) "$address:${HostRuntime.PORT}" else getString(R.string.no_address), 22f, bold = true)))
+        body.addView(card(label(getString(R.string.address_label), 12f, muted = true), label(address ?: getString(R.string.no_address), 22f, bold = true)))
         runtime.lastError?.let { error ->
             body.addView(card(label(getString(if (error == StartResult.PORT_BUSY) R.string.error_port_busy else R.string.error_storage), 14f)))
         }

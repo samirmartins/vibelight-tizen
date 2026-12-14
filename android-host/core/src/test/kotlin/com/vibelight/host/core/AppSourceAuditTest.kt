@@ -38,6 +38,11 @@ class AppSourceAuditTest {
         return if (stack.isNotEmpty()) "unclosed '${stack.last()}'" else if (commentDepth > 0) "unterminated comment" else null
     }
 
+    @Test fun theAddressIsShownWithoutThePort() {
+        // The TV assumes port 8000, so the owner types only the address.
+        for (file in appSources) assertTrue(file.name, !file.readText().contains(":\${HostRuntime.PORT}"))
+    }
+
     @Test fun everyFileHasBalancedDelimiters() {
         assertTrue(appSources.size >= 8)
         for (file in appSources) assertEquals(file.name, null, unbalanced(file.readText()))
