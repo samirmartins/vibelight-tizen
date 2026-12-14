@@ -48,6 +48,30 @@ void firstRunFolder()
 
 // The approval window is built on GLib's default context, from whichever thread a TV's request arrives on. In the console
 // mode nothing served that context, so the window came up blank and dead. runWithMainLoop gives the work a served context.
+// An older build left the default folder open to the group, and the gateway refused to start without a word. The repair
+// takes that access away from the user's own folder; a link or a file is left for the strict check to refuse.
+void looseFolderIsRepaired()
+{
+    Folder folder;
+    const auto root = folder.path / "loose";
+    require(::mkdir(root.c_str(), 0700) == 0 && ::chmod(root.c_str(), 0775) == 0, "loose folder created");
+    bool refused = false;
+    try { ensurePrivateRuntimeDirectory(root); } catch (const std::exception&) { refused = true; }
+    require(refused, "a folder open to the group is refused");
+    repairPrivateRuntimeDirectory(root);
+    struct stat status{};
+    require(::stat(root.c_str(), &status) == 0 && (status.st_mode & 07777) == 0700, "the repair leaves it to the owner only");
+    ensurePrivateRuntimeDirectory(root);
+
+    const auto target = folder.path / "target";
+    require(::mkdir(target.c_str(), 0700) == 0 && ::chmod(target.c_str(), 0775) == 0, "link target created");
+    fs::create_directory_symlink(target, folder.path / "link");
+    repairPrivateRuntimeDirectory(folder.path / "link");
+    require(::stat(target.c_str(), &status) == 0 && (status.st_mode & 07777) == 0775, "a link is not followed");
+    repairPrivateRuntimeDirectory(folder.path / "absent");
+    require(!fs::exists(folder.path / "absent"), "nothing is created");
+}
+
 void mainLoopServesTheDefaultContext()
 {
     gboolean served = FALSE;
@@ -129,6 +153,7 @@ int main()
     try {
         mainLoopServesTheDefaultContext();
         firstRunFolder();
+        looseFolderIsRepaired();
         startupSettings();
         policies();
         std::cout << "LinuxPlatformTest: startup settings and autostart entry, the window loop, process priority and media socket marking OK\n";

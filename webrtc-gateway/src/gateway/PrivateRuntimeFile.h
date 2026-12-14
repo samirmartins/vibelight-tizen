@@ -13,6 +13,9 @@ void writePrivateRuntimeFile(const std::filesystem::path& path, std::string_view
 std::optional<std::string> readRestrictedRuntimeFile(const std::filesystem::path& path);
 void writeRestrictedRuntimeFile(const std::filesystem::path& path, std::string_view text);
 void ensurePrivateRuntimeDirectory(const std::filesystem::path& path);
+// Takes the group's and others' access away from an existing folder of this user. Anything else (a link, a file, another
+// owner, Windows) is left as it is, for ensurePrivateRuntimeDirectory to refuse.
+void repairPrivateRuntimeDirectory(const std::filesystem::path& path);
 class PrivateRuntimeLock {
 public:
     explicit PrivateRuntimeLock(const std::filesystem::path& path);

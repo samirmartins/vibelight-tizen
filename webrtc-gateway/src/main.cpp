@@ -2758,6 +2758,8 @@ int runManagedGateway(const ProgramOptions& initial){
     std::filesystem::path root;
     if(initial.dataDirectory)root=std::filesystem::absolute(*initial.dataDirectory);
     else root=defaultDataRoot();
+    // Only the gateway's own folder: one chosen with --data-dir keeps the permissions its owner gave it.
+    if(!initial.dataDirectory)gateway::repairPrivateRuntimeDirectory(root);
     gateway::ensurePrivateRuntimeDirectory(root);
     std::unique_ptr<gateway::PrivateRuntimeLock> lock;
     try{lock=std::make_unique<gateway::PrivateRuntimeLock>(root/"gateway.lock");}

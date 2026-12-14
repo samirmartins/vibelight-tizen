@@ -167,6 +167,17 @@ void writePrivateRuntimeFile(const std::filesystem::path& path, std::string_view
 #endif
 }
 
+void repairPrivateRuntimeDirectory(const std::filesystem::path& path) {
+#ifdef _WIN32
+    (void)path;
+#else
+    Handle directory{::open(path.c_str(),O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC)};
+    struct stat info{};
+    if (directory.value>=0&&!fstat(directory.value,&info)&&info.st_uid==geteuid()&&(info.st_mode&0077))
+        (void)::fchmod(directory.value,0700);
+#endif
+}
+
 void ensurePrivateRuntimeDirectory(const std::filesystem::path& path) {
 #ifdef _WIN32
     UserAcl acl(true);
