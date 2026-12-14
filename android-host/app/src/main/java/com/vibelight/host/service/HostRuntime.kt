@@ -94,7 +94,8 @@ class HostRuntime private constructor(private val app: Context) {
             }
             mediaEngine = launching
             val approver = PairingApprover { code, valid, shown, decide ->
-                prompt = PairingPrompt(code, valid) { allowed -> prompt = null; notifier.cancelPairing(); decide(allowed); changed() }
+                // The answer writes to the TV's socket, which Android forbids on the screen's thread: it closed the app.
+                prompt = PairingPrompt(code, valid) { allowed -> prompt = null; notifier.cancelPairing(); scheduler.execute { decide(allowed); changed() } }
                 notifier.pairingRequest(); changed(); shown(); true
             }
             endpoint = GatewayEndpoint(id, registry, pairing, approver, ::hostName, catalog, launching, scheduler).also { it.onActivity = { changed() } }
