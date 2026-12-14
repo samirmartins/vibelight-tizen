@@ -2969,6 +2969,11 @@ int vibelightGatewayMain(int argc, char** argv)
         return runtime([] {});
     } catch (const std::exception& error) {
         std::cerr << "Fatal error: " << error.what() << '\n';
+#ifndef _WIN32
+        // Started from a launcher there is no terminal: without a window the gateway would just not open.
+        if(gateway::managedGatewayInvocation(argc,argv))gateway::showLinuxStartupError(gateway::hosttext::text(
+            gateway::hosttext::resolveLanguage("auto",windowsLanguageTag()),"VibeLight Gateway could not start."),error.what());
+#endif
         return 1;
     }
 }

@@ -10,6 +10,7 @@ struct Row { std::string_view en, pt, es; };
 constexpr Row Rows[] = {
     // Sidebar and window
     {"VibeLight", "VibeLight", "VibeLight"},
+    {"VibeLight Gateway could not start.", "O Gateway VibeLight não conseguiu iniciar.", "El Gateway VibeLight no pudo iniciarse."},
     {"WebRTC gateway {0}", "Gateway WebRTC {0}", "Gateway WebRTC {0}"},
     {"Overview", "Visão geral", "Resumen"},
     {"TVs", "TVs", "TVs"},

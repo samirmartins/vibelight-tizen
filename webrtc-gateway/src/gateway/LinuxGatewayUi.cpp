@@ -582,6 +582,17 @@ void LinuxGatewayUi::perform(HostAction action) { impl_->controller->perform(act
 void LinuxGatewayUi::setView(const HostView& view) { impl_->controller->setView(view); }
 void LinuxGatewayUi::setSections(bool showCertificate, bool showAdvanced) { impl_->controller->setSections(showCertificate, showAdvanced); }
 
+void showLinuxStartupError(const std::string& headline, const std::string& detail)
+{
+    if (!gtk_init_check(nullptr, nullptr)) return;
+    auto* dialog = gtk_message_dialog_new(nullptr, GTK_DIALOG_MODAL, GTK_MESSAGE_ERROR, GTK_BUTTONS_CLOSE, "%s", headline.c_str());
+    gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(dialog), "%s", detail.c_str());
+    gtk_window_set_title(GTK_WINDOW(dialog), "VibeLight");
+    gtk_window_set_position(GTK_WINDOW(dialog), GTK_WIN_POS_CENTER);
+    gtk_dialog_run(GTK_DIALOG(dialog));
+    gtk_widget_destroy(dialog);
+}
+
 int runLinuxGatewayUi(HostOperation operation, const HostUiOptions& options)
 {
     LinuxGatewayUi ui(std::move(operation), options.initial, [] { gtk_main_quit(); }, true);

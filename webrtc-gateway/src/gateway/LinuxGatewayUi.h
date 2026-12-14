@@ -38,5 +38,7 @@ private:
 
 // Opens the window over the gateway's operation and returns when the window closes (the Windows window's counterpart).
 int runLinuxGatewayUi(HostOperation operation, const HostUiOptions& options);
+// A startup failure as a message window; nothing without a display.
+void showLinuxStartupError(const std::string& headline, const std::string& detail);
 
 } // namespace gateway
