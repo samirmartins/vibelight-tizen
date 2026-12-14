@@ -10,6 +10,11 @@ assert(fs.existsSync(bridgePath), 'webrtc-bridge.js must exist');
 const html = fs.readFileSync(path.resolve(__dirname, 'index.html'), 'utf8');
 assert(html.includes('id="dualPairingDialog"'), 'index.html must include #dualPairingDialog');
 assert(html.includes('platform/webrtc-bridge.js'), 'index.html must load platform/webrtc-bridge.js');
+for (const module of ['webrtc-host.js', 'webrtc-session.js']) {
+  const script = 'src="platform/' + module + '"';
+  assert(html.includes(script) && html.indexOf(script) < html.indexOf('src="platform/webrtc-bridge.js"'),
+    'index.html must load ' + module + ' before the bridge that uses it');
+}
 
 const indexJs = fs.readFileSync(path.resolve(__dirname, 'platform/index.js'), 'utf8');
 assert(indexJs.includes('WebRtcBridge'), 'index.js must wire short hooks to WebRtcBridge');

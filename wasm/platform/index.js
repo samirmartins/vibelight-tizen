@@ -1097,12 +1097,12 @@ function hostMenuDialog(host) {
     // Trigger the action if the Option button is pressed
     hostMenuDialogOption.off('click');
     hostMenuDialogOption.click(function() {
-      Navigation.pop();
-      menuOption.action();
       $(hostMenuDialogOverlay).css('display', 'none');
       hostMenuDialog[0].close();
       hostMenuDialogOverlay.remove();
       isDialogOpen = false;
+      Navigation.pop();
+      menuOption.action();
     });
     // Append the button to the dialog content
     hostMenuDialogOption.appendTo(hostMenuDialogContent);
