@@ -5,6 +5,7 @@
 #include "gateway/HostWindowStyle.h"
 #include "gateway/LinuxTvApproval.h"
 #include "gateway/LanSignaling.h"
+#include "gateway/LinuxAddresses.h"
 
 #include <arpa/inet.h>
 #include <ifaddrs.h>
@@ -17,6 +18,7 @@
 #include <cstdlib>
 #include <ctime>
 #include <filesystem>
+#include <fstream>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -37,7 +39,7 @@ hostwindow::PcInfo localPcInfo()
     hostwindow::PcInfo info;
     char name[256]{};
     if (gethostname(name, sizeof name - 1) == 0 && name[0]) info.name = name;
-    std::vector<std::pair<int, std::string>> values;
+    std::vector<InterfaceAddress> values;
     ifaddrs* list = nullptr;
     if (getifaddrs(&list) == 0) {
         for (auto* entry = list; entry; entry = entry->ifa_next) {
@@ -47,22 +49,22 @@ hostwindow::PcInfo localPcInfo()
                 const auto* ipv4 = &reinterpret_cast<sockaddr_in*>(entry->ifa_addr)->sin_addr;
                 const auto ip = ntohl(ipv4->s_addr);
                 if (!ip || (ip >> 24) == 127 || (ip >> 16) == 0xa9fe) continue;
-                if (inet_ntop(AF_INET, ipv4, text, sizeof text) && localSignalingAddress(text)) values.emplace_back(1, text);
+                if (inet_ntop(AF_INET, ipv4, text, sizeof text) && localSignalingAddress(text)) values.push_back({entry->ifa_name, text, false});
             } else if (entry->ifa_addr->sa_family == AF_INET6) {
                 const auto* ipv6 = &reinterpret_cast<sockaddr_in6*>(entry->ifa_addr)->sin6_addr;
                 // ULA addresses need no zone identifier (which browser URLs reject).
-                if ((ipv6->s6_addr[0] & 0xfe) == 0xfc && inet_ntop(AF_INET6, ipv6, text, sizeof text)) values.emplace_back(2, "[" + std::string(text) + "]");
+                if ((ipv6->s6_addr[0] & 0xfe) == 0xfc && inet_ntop(AF_INET6, ipv6, text, sizeof text)) values.push_back({entry->ifa_name, "[" + std::string(text) + "]", true});
             }
         }
         freeifaddrs(list);
     }
-    std::sort(values.begin(), values.end());
-    values.erase(std::unique(values.begin(), values.end(), [](const auto& a, const auto& b) { return a.second == b.second; }), values.end());
-    if (!values.empty()) {
+    std::ifstream routes("/proc/net/route");
+    const auto ordered = orderAddresses(std::move(values), defaultRouteInterface(routes));
+    if (!ordered.empty()) {
         info.hasLanAddress = true;
-        info.primary = values.front().second;
-        info.multipleAddresses = values.size() > 1;
-        for (const auto& [rank, address] : values) {
+        info.primary = ordered.front();
+        info.multipleAddresses = ordered.size() > 1;
+        for (const auto& address : ordered) {
             if (!info.addresses.empty()) info.addresses += "\n";
             info.addresses += address;
             if (info.addresses.size() > 600) break;

@@ -1,5 +1,6 @@
 // The pieces the Linux gateway adds under the names the gateway code uses: startup settings with the autostart entry,
 // the window loop of the console mode, the process priority and the network marking of the media socket.
+#include "gateway/LinuxAddresses.h"
 #include "gateway/LinuxMainLoop.h"
 #include "gateway/LinuxStartupSettings.h"
 #include "gateway/PrivateRuntimeFile.h"
@@ -16,6 +17,8 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
+#include <vector>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -70,6 +73,22 @@ void looseFolderIsRepaired()
     require(::stat(target.c_str(), &status) == 0 && (status.st_mode & 07777) == 0775, "a link is not followed");
     repairPrivateRuntimeDirectory(folder.path / "absent");
     require(!fs::exists(folder.path / "absent"), "nothing is created");
+}
+
+// The address offered to the TV is one the TV can reach: the network with the default route, never a container bridge first.
+void lanAddressComesFirst()
+{
+    const std::vector<std::string> ordered = orderAddresses({{"docker0", "172.17.0.1", false}, {"br-1a2b", "172.18.0.1", false},
+        {"tailscale0", "100.64.0.9", false}, {"wlan0", "192.168.1.30", false}, {"enp6s0", "192.168.3.119", false},
+        {"enp6s0", "[fd00::5]", true}}, "enp6s0");
+    require(ordered.size() == 6 && ordered[0] == "192.168.3.119" && ordered[1] == "[fd00::5]" && ordered[2] == "192.168.1.30",
+        "default route first, then the other real networks: " + (ordered.empty() ? std::string("none") : ordered[0]));
+    require(orderAddresses({{"docker0", "172.17.0.1", false}}, "").size() == 1, "nothing is hidden when it is all there is");
+    std::istringstream routes("Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\n"
+        "docker0\t000011AC\t00000000\t0001\t0\t0\t0\t0000FFFF\n"
+        "wlan0\t00000000\t0103A8C0\t0003\t0\t0\t600\t00000000\n"
+        "enp6s0\t00000000\t0103A8C0\t0003\t0\t0\t100\t00000000\n");
+    require(defaultRouteInterface(routes) == "enp6s0", "the default route with the lowest metric");
 }
 
 void mainLoopServesTheDefaultContext()
@@ -154,6 +173,7 @@ int main()
         mainLoopServesTheDefaultContext();
         firstRunFolder();
         looseFolderIsRepaired();
+        lanAddressComesFirst();
         startupSettings();
         policies();
         std::cout << "LinuxPlatformTest: startup settings and autostart entry, the window loop, process priority and media socket marking OK\n";
