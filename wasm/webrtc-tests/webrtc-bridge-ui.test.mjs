@@ -80,7 +80,7 @@ test('cards: a WebRTC-only host gets a card made like a PC card (menu button, st
   assert.equal(cards.length,1);const card=cards[0];
   assert.equal(card.getAttribute('role'),'link');assert.equal(card.tabIndex,0);assert.equal(card.getAttribute('aria-label'),'Pixel 8');
   assert.ok(card.querySelector('.host-menu')&&card.querySelector('.host-center-icon')&&card.querySelector('.host-transport-tag'));
-  assert.equal(card.querySelector('.host-transport-tag').textContent,'Android · WebRTC');assert.equal(card.querySelector('.host-text').textContent,'Pixel 8');
+  assert.deepEqual(card.querySelectorAll('.host-transport-label').map(label=>label.textContent),['Android','WebRTC']);assert.equal(card.querySelector('.host-text').textContent,'Pixel 8');
   t.store.removeHost(t.store.list()[0].id);t.bridge.renderStoredWebRtcHosts({hasCredential:()=>true});
   assert.equal(grid.querySelectorAll('.host-container').length,0,'a removed host leaves no card');
 });
@@ -88,11 +88,12 @@ test('cards: a WebRTC-only host gets a card made like a PC card (menu button, st
 test('cards: a PC that also has WASM keeps its single WASM card; only its badge says WebRTC too',()=>{
   const t=tv();
   const wasmCard=t.doc.page('div','host-container-uid1',t.doc.getElementById('host-grid'));wasmCard.className='host-container';
-  const tag=t.doc.createElement('span');tag.className='host-transport-tag';wasmCard.appendChild(tag);
+  const title=t.doc.createElement('div');title.className='host-title';wasmCard.appendChild(title);
   t.store.upsertWasm({serverUid:'uid1',hostname:'PC',address:'192.0.2.10',paired:true});
   t.store.upsertWebRtc({fingerprint:FP1,hostname:'PC',address:'192.0.2.10',port:8000,deviceKind:'pc',paired:true});
   t.bridge.renderStoredWebRtcHosts({hasCredential:()=>true});
-  assert.equal(t.doc.getElementById('host-grid').querySelectorAll('.host-container').length,1);assert.equal(tag.textContent,'WASM · WebRTC');
+  assert.equal(t.doc.getElementById('host-grid').querySelectorAll('.host-container').length,1);
+  assert.deepEqual(title.querySelectorAll('.host-transport-label').map(label=>label.textContent),['WASM','WebRTC']);
 });
 
 test('start-up forgets a WebRTC host whose credential is gone, instead of showing a card that cannot connect',()=>{
@@ -140,7 +141,8 @@ test('Find PCs: a gateway nobody paired yet shows up as a card that starts pairi
   const network={request:()=>Promise.resolve({hosts:found,complete:true}),close(){}};
   assert.equal(await t.bridge.discoverGateways({network,networkInfo:async()=>({ip:'192.168.50.9',mask:'255.255.255.0'})}),1);
   const card=t.doc.getElementById('host-grid').querySelector('.webrtc-found-card');
-  assert.ok(card);assert.equal(card.querySelector('.host-text').textContent,'Pixel 8');assert.equal(card.querySelector('.host-transport-tag').textContent,'Android · WebRTC');
+  assert.ok(card);assert.equal(card.querySelector('.host-text').textContent,'Pixel 8');
+  assert.deepEqual(card.querySelectorAll('.host-transport-label').map(label=>label.textContent),['Android','WebRTC']);
   card.click();assert.deepEqual({address:paired.address,port:paired.port,name:paired.name},{address:'192.168.50.25',port:8000,name:'Pixel 8'});
   // once paired, the same gateway is "known": no new card, but a changed address is followed
   t.store.upsertWebRtc({fingerprint:FP2,hostname:'Pixel 8',address:'192.168.50.20',port:8000,deviceKind:'android',paired:true});

@@ -261,14 +261,24 @@ var WebRtcBridge = (function() {
   // ---- cards -------------------------------------------------------------------------------------------------------------
 
   function setBadge(node, badge) {
-    var tag = node.querySelector && node.querySelector('.host-transport-tag');
-    if (!tag && typeof document !== 'undefined') {
+    var title = node.querySelector('.host-title');
+    if (!title) return;
+    var tag = title.querySelector('.host-transport-tag');
+    if (!tag) {
       tag = document.createElement('span');
       tag.className = 'host-transport-tag';
       tag.setAttribute('data-i18n-skip', 'true');
-      node.appendChild(tag);
+      title.appendChild(tag);
     }
-    if (tag) tag.textContent = badge;
+    if (tag.getAttribute('aria-label') === badge) return;
+    tag.setAttribute('aria-label', badge);
+    tag.textContent = '';
+    badge.split(' · ').forEach(function(text) {
+      var label = document.createElement('span');
+      label.className = 'host-transport-label';
+      label.textContent = text;
+      tag.appendChild(label);
+    });
   }
 
   // PC cards made by the WASM code get their badge from the shared list.

@@ -34,18 +34,37 @@
   cursor: pointer;
 }
 
+#host-grid .host-container .host-title {
+  flex-direction: column;
+  align-items: center;
+  padding: 7px 0;
+}
+
+#host-grid .host-container .host-text {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
 .host-transport-tag {
-  position: absolute;
-  left: 12px;
-  bottom: 10px;
+  display: flex;
+  justify-content: center;
+  margin: 4px 0 0;
+  white-space: nowrap;
+}
+
+.host-transport-label {
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 0.875rem;
+  line-height: 1.1;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  background: rgba(15, 23, 42, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  color: #fff;
+}
+
+.host-transport-label + .host-transport-label {
+  margin-left: 6px;
 }
 
 #webrtcVideo {
