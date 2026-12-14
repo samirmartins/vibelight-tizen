@@ -115,6 +115,21 @@ var WebRtcHost = (function() {
         });
       },
 
+      // "Quit Running App" asks what is running, its name, and then to end it: the same three calls a PC answers.
+      refreshServerInfo: function() {
+        return host.getAppListWithCacheFlush().then(function() { return host; });
+      },
+
+      getAppById: function(number) {
+        var wanted = Number(number);
+        return Promise.resolve((host._memCachedApplist || []).filter(function(app) { return app.id === wanted; })[0] || null);
+      },
+
+      quitApp: function() {
+        if (!client) return Promise.reject(new Error('Not connected to this host.'));
+        return client.endHostGame().then(function() { host.currentGame = 0; });
+      },
+
       // Covers need the network: a "cache only" request has nothing to give.
       getBoxArt: function(number, scope, cacheOnly) {
         var stringId = stringIdFor(Number(number));

@@ -84,3 +84,22 @@ test('the running app is reported so the Library can offer Resume',{skip},async(
     assert.ok(apps.length);h.close();
   }finally{await host.stop();}
 });
+
+test('the Library can quit the running game on a WebRTC host, asking it the three things it asks a PC',async()=>{
+  const {context}=loadTv({scripts:SCRIPTS,storage:new MemoryStorage()});
+  let running=true,ended=0;
+  class Client{connect(){return Promise.resolve();}close(){}
+    listApps(){return Promise.resolve({apps:[{id:'881448767',title:'Desktop',running}]});}
+    endHostGame(){ended++;running=false;return Promise.resolve();}}
+  const host=context.WebRtcHost.create({
+    runtime:{GatewayClient:{GatewayClient:Client},NativeWebSocket:{NativeWebSocketNetwork:class{}}},
+    trust:{load:()=>({host:'192.0.2.10',port:8000})},store:context.DualHostStore,storage:context.localStorage,
+    entry:{id:'x',hostname:'PC',deviceKind:'pc',webrtc:{fingerprint:'a'.repeat(64),address:'192.0.2.10',port:8000}}});
+  await host.connect();await host.getAppListWithCacheFlush();
+  await host.refreshServerInfo();
+  assert.equal((await host.getAppById(host.currentGame)).title,'Desktop');
+  await host.quitApp();
+  assert.equal(ended,1,'the host is told to end the game');assert.equal(host.currentGame,0);
+  await host.refreshServerInfo();assert.equal(host.currentGame,0);assert.equal(await host.getAppById(999),null);
+  host.close();
+});
