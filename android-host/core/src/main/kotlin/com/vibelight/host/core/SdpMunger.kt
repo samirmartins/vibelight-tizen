@@ -32,6 +32,8 @@ object SdpMunger {
         for (line in lines.subList(firstMedia, lines.size)) { if (line.startsWith("m=")) sections.add(Section(mutableListOf(line))) else sections.last().lines.add(line) }
         val video = sections.singleOrNull { it.kind == "video" } ?: throw SdpException("The offer has no video")
         val audio = sections.singleOrNull { it.kind == "audio" } ?: throw SdpException("The offer has no audio")
+        // The TV opens its controller input on data channels the host creates; without them the TV ends the stream after ten seconds.
+        sections.singleOrNull { it.kind == "application" } ?: throw SdpException("The offer has no data channel for the TV's controller")
         shapeVideo(video, settings, adjustLevel)
         shapeAudio(audio)
         return (head + sections.flatMap { it.lines }).joinToString("\r\n") + "\r\n"

@@ -90,7 +90,7 @@ class SdpMungerTest {
     @Test fun keepsTheSessionStructureAndEndsWithCrLf() {
         val out = SdpMunger.forTv(offer, settings())
         assertTrue(out.endsWith("\r\n") && !out.endsWith("\r\n\r\n"))
-        assertTrue("a=group:BUNDLE 0 1" in out && "a=mid:0" in out && "a=mid:1" in out && out.contains("a=sendonly"))
+        assertTrue("a=group:BUNDLE 0 1 2" in out && "a=mid:0" in out && "a=mid:1" in out && "a=mid:2" in out && out.contains("a=sendonly"))
         assertFalse("no bare line feeds", Regex("(?<!\r)\n").containsMatchIn(out))
         assertEquals(1, Regex("(?m)^m=video ").findAll(out).count()); assertEquals(1, Regex("(?m)^m=audio ").findAll(out).count())
     }
@@ -107,6 +107,24 @@ class SdpMungerTest {
         val noOpus = offer.replace("opus/48000/2", "isac/16000")
         try { SdpMunger.forTv(noOpus, settings()); fail() } catch (error: SdpException) { assertTrue(error.message!!.contains("Opus")) }
         try { SdpMunger.forTv("v=0\r\n", settings()); fail() } catch (_: SdpException) { }
+    }
+
+    @Test fun refusesAnOfferWithoutADataChannelBecauseTheTvWaitsForItsControllerChannels() {
+        // The TV ends the stream ten seconds after it starts when the host never opens its control channels. An offer
+        // without the data section can only lead there, so the phone says so at the start instead.
+        val withoutData = offer.replace(Regex("(?s)\r?\nm=application .*"), "").replace("a=group:BUNDLE 0 1 2", "a=group:BUNDLE 0 1")
+        try { SdpMunger.forTv(withoutData, settings()); fail("an offer without a data channel was accepted") }
+        catch (error: SdpException) { assertTrue(error.message, error.message!!.contains("data channel")) }
+    }
+
+    @Test fun keepsTheDataChannelSectionAndItsPlaceInTheBundle() {
+        val out = SdpMunger.forTv(offer, settings())
+        val data = section(out, "application")
+        assertTrue(data[0], data[0].endsWith("UDP/DTLS/SCTP webrtc-datachannel"))
+        assertTrue("a=sctp-port:5000" in data)
+        val mid = data.single { it.startsWith("a=mid:") }.removePrefix("a=mid:")
+        assertTrue("the data section's mid is in the BUNDLE group", Regex("(?m)^a=group:BUNDLE(.*)$").find(out)!!.groupValues[1].trim().split(" ").contains(mid))
+        assertEquals(1, Regex("(?m)^m=application ").findAll(out).count())
     }
 
     @Test fun theLevelCanBeLeftAsLibwebrtcWroteIt() {
