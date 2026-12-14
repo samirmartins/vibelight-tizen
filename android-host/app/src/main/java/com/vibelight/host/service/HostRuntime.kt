@@ -35,7 +35,7 @@ class PairingPrompt(val code: String, private val stillValid: () -> Boolean, pri
     fun decide(allowed: Boolean) = answer(allowed)
 }
 
-enum class StartResult { STARTED, PORT_BUSY, STORAGE }
+enum class StartResult { STARTED, PORT_BUSY, STORAGE, REFUSED }
 
 /**
  * Everything that lives while the host runs, owned by the process rather than by a screen: the screen only looks at it and
@@ -55,6 +55,10 @@ class HostRuntime private constructor(private val app: Context) {
     @Volatile var prompt: PairingPrompt? = null; private set
     @Volatile var running = false; private set
     @Volatile var lastError: StartResult? = null; private set
+    /** Why Android refused to start the host, for the screen. */
+    @Volatile var refusal: String = ""; private set
+
+    fun startRefused(reason: String) { refusal = reason; lastError = StartResult.REFUSED; changed() }
 
     lateinit var catalog: AndroidAppCatalog; private set
     private var endpoint: GatewayEndpoint? = null

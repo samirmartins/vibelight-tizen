@@ -58,6 +58,7 @@
     <string name="channel_alerts">Pedidos de pareamento e captura</string>
     <string name="error_port_busy">A porta 8000 já está em uso; o host não pôde ligar.</string>
     <string name="error_storage">O armazenamento privado está indisponível; nenhum pareamento foi alterado.</string>
+    <string name="error_refused">O Android não deixou o host ligar: %s</string>
     <string name="step_one">1  Ligue o host e permita a captura de tela</string>
     <string name="step_two">2  Pareie a TV: Parear uma TV aqui e escolha este celular na TV</string>
     <string name="step_three">3  Na TV, abra a Tela do Android ou um app</string>

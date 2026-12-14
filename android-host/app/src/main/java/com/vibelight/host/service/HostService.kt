@@ -20,7 +20,7 @@ class HostService : Service() {
         // The microphone type exists from Android 11 and is only allowed once the permission is granted; without it there is no sound.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         try { startForeground(Notifier.HOST_ID, runtime.notifier.host(runtime.address()), type) }
-        catch (_: SecurityException) { stopSelf(); return START_NOT_STICKY }
+        catch (error: Exception) { runtime.startRefused(error.message ?: error.javaClass.simpleName); stopSelf(); return START_NOT_STICKY }
         if (runtime.start() != StartResult.STARTED) { stopSelf(); return START_NOT_STICKY }
         return START_NOT_STICKY
     }

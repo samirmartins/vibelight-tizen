@@ -164,7 +164,12 @@ class MainActivity : AppCompatActivity() {
         val address = runtime.address()
         body.addView(card(label(getString(R.string.address_label), 12f, muted = true), label(address ?: getString(R.string.no_address), 22f, bold = true)))
         runtime.lastError?.let { error ->
-            body.addView(card(label(getString(if (error == StartResult.PORT_BUSY) R.string.error_port_busy else R.string.error_storage), 14f)))
+            val message = when (error) {
+                StartResult.PORT_BUSY -> getString(R.string.error_port_busy)
+                StartResult.REFUSED -> getString(R.string.error_refused, runtime.refusal)
+                else -> getString(R.string.error_storage)
+            }
+            body.addView(card(label(message, 14f)))
         }
         body.addView(card(label(getString(R.string.step_one)), label(getString(R.string.step_two)), label(getString(R.string.step_three))))
         val captureText = when (runtime.gate.state) {

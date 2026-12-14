@@ -58,6 +58,7 @@
     <string name="channel_alerts">Solicitudes de emparejamiento y captura</string>
     <string name="error_port_busy">El puerto 8000 ya está en uso; el host no pudo activarse.</string>
     <string name="error_storage">El almacenamiento privado no está disponible; no se cambió ningún emparejamiento.</string>
+    <string name="error_refused">Android no permitió activar el host: %s</string>
     <string name="step_one">1  Activa el host y permite la captura de pantalla</string>
     <string name="step_two">2  Empareja la TV: Emparejar una TV aquí y elige este móvil en la TV</string>
     <string name="step_three">3  En la TV, abre Pantalla de Android o una app</string>
