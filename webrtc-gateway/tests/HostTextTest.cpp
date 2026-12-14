@@ -1,6 +1,10 @@
 #include "gateway/HostText.h"
 
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
+#include <regex>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -9,6 +13,41 @@ namespace {
 void require(bool value, const std::string& message) {
     if (!value) throw std::runtime_error(message);
 }
+}
+
+// Every literal the windows pass to t(...) needs a row in the table: without one it stays in the language it was written in.
+void everyWindowTextHasARow() {
+    const std::set<std::string> brands{"VIBESHINE / SUNSHINE"};
+    std::set<std::string> rows;
+    for (const auto& key : gateway::hosttext::keys()) rows.insert(std::string(key));
+    const auto sources = std::filesystem::path(__FILE__).parent_path().parent_path() / "src" / "gateway";
+    const std::regex call(R"re(\bt\(([^;]*?"(?:[^"\\]|\\.)*"[^;]*?)\))re"), literal(R"re("((?:[^"\\]|\\.)*)")re");
+    std::string missing;
+    int calls = 0;
+    for (const auto& entry : std::filesystem::directory_iterator(sources)) {
+        if (entry.path().extension() != ".cpp" || entry.path().filename() == "HostText.cpp") continue;
+        std::ifstream file(entry.path());
+        const std::string code((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        for (std::sregex_iterator at(code.begin(), code.end(), call), end; at != end; ++at, ++calls) {
+            // The first argument only: stop at the parenthesis that closes t(.
+            std::string argument = (*at)[1].str();
+            int depth = 0;
+            bool quoted = false;
+            for (std::size_t i = 0; i < argument.size(); ++i) {
+                const char c = argument[i];
+                if (c == '"' && (i == 0 || argument[i - 1] != '\\')) quoted = !quoted;
+                if (quoted) continue;
+                if (c == '(') ++depth;
+                if (c == ')' && depth-- == 0) { argument.resize(i); break; }
+            }
+            for (std::sregex_iterator text(argument.begin(), argument.end(), literal); text != std::sregex_iterator(); ++text) {
+                const auto value = (*text)[1].str();
+                if (!value.empty() && !rows.contains(value) && !brands.contains(value)) missing += "\n  " + value;
+            }
+        }
+    }
+    require(calls > 50, "the window sources were not found");
+    require(missing.empty(), "Texts without a translation:" + missing);
 }
 
 int main() {
@@ -59,6 +98,10 @@ int main() {
         }
         require(text(Language::PtBr, "A sentence the table does not know") == "A sentence the table does not know", "Unknown text stays");
         // One language for the whole process: the window, the tray menu and the TV approval window.
+        everyWindowTextHasARow();
+        // The theme list is named in the chosen language too.
+        require(text(Language::En, "Classic") == "Classic" && text(Language::PtBr, "Classic") == "Clássico" && text(Language::Es, "Classic") == "Clásico", "Classic theme");
+        require(text(Language::PtBr, "Midnight") == "Meia-noite" && text(Language::PtBr, "Prism") == "Prisma" && text(Language::PtBr, "Emerald") == "Esmeralda", "Theme names");
         require(activeLanguage() == Language::En, "English until the window chooses");
         setActiveLanguage(Language::Es);
         require(activeLanguage() == Language::Es, "The chosen language is shared");
@@ -68,7 +111,8 @@ int main() {
                  "TV pairing closed. Existing authorizations were preserved.", "Sunshine is unreachable", "Sunshine pairing completed",
                  "Sunshine is reachable but this Gateway is not paired", "Enter this PIN in Sunshine to continue pairing",
                  "Disconnect the active stream before changing or checking Sunshine", "Sunshine pairing failed",
-                 "This Gateway is already paired with Sunshine", "Sunshine is reachable and its pinned TLS connection succeeded"})
+                 "This Gateway is already paired with Sunshine", "Sunshine is reachable and its pinned TLS connection succeeded",
+                 "Theme saved.", "Signaling port saved (restart gateway to apply).", "Authorized TVs refreshed. No Sunshine query was sent."})
             require(text(Language::PtBr, status) != status && text(Language::Es, status) != status, std::string("Status not translated: ") + status);
     } catch (const std::exception& error) {
         std::cerr << "HostTextTest failed: " << error.what() << '\n';

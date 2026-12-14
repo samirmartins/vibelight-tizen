@@ -201,6 +201,22 @@ constexpr Row Rows[] = {
     {"Disconnect the active stream before changing or checking Sunshine", "Desconecte a transmissão antes de mudar ou verificar o Sunshine", "Desconecta la transmisión antes de cambiar o comprobar Sunshine"},
     {"Finish Sunshine pairing before changing or checking the host", "Conclua o pareamento com o Sunshine antes de mudar ou verificar o host", "Completa el emparejamiento con Sunshine antes de cambiar o comprobar el host"},
     {"Sunshine reports pairing but local trust is unavailable; pairing was not replaced", "O Sunshine indica pareamento, mas a confiança local não está disponível; o pareamento não foi substituído", "Sunshine indica emparejamiento, pero la confianza local no está disponible; no se reemplazó el emparejamiento"},
+    {"Theme", "Tema", "Tema"},
+    {"Prism", "Prisma", "Prisma"},
+    {"Emerald", "Esmeralda", "Esmeralda"},
+    {"Midnight", "Meia-noite", "Medianoche"},
+    {"Classic", "Clássico", "Clásico"},
+    {"Use localhost when VibeShine / Sunshine runs on this PC. Press Enter to save.", "Use localhost quando o VibeShine / Sunshine roda neste PC. Pressione Enter para salvar.", "Usa localhost cuando VibeShine / Sunshine se ejecuta en este PC. Pulsa Intro para guardar."},
+    {"For bug reports. Nothing is sent.", "Para relatar um problema. Nada é enviado.", "Para informar de un problema. No se envía nada."},
+    {"Open folder", "Abrir pasta", "Abrir carpeta"},
+    {"Signaling port (default 8000)", "Porta de sinalização (padrão 8000)", "Puerto de señalización (predeterminado 8000)"},
+    {"Save port", "Salvar porta", "Guardar puerto"},
+    {"Log folder opened.", "Pasta de logs aberta.", "Carpeta de logs abierta."},
+    {"Could not open log folder.", "Não foi possível abrir a pasta de logs.", "No se pudo abrir la carpeta de logs."},
+    {"Port must be between 1 and 65535.", "A porta deve estar entre 1 e 65535.", "El puerto debe estar entre 1 y 65535."},
+    {"Theme saved.", "Tema salvo.", "Tema guardado."},
+    {"Signaling port saved (restart gateway to apply).", "Porta de sinalização salva (reinicie o gateway para aplicar).", "Puerto de señalización guardado (reinicia el gateway para aplicarlo)."},
+    {"Authorized TVs refreshed. No Sunshine query was sent.", "TVs autorizadas atualizadas. Nenhuma consulta ao Sunshine foi enviada.", "TV autorizadas actualizadas. No se consultó a Sunshine."},
 };
 
 std::string_view column(const Row& row, Language language)

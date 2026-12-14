@@ -132,7 +132,7 @@ void Controller::render()
     set(ThemeText, t("Theme")); at(ThemeList).enabled = !working;
     {
         static const char* const languageNames[] = {"Automatic", "English", "Português (Brasil)", "Español"};
-        static const char* const themeNames[] = {"Prisma", "Esmeralda", "Meia-noite", "Clássico"};
+        static const char* const themeNames[] = {"Prism", "Emerald", "Midnight", "Classic"};
         auto& languages = at(LanguageList); auto& themes = at(ThemeList);
         languages.items.clear(); themes.items.clear(); languages.selectedItem = themes.selectedItem = 0;
         for (int i = 0; i < 4; ++i) {
@@ -146,7 +146,7 @@ void Controller::render()
     if (!screen_.steps.empty()) { set(HostChip, screen_.steps[0].chip); at(HostChip).chip = screen_.steps[0].kind; }
     set(UpdatesLabel, t("UPDATES AND SUPPORT")); set(UpdateText, t("Check for new versions")); set(UpdateStatus, screen_.updateStatus);
     at(UpdateToggle).toggle = view_.preferences.checkUpdates; at(UpdateToggle).enabled = !working;
-    set(LogsText, t("Logs")); set(LogsHint, t("Open or copy the log folder path for a bug report. Nothing is sent."));
+    set(LogsText, t("Logs")); set(LogsHint, t("For bug reports. Nothing is sent."));
     set(OpenLogs, t("Open folder")); set(CopyLogs, t("Copy path"));
     set(AdvancedToggle, std::string(showAdvanced_ ? "\xE2\x96\xBE " : "\xE2\x96\xB8 ") + t("ADVANCED"));
     set(PortLabel, t("Signaling port (default 8000)")); set(PortEdit, std::to_string(view_.preferences.gatewayPort));

@@ -225,6 +225,7 @@ int main() {
             rig.controller->choose(LanguageList, 2);
             sameText(rig.actions.back().second, "{\"checkUpdates\":true,\"gatewayPort\":8000,\"language\":\"pt-BR\",\"theme\":\"prism\"}", "language request");
             sameText(rig.at(Overview).text, "Visão geral", "the window follows the saved language");
+            require(rig.at(ThemeList).items[3] == "Clássico", "theme names in Portuguese");
             require(rig.at(LanguageList).selectedItem == 2 && rig.at(LanguageList).items.size() == 4, "the language list shows the choice");
             rig.respond = [](HostAction action, const std::string& argument, HostView& view) {
                 if (action == HostAction::SaveWindowPreferences && argument.find("emerald") != std::string::npos) view.preferences.theme = "emerald";
@@ -232,6 +233,12 @@ int main() {
             rig.controller->choose(ThemeList, 1);
             sameText(rig.controller->themeId(), "emerald", "the theme applies before the answer");
             sameText(rig.actions.back().second, "{\"checkUpdates\":true,\"gatewayPort\":8000,\"language\":\"pt-BR\",\"theme\":\"emerald\"}", "theme request");
+        }
+        // The theme list follows the language; its names are not fixed in one of them.
+        {
+            auto english = ready(); english.preferences.language = "en";
+            Rig rig(english);
+            require(rig.at(ThemeList).items == std::vector<std::string>{"Prism", "Emerald", "Midnight", "Classic"}, "theme names in English");
         }
         // Copy, other addresses and logs go through the system.
         {
