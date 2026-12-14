@@ -13,6 +13,7 @@ that reason: the two lines are separate and should never be read as one.
 - Centered TV launcher icon (res/icon.png) and updated bundled guide QR to https://vibelight.samirmartins.com.br/.
 - Added WebRTC PC Gateway (Windows EXE + Linux GTK3 AppImage) and Android 10+ Host APK.
 - The TV app no longer stays on "Loading VibeLight..." when the TV refuses to report its model code (the Samsung TV emulator does).
+- When the host refuses to start a WebRTC stream, the TV now says why instead of silently returning to the library.
 - After pairing a WebRTC host, the selection moves to its new card and stays visible (no card showed the focus).
 - Android host redesign: bottom navigation, status and pairing cards, app icons with a full-width switch per row, and a guided pairing that says what to do on the TV.
 

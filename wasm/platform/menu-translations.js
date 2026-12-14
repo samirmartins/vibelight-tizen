@@ -711,6 +711,8 @@ var MenuTranslations = [
   ["The PC did not respond in time. Check the host and network, then try Play again.", "O PC não respondeu a tempo. Verifique o host e a rede; depois tente Jogar novamente.", "El PC no respondió a tiempo. Comprueba el host y la red; después intenta Jugar de nuevo."],
   ["The PC returned an incomplete stream response. Check or restart the host, then try Play again.", "O PC retornou uma resposta de transmissão incompleta. Verifique ou reinicie o host; depois tente Jogar novamente.", "El PC devolvió una respuesta de transmisión incompleta. Comprueba o reinicia el host; después intenta Jugar de nuevo."],
   ["Could not start the stream", "Não foi possível iniciar a transmissão", "No se pudo iniciar la transmisión"],
+  ["Allow screen capture on the phone, then start again", "Permita a captura de tela no celular e inicie de novo", "Permite la captura de pantalla en el móvil y vuelve a iniciar"],
+  ["The phone's encoder does not offer H.264", "O codificador do celular não oferece H.264", "El codificador del móvil no ofrece H.264"],
   ["Delete diagnosis", "Excluir diagnóstico", "Eliminar diagnóstico"],
   ["Delete diagnosis?", "Excluir diagnóstico?", "¿Eliminar diagnóstico?"],
   ["Delete", "Excluir", "Eliminar"],

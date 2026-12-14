@@ -761,7 +761,7 @@
       }
     }
     async handle(message, generation) {
-      var _a;
+      var _a, _b;
       if (this.disposed || generation !== this.generation) return;
       if (message.type === "connection-closed") {
         if (this.state === "stopping") this.localClose();
@@ -812,6 +812,7 @@
             this.transportLost();
             return;
           }
+          if (message.state === "error") this.onError((_b = message.message) != null ? _b : "Could not start the stream");
           this.localClose();
           return;
         }

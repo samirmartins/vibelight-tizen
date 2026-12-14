@@ -95,6 +95,8 @@ export class SessionController {
       if(message.state==='error'||message.state==='idle'){
         if(this.ending){this.transportLost();return;}
         if(message.state==='error'&&this.everStreaming&&!this.ending){this.transportLost();return;}
+        // A startup the host refused: without its reason the library would just come back, silently.
+        if(message.state==='error')this.onError(message.message??'Could not start the stream');
         this.localClose();return;
       }
       if(message.sessionId)this.sessionId=message.sessionId;

@@ -95,3 +95,26 @@ test('the gateway media facts are kept only when exactly well formed and are dro
   await f.message(good);
   assert.deepEqual(facts,[good]);assert.deepEqual(f.controller.mediaFacts,good);
 });
+
+test('a startup the host refuses says why, using the host message',async()=>{
+  const f=fixture();await f.controller.start('7',{...defaults});
+  await f.message({type:'session-status',state:'error',sessionId:1,message:'Allow screen capture on the phone, then start again'});
+  assert.equal(f.controller.state,'idle');assert.equal(f.terminated.length,0);
+  assert.deepEqual(f.errors,['Allow screen capture on the phone, then start again']);f.controller.dispose();
+  // A host that gives no reason still does not leave the owner guessing, and a normal idle stays silent.
+  const mute=fixture();await mute.controller.start('7',{...defaults});
+  await mute.message({type:'session-status',state:'error',sessionId:1});
+  assert.deepEqual(mute.errors,['Could not start the stream']);mute.controller.dispose();
+  const idle=fixture();await idle.controller.start('7',{...defaults});
+  await idle.message({type:'session-status',state:'idle',sessionId:1});
+  assert.deepEqual(idle.errors,[]);idle.controller.dispose();
+});
+
+test('the reasons a phone gives for not starting are shown in the three languages of the TV',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const table=new Function(readFileSync(new URL('../platform/menu-translations.js',import.meta.url),'utf8')+';return MenuTranslations;')();
+  for(const reason of ['Allow screen capture on the phone, then start again',"The phone's encoder does not offer H.264"]){
+    const row=table.find(entry=>entry[0]===reason);
+    assert.ok(row&&row[1]&&row[2],'no translation for: '+reason);
+  }
+});
