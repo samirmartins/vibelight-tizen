@@ -52,6 +52,8 @@ class AndroidMediaEngine(
     private val log: (String) -> Unit
 ) : MediaEngine {
     private val lock = Any()
+    // A failure ends the connection, and libwebrtc crashes if that happens inside one of its own callbacks.
+    private val endings = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "vibelight-media-end").also { t -> t.isDaemon = true } }
     private var running: Running? = null
 
     private class Running(
@@ -70,6 +72,12 @@ class AndroidMediaEngine(
     }
 
     override fun start(appId: String, settings: StreamSettings, sink: MediaSink) {
+        startStream(appId, settings, object : MediaSink by sink {
+            override fun failed(reason: String) { log(reason); endings.execute { sink.failed(reason) } }
+        })
+    }
+
+    private fun startStream(appId: String, settings: StreamSettings, sink: MediaSink) {
         synchronized(lock) {
             if (running != null) throw IllegalStateException("A stream is already running")
             val data = source.projectionData()
