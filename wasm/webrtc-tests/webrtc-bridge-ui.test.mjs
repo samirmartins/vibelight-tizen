@@ -391,3 +391,13 @@ test('probing for Add Host reports what the host is, and a closed port is simply
     assert.equal(await t.bridge.probeForAddHost('8.8.8.8',8000),null,'a public address is never probed');
   }finally{await host.stop();}
 });
+
+test('forgetting a host from its menu leaves the remote on a card that still exists, as deleting a PC does',()=>{
+  const t=tv();let resets=0,switches=0;const view={index:2,reset(){this.index=0;resets++;}};
+  t.context.Views={Hosts:{view}};t.context.Navigation={isCurrent:v=>v===t.context.Views.Hosts,switch(){switches++;},push(){},pop(){}};
+  t.store.upsertWebRtc({fingerprint:FP2,hostname:'Pixel 8',address:'192.0.2.25',port:8000,deviceKind:'android',paired:true});
+  t.trust().save({host:'192.0.2.25',port:8000,fingerprint:FP2,deviceId:'e'.repeat(32),token:'f'.repeat(64)});
+  t.bridge.renderStoredWebRtcHosts();
+  t.bridge.menuActionsFor(t.store.list()[0])[1].action();
+  assert.equal(view.index,0,'the focus goes back to the first card');assert.equal(resets,1);assert.equal(switches,1,'and is drawn there');
+});

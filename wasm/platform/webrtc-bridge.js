@@ -394,6 +394,11 @@ var WebRtcBridge = (function() {
   function forgetAndRefresh(entryId) {
     DualHostStore.removeHost(entryId);
     renderStoredWebRtcHosts();
+    // The card under the focus is gone: go back to the first one, as deleting a PC does.
+    if (typeof Views !== 'undefined' && Views.Hosts && typeof Navigation !== 'undefined' && Navigation.isCurrent && Navigation.isCurrent(Views.Hosts)) {
+      Views.Hosts.view.reset();
+      Navigation.switch();
+    }
   }
 
   // The menu of a card that only speaks WebRTC (hostMenuDialog shows it).
