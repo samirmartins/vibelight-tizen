@@ -174,9 +174,27 @@ var WebRtcBridge = (function() {
   // Pairs with a WebRTC host: {address, port, name?} -> {status, ...}. The card appears when it is done.
   function pairWebRtc(target) {
     return getFlow().pair(target).then(function(result) {
-      if (result && result.status === 'paired') renderStoredWebRtcHosts();
+      if (result && result.status === 'paired') { renderStoredWebRtcHosts(); selectPairedCard(result.record); }
       return result;
     });
+  }
+
+  // Pairing redraws the grid (the card it started from is replaced): the selection follows the paired host and stays
+  // visible, so OK opens its library. Without this no card shows the focus.
+  function selectPairedCard(record) {
+    var grid = el('host-grid');
+    if (!grid || !record || !record.webrtc || typeof Views === 'undefined' || !Views.Hosts) return;
+    var fingerprint = record.webrtc.fingerprint.slice(0, 16);
+    var found = el('host-container-found-' + fingerprint);
+    if (found) found.remove();
+    discovered = discovered.filter(function(item) { return item.fingerprint !== record.webrtc.fingerprint; });
+    var card = el(record.wasm ? 'host-container-' + record.wasm.serverUid : 'host-container-rtc-' + fingerprint);
+    var cards = Array.prototype.slice.call(grid.children);
+    var index = cards.indexOf(card);
+    if (index < 0) return;
+    cards.forEach(function(item) { item.classList.remove('hovered'); });
+    Views.Hosts.view.index = index;
+    if (typeof Navigation !== 'undefined' && Navigation.isCurrent && Navigation.isCurrent(Views.Hosts)) card.classList.add('hovered');
   }
 
   // ---- finding out whether an address also speaks WebRTC ------------------------------------------------------------

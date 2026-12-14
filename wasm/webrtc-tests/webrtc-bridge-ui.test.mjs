@@ -153,6 +153,26 @@ test('Find PCs: a gateway nobody paired yet shows up as a card that starts pairi
   assert.equal(t.trust().load(FP2).host,'192.168.50.25','and so does the credential, unchanged otherwise');assert.equal(t.trust().load(FP2).token,'f'.repeat(64));
 });
 
+test('pairing from a found card: the selection moves to the new card and stays visible',async()=>{
+  const t=tv();const view={index:0};
+  t.context.Views={Hosts:{view}};t.context.Navigation={isCurrent:v=>v===t.context.Views.Hosts,push(){},pop(){}};
+  const grid=t.doc.getElementById('host-grid');
+  const other=t.doc.createElement('div');other.id='host-container-u1';other.className='host-container';grid.appendChild(other);
+  t.bridge.__setFlowForTest({cancel(){},pair:async()=>{
+    const record=t.store.upsertWebRtc({fingerprint:FP2,hostname:'Pixel 8',address:'192.168.50.25',port:8000,deviceKind:'android',paired:true});
+    t.trust().save({host:'192.168.50.25',port:8000,fingerprint:FP2,deviceId:'e'.repeat(32),token:'f'.repeat(64)});
+    return {status:'paired',record};
+  }});
+  const found=[{host:'192.168.50.25',port:8000,name:'Pixel 8',deviceKind:'android',fingerprint:FP2}];
+  await t.bridge.discoverGateways({network:{request:()=>Promise.resolve({hosts:found,complete:true}),close(){}},networkInfo:async()=>({ip:'192.168.50.9',mask:'255.255.255.0'})});
+  const card=grid.querySelector('.webrtc-found-card');view.index=grid.children.indexOf(card);card.classList.add('hovered');
+  card.click();await tick(30);
+  const selected=grid.children[view.index];
+  assert.equal(selected.id,'host-container-rtc-'+FP2.slice(0,16),'OK would open the card just paired');
+  assert.ok(selected.classList.contains('hovered'),'and the owner can see which one that is');
+  assert.equal(grid.children.filter(c=>c.classList.contains('hovered')).length,1);
+});
+
 test('Find PCs: no network information means no scan and no cards, never a guess',async()=>{
   const t=tv();
   const network={request(){assert.fail('must not scan');},close(){}};
