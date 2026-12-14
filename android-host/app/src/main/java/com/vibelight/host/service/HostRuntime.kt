@@ -13,6 +13,8 @@ import com.vibelight.host.core.HostIdentity
 import com.vibelight.host.core.MediaEngine
 import com.vibelight.host.core.MediaSink
 import com.vibelight.host.core.PairingApprover
+import com.vibelight.host.core.PairingOutcome
+import com.vibelight.host.core.PairingScreen
 import com.vibelight.host.core.ProjectionGate
 import com.vibelight.host.core.StartTrace
 import com.vibelight.host.core.StoreException
@@ -34,9 +36,11 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
 /** A TV asking to pair, waiting for the owner's answer on this phone. */
-class PairingPrompt(val code: String, private val stillValid: () -> Boolean, private val answer: (Boolean) -> Unit) {
+class PairingPrompt(val code: String, private val stillValid: () -> Boolean, private val answer: (allowed: Boolean, byOwner: Boolean) -> Unit) {
     fun valid(): Boolean = stillValid()
-    fun decide(allowed: Boolean) = answer(allowed)
+    fun decide(allowed: Boolean) = answer(allowed, true)
+    /** Refused because pairing closed, not because the owner answered: nothing to report on screen. */
+    fun dismiss() = answer(false, false)
 }
 
 enum class StartResult { STARTED, PORT_BUSY, STORAGE, REFUSED }
@@ -57,6 +61,9 @@ class HostRuntime private constructor(private val app: Context) {
     private var identity: HostIdentity? = null
     @Volatile private var projectionData: Intent? = null
     @Volatile var prompt: PairingPrompt? = null; private set
+    @Volatile var pairingOutcome: PairingOutcome = PairingOutcome.NONE; private set
+    /** Grows with each new window, request or closing, so a late answer cannot report on a screen that moved on. */
+    @Volatile private var pairingRound = 0
     @Volatile var running = false; private set
     @Volatile var lastError: StartResult? = null; private set
     @Volatile var pairingError: StartResult? = null; private set
@@ -119,13 +126,25 @@ class HostRuntime private constructor(private val app: Context) {
             mediaEngine = launching
             val approver = PairingApprover { code, valid, shown, decide ->
                 // The answer writes to the TV's socket, which Android forbids on the screen's thread: it closed the app.
-                prompt = PairingPrompt(code, valid) { allowed -> prompt = null; notifier.cancelPairing(); scheduler.execute { decide(allowed); changed() } }
+                pairingOutcome = PairingOutcome.NONE
+                val round = ++pairingRound
+                prompt = PairingPrompt(code, valid) { allowed, byOwner ->
+                    prompt = null; notifier.cancelPairing()
+                    scheduler.execute {
+                        val before = savedTvs()
+                        decide(allowed)
+                        if (byOwner && round == pairingRound) pairingOutcome = PairingScreen.outcome(allowed, before, savedTvs())
+                        changed()
+                    }
+                }
                 notifier.pairingRequest(); changed(); shown(); true
             }
             endpoint = GatewayEndpoint(id, registry, pairing, approver, ::hostName, catalog, launching, scheduler,
                 canStream = { running }).also { it.onActivity = { changed() } }
         }
     }
+
+    private fun savedTvs(): Set<String> = try { registry.list().map { it.deviceId }.toSet() } catch (_: StoreException) { emptySet() }
 
     fun addListener(listener: () -> Unit) { listeners.add(listener) }
 
@@ -178,7 +197,9 @@ class HostRuntime private constructor(private val app: Context) {
     }
 
     @Synchronized fun openPairing() {
-        if (pairing.isOpen()) return
+        pairingOutcome = PairingOutcome.NONE
+        pairingRound++
+        if (pairing.isOpen()) return changed()
         pairingError = listen().takeUnless { it == StartResult.STARTED }
         if (pairingError == null) {
             pairing.open()
@@ -191,7 +212,9 @@ class HostRuntime private constructor(private val app: Context) {
         pairingExpiry?.cancel(false)
         pairingExpiry = null
         pairing.close()
-        prompt?.decide(false)
+        prompt?.dismiss()
+        pairingRound++
+        pairingOutcome = PairingOutcome.NONE
         stopListenerIfUnused()
         changed()
     }

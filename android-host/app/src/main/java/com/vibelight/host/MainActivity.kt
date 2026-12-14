@@ -5,8 +5,9 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
+import android.content.res.ColorStateList
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.os.Build
@@ -18,19 +19,25 @@ import android.text.InputType
 import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.Menu
 import android.view.View
-import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Switch
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.navigation.NavigationBarView
 import com.vibelight.host.core.AppCatalogModel
 import com.vibelight.host.core.AppFilter
-import com.vibelight.host.core.Palette
+import com.vibelight.host.core.PairingScreen
+import com.vibelight.host.core.PairingStep
 import com.vibelight.host.core.Palettes
 import com.vibelight.host.core.ProjectionGate
 import com.vibelight.host.core.StartStep
@@ -44,25 +51,29 @@ import java.util.Date
 /** Three screens (Home, Apps, TVs and settings) over [HostRuntime]; nothing here owns a stream or a connection. */
 class MainActivity : AppCompatActivity() {
     private lateinit var runtime: HostRuntime
-    private lateinit var palette: Palette
+    private lateinit var ui: Ui
+    private lateinit var header: LinearLayout
     private lateinit var body: LinearLayout
-    private lateinit var tabs: LinearLayout
+    private lateinit var scroll: ScrollView
+    private lateinit var nav: BottomNavigationView
+    private val icons = mutableMapOf<String, Drawable>()
+    private var shownStep: PairingStep? = null
     private var tab = 0
     private var query = ""
     private var filter = AppFilter.ALL
     private var pendingStart = false
     private val handler = Handler(Looper.getMainLooper())
-    private val listener: () -> Unit = { runOnUiThread { if (tab != 1) render() } }
+    private val listener: () -> Unit = { runOnUiThread {
+        // A TV asking to pair is shown at once, whichever screen is open.
+        if (runtime.prompt?.valid() == true && tab != 2) showTab(2) else if (tab != 1) render()
+    } }
     private var shownAddress: String? = null
     private var pairingCountdown: TextView? = null
-    private var approvalVisible = false
     // Only what changes with time is redrawn: rebuilding the screen under the finger loses the tap.
     private val ticker = object : Runnable { override fun run() {
         if (tab == 2) {
-            val remaining = runtime.pairing.remainingMs()
-            if ((remaining > 0) != (pairingCountdown != null) ||
-                approvalVisible != (runtime.prompt?.valid() == true) || runtime.address() != shownAddress) render()
-            else if (remaining > 0) pairingCountdown?.text = getString(R.string.pairing_open, mmss(remaining))
+            if (pairingStep() != shownStep || runtime.address() != shownAddress) render()
+            else pairingCountdown?.text = getString(R.string.pair_wait_title, mmss(runtime.pairing.remainingMs()))
         }
         handler.postDelayed(this, 1000)
     } }
@@ -83,12 +94,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         runtime = HostRuntime.get(this)
         tab = savedInstanceState?.getInt("selectedTab") ?: if (runtime.registry.count() == 0) 2 else 0
-        palette = Palettes.byId(runtime.prefs.theme)
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; fitsSystemWindows = true }
-        tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(24)) }
-        root.addView(tabs); root.addView(ScrollView(this).apply { addView(body) }, LinearLayout.LayoutParams(-1, 0, 1f))
-        setContentView(root)
+        buildFrame()
         render()
         if (intent?.getBooleanExtra(EXTRA_ALLOW_CAPTURE, false) == true) requestCapture()
     }
@@ -141,44 +147,62 @@ class MainActivity : AppCompatActivity() {
 
     // ---- drawing -------------------------------------------------------------------------------------------------
 
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-    private fun color(hex: String) = Color.parseColor(hex)
-
-    private fun label(text: CharSequence, size: Float = 14f, muted: Boolean = false, bold: Boolean = false) = TextView(this).apply {
-        this.text = text; setTextSize(TypedValue.COMPLEX_UNIT_SP, size); setTextColor(color(if (muted) palette.muted else palette.text))
-        if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD); setPadding(0, dp(3), 0, dp(3))
+    private fun buildFrame() {
+        header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll = ScrollView(this).apply { addView(body) }
+        nav = BottomNavigationView(this).apply {
+            labelVisibilityMode = NavigationBarView.LABEL_VISIBILITY_LABELED
+            listOf(R.string.tab_home to R.drawable.ic_tab_home, R.string.tab_apps to R.drawable.ic_tab_apps,
+                R.string.tab_tvs to R.drawable.ic_tab_tvs).forEachIndexed { index, (title, icon) ->
+                menu.add(Menu.NONE, index + 1, index, title).setIcon(icon)
+            }
+            selectedItemId = tab + 1
+            setOnItemSelectedListener { item -> showTab(item.itemId - 1); true }
+        }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; fitsSystemWindows = true }
+        root.addView(header)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(nav, LinearLayout.LayoutParams(-1, -2))
+        // While typing, the list needs the room more than the navigation does.
+        // Asked of the window on each layout: the system keeps the keyboard's insets from reaching the views here.
+        root.viewTreeObserver.addOnGlobalLayoutListener {
+            val typing = ViewCompat.getRootWindowInsets(root)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+            val wanted = if (typing) View.GONE else View.VISIBLE
+            if (nav.visibility != wanted) nav.visibility = wanted
+        }
+        setContentView(root)
     }
 
-    private fun shape(fill: String, stroke: String? = null) = GradientDrawable().apply {
-        cornerRadius = dp(10).toFloat(); setColor(color(fill)); if (stroke != null) setStroke(dp(1), color(stroke))
+    private fun showTab(next: Int) {
+        if (next == tab) return
+        tab = next
+        render()
+        scroll.scrollTo(0, 0)
+        if (nav.selectedItemId != tab + 1) nav.selectedItemId = tab + 1
     }
-
-    private fun card(vararg views: View) = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; background = shape(palette.surface, palette.border); setPadding(dp(14), dp(10), dp(14), dp(12))
-        for (view in views) addView(view)
-        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
-    }
-
-    private fun button(text: String, primary: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) = Button(this).apply {
-        this.text = text; isAllCaps = false; isEnabled = enabled; setTextColor(color(if (primary) palette.onAccent else palette.text))
-        background = shape(if (primary) palette.accent else palette.surface, if (primary) palette.accent else palette.border)
-        alpha = if (enabled) 1f else 0.5f; setOnClickListener { onClick() }
-    }
-
-    private fun row(vararg views: View) = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; for (v in views) addView(v) }
 
     private fun render() {
-        palette = Palettes.byId(runtime.prefs.theme)
-        window.decorView.setBackgroundColor(color(palette.background))
-        tabs.removeAllViews()
-        listOf(R.string.tab_home, R.string.tab_apps, R.string.tab_tvs).forEachIndexed { index, title ->
-            tabs.addView(Button(this).apply {
-                text = getString(title); isAllCaps = false; setTextColor(color(if (index == tab) palette.onAccent else palette.text)); textSize = 13f
-                background = shape(if (index == tab) palette.accent else palette.surface); setOnClickListener { tab = index; render() }
-            }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), dp(4), dp(4), 0) })
-        }
+        ui = Ui(this, Palettes.byId(runtime.prefs.theme))
+        val palette = ui.palette
+        window.decorView.setBackgroundColor(ui.color(palette.background))
+        window.statusBarColor = ui.color(palette.background)
+        window.navigationBarColor = ui.color(palette.surface)
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        val tint = ColorStateList(states, intArrayOf(ui.color(palette.accent), ui.color(palette.muted)))
+        nav.setBackgroundColor(ui.color(palette.surface)); nav.itemIconTintList = tint; nav.itemTextColor = tint
+
+        header.removeAllViews()
+        header.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(4))
+        header.addView(View(this).apply { setBackgroundResource(R.drawable.brand_mark) },
+            LinearLayout.LayoutParams(ui.dp(20), ui.dp(20)).apply { marginEnd = ui.dp(10) })
+        header.addView(ui.heading(getString(R.string.app_name)))
+
         body.removeAllViews()
+        body.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(16))
+        body.addView(ui.screenTitle(getString(listOf(R.string.tab_home, R.string.tab_apps, R.string.tab_tvs)[tab])))
         pairingCountdown = null
+        shownStep = null
         when (tab) { 0 -> home(); 1 -> apps(); else -> tvs() }
     }
 
@@ -186,124 +210,195 @@ class MainActivity : AppCompatActivity() {
 
     private fun home() {
         val running = runtime.running
-        val headline = when { !running -> R.string.headline_stopped; runtime.streaming() -> R.string.headline_streaming; else -> R.string.headline_ready }
-        body.addView(label(getString(headline), 24f, bold = true))
-        body.addView(label(getString(if (running) R.string.status_running else R.string.status_stopped), 13f, muted = true))
+        val streaming = running && runtime.streaming()
+        val badge = getString(if (streaming) R.string.status_streaming else if (running) R.string.status_running else R.string.status_stopped)
+        val status = ui.card(
+            ui.text((if (running) "● " else "○ ") + badge, 14f, bold = true).apply { setTextColor(ui.color(ui.palette.accent)) },
+            ui.text(getString(if (streaming) R.string.host_streaming_detail else if (running) R.string.host_on_detail else R.string.host_off_detail), muted = true))
+        runtime.address()?.let { status.addView(ui.text(getString(R.string.address_label) + ": " + it, muted = true)) }
         runtime.lastError?.let { error ->
-            val message = when (error) {
+            status.addView(ui.text(when (error) {
                 StartResult.PORT_BUSY -> getString(R.string.error_port_busy)
                 StartResult.REFUSED -> getString(R.string.error_refused, runtime.refusal)
                 else -> getString(R.string.error_storage)
-            }
-            body.addView(card(label(message, 14f)))
+            }, bold = true))
         }
+        status.addView(ui.button(getString(if (running) R.string.btn_stop else R.string.btn_start), if (running) Ui.Style.SECONDARY else Ui.Style.PRIMARY) {
+            if (runtime.running) stopHost() else startHost()
+        })
+        body.addView(status)
+
         val trace = runtime.prefs.startTrace
-        if (!running && trace.isNotEmpty()) body.addView(card(label(getString(R.string.last_attempt), 12f, muted = true), label(trace, 14f)))
-        body.addView(card(label(getString(R.string.step_one)), label(getString(R.string.step_two)), label(getString(R.string.step_three))))
+        if (!running && trace.isNotEmpty()) body.addView(ui.card(ui.text(getString(R.string.last_attempt), 12f, muted = true), ui.text(trace)))
+
         val captureText = when (runtime.gate.state) {
-            ProjectionGate.State.NEEDED -> R.string.capture_needed; ProjectionGate.State.ARMED -> R.string.capture_ready; ProjectionGate.State.IN_USE -> R.string.capture_in_use
+            ProjectionGate.State.NEEDED -> if (running) R.string.capture_needed else R.string.capture_idle
+            ProjectionGate.State.ARMED -> R.string.capture_ready
+            ProjectionGate.State.IN_USE -> R.string.capture_in_use
         }
-        val actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        if (running && runtime.gate.state == ProjectionGate.State.NEEDED) actions.addView(button(getString(R.string.btn_allow_capture), primary = true) { requestCapture() })
-        if (!granted(Manifest.permission.RECORD_AUDIO)) actions.addView(button(getString(R.string.btn_allow_mic)) { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) })
-        body.addView(card(label(getString(captureText)), actions, label(getString(R.string.mic_hint), 12f, muted = true).also { if (granted(Manifest.permission.RECORD_AUDIO)) it.visibility = View.GONE }))
-        body.addView(button(getString(if (running) R.string.btn_stop else R.string.btn_start), primary = !running) { if (running) stopHost() else startHost() }
-            .also { it.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) } })
-        body.addView(label(getString(R.string.unlocked_hint), 12f, muted = true))
-        body.addView(label(getString(R.string.controller_notice), 12f, muted = true))
+        val capture = ui.card(ui.heading(getString(R.string.capture_title)), ui.text(getString(captureText), muted = true))
+        if (running && runtime.gate.state == ProjectionGate.State.NEEDED)
+            capture.addView(ui.button(getString(R.string.btn_allow_capture), Ui.Style.PRIMARY) { requestCapture() })
+        if (!granted(Manifest.permission.RECORD_AUDIO)) {
+            capture.addView(ui.text(getString(R.string.mic_hint), 12f, muted = true))
+            capture.addView(ui.button(getString(R.string.btn_allow_mic)) { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) })
+        }
+        body.addView(capture)
+        body.addView(ui.text(getString(R.string.unlocked_hint), 12f, muted = true))
+        body.addView(ui.text(getString(R.string.controller_notice), 12f, muted = true))
+    }
+
+    private fun appIcon(packageName: String): Drawable = icons.getOrPut(packageName) {
+        try { packageManager.getApplicationIcon(packageName) } catch (_: PackageManager.NameNotFoundException) { packageManager.defaultActivityIcon }
     }
 
     private fun apps() {
         val installed = runtime.catalog.installed()
         val search = EditText(this).apply {
-            hint = getString(R.string.apps_search_hint); setText(query); setTextColor(color(palette.text)); setHintTextColor(color(palette.muted)); inputType = InputType.TYPE_CLASS_TEXT
-            background = shape(palette.surface, palette.border); setPadding(dp(12), dp(8), dp(12), dp(8))
+            hint = getString(R.string.apps_search_hint); setText(query); inputType = InputType.TYPE_CLASS_TEXT; textSize = 15f
+            setTextColor(ui.color(ui.palette.text)); setHintTextColor(ui.color(ui.palette.muted))
+            background = ui.shape(ui.palette.surface, ui.palette.border, 12); minHeight = ui.dp(48); setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8))
         }
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val list = ui.card()
         fun fill() {
             list.removeAllViews()
-            for (entry in AppCatalogModel.forPhone(installed, runtime.prefs.chosenApps, query, filter)) {
-                val toggle = Switch(this).apply {
-                    isChecked = entry.shownOnTv
-                    setOnCheckedChangeListener { _, _ -> runtime.prefs.chosenApps = AppCatalogModel.toggled(installed, runtime.prefs.chosenApps, entry.app.packageName) }
-                }
-                list.addView(row(label(entry.app.label, 15f).also { it.layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }, toggle).apply { setPadding(0, dp(4), 0, dp(4)) })
-            }
+            val rows = AppCatalogModel.forPhone(installed, runtime.prefs.chosenApps, query, filter)
+            if (rows.isEmpty()) list.addView(ui.text(getString(R.string.apps_none), muted = true))
+            for (entry in rows) list.addView(appRow(entry.app.packageName, entry.app.label, entry.shownOnTv) {
+                runtime.prefs.chosenApps = AppCatalogModel.toggled(installed, runtime.prefs.chosenApps, entry.app.packageName)
+            })
         }
         search.addTextChangedListener(object : TextWatcher {
             override fun afterTextChanged(s: Editable?) { query = s?.toString().orEmpty(); fill() }
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
         })
-        body.addView(label(getString(R.string.apps_note), 12f, muted = true))
-        body.addView(search)
-        val chips = row()
-        for ((mode, title) in listOf(AppFilter.ALL to R.string.filter_all, AppFilter.GAMES to R.string.filter_games, AppFilter.SHOWN to R.string.filter_shown)) {
-            chips.addView(Button(this).apply {
-                text = getString(title); isAllCaps = false; textSize = 12f; setTextColor(color(if (mode == filter) palette.onAccent else palette.text))
-                background = shape(if (mode == filter) palette.accent else palette.surface, palette.border); setOnClickListener { filter = mode; render() }
-            }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2), dp(6), dp(2), dp(6)) })
-        }
-        body.addView(chips); body.addView(card(list)); fill()
+        body.addView(ui.text(getString(R.string.apps_note), muted = true))
+        body.addView(search, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(6) })
+        val chips = listOf(AppFilter.ALL to R.string.filter_all, AppFilter.GAMES to R.string.filter_games, AppFilter.SHOWN to R.string.filter_shown)
+            .map { (mode, title) -> ui.button(getString(title), if (mode == filter) Ui.Style.SELECTED else Ui.Style.SECONDARY) { filter = mode; render() } }
+        body.addView(ui.buttons(*chips.toTypedArray()), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(14) })
+        body.addView(list); fill()
     }
 
+    /** One row is one checkbox: the whole width switches the app, and a screen reader hears its name and state together. */
+    private fun appRow(packageName: String, name: String, checked: Boolean, onToggle: () -> Unit) = CheckBox(this).apply {
+        text = name; setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f); setTextColor(ui.color(ui.palette.text))
+        minHeight = ui.dp(56); gravity = Gravity.CENTER_VERTICAL; compoundDrawablePadding = ui.dp(12)
+        val mark = obtainStyledAttributes(intArrayOf(android.R.attr.listChoiceIndicatorMultiple)).let { attrs ->
+            attrs.getDrawable(0)!!.mutate().also { attrs.recycle() }
+        }
+        mark.setTintList(ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(ui.color(ui.palette.accent), ui.color(ui.palette.muted))))
+        mark.setBounds(0, 0, ui.dp(28), ui.dp(28))
+        val icon = appIcon(packageName).constantState?.newDrawable() ?: appIcon(packageName)
+        icon.setBounds(0, 0, ui.dp(34), ui.dp(34))
+        buttonDrawable = null
+        setCompoundDrawablesRelative(icon, null, mark, null)
+        isChecked = checked
+        setOnCheckedChangeListener { _, _ -> onToggle() }
+        layoutParams = LinearLayout.LayoutParams(-1, -2)
+    }
+
+    private fun pairingStep(): PairingStep =
+        PairingScreen.step(runtime.prompt?.valid() == true, runtime.pairing.remainingMs() > 0, runtime.pairingOutcome)
+
     private fun tvs() {
-        val pairing = runtime.pairing
         val address = runtime.address()
         shownAddress = address
-        val request = runtime.prompt?.takeIf { it.valid() }
-        approvalVisible = request != null
-        request?.let { prompt ->
-            body.addView(card(label(getString(R.string.pairing_request), 14f), label(prompt.code.uppercase(), 30f, bold = true).apply { gravity = Gravity.CENTER; setTextColor(color(palette.accent)) },
-                row(button(getString(R.string.btn_decline)) { prompt.decide(false) }, button(getString(R.string.btn_approve), primary = true) { prompt.decide(true) })))
-        }
-        val remaining = pairing.remainingMs()
-        val pairingStatus = label(getString(R.string.pairing_closed))
-        if (remaining > 0) {
-            pairingStatus.text = getString(R.string.pairing_open, mmss(remaining))
-            pairingCountdown = pairingStatus
-        }
-        body.addView(card(
-            pairingStatus,
-            label(getString(R.string.address_label), 12f, muted = true),
-            label(address ?: getString(R.string.no_address), 22f, bold = true),
-            label(getString(R.string.pairing_find_phone), 13f, muted = true),
-            if (remaining > 0) button(getString(R.string.btn_close_pairing)) { runtime.closePairing() }
-            else button(getString(R.string.btn_pair_tv), primary = true) { runtime.openPairing() }
-        ))
-        runtime.pairingError?.let { error ->
-            body.addView(label(getString(if (error == StartResult.PORT_BUSY) R.string.error_port_busy else R.string.error_storage)))
-        }
+        body.addView(pairingCard(address))
+
         val list = runtime.registry.list()
-        val tvCard = card(label(getString(R.string.tvs_title, list.size), 12f, muted = true))
-        if (list.isEmpty()) tvCard.addView(label(getString(R.string.tvs_empty)))
-        else tvCard.addView(label(getString(R.string.pairing_open_library), 13f, muted = true))
+        val tvCard = ui.card(ui.heading(getString(R.string.tvs_title)))
+        if (list.isEmpty()) tvCard.addView(ui.text(getString(R.string.tvs_empty), muted = true))
+        else tvCard.addView(ui.text(getString(R.string.tvs_count, list.size), 12f, muted = true))
         for (tv in list) {
-            tvCard.addView(label(tv.name, 16f, bold = true))
-            tvCard.addView(label(getString(R.string.tv_last_seen, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(tv.lastSeenMs))), 12f, muted = true))
-            tvCard.addView(row(button(getString(R.string.btn_rename)) { rename(tv.deviceId, tv.name) }, button(getString(R.string.btn_revoke)) { revoke(tv.deviceId) }))
+            tvCard.addView(ui.text(tv.name, 15f, bold = true).apply { setPadding(0, ui.dp(10), 0, 0) })
+            tvCard.addView(ui.text(getString(R.string.tv_last_seen, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(tv.lastSeenMs))), 12f, muted = true))
+            tvCard.addView(ui.buttons(ui.button(getString(R.string.btn_rename)) { rename(tv.deviceId, tv.name) },
+                ui.button(getString(R.string.btn_revoke)) { revoke(tv.deviceId) }))
         }
         body.addView(tvCard)
-        val themes = row()
-        for ((id, name) in listOf("prism" to R.string.theme_prism, "emerald" to R.string.theme_emerald, "midnight" to R.string.theme_midnight, "classic" to R.string.theme_classic)) {
-            themes.addView(Button(this).apply {
-                text = getString(name); isAllCaps = false; textSize = 11f; setTextColor(color(if (id == palette.id) palette.onAccent else palette.text))
-                background = shape(if (id == palette.id) palette.accent else palette.surface, palette.border); setOnClickListener { runtime.prefs.theme = id; render() }
-            }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2), dp(6), dp(2), dp(6)) })
+
+        val themes = listOf("prism" to R.string.theme_prism, "emerald" to R.string.theme_emerald,
+            "midnight" to R.string.theme_midnight, "classic" to R.string.theme_classic)
+        val chosen = themes.indexOfFirst { it.first == ui.palette.id }
+        body.addView(ui.card(ui.heading(getString(R.string.appearance)),
+            ui.button(getString(R.string.theme_choose, getString(themes[chosen].second)) + "  ▾") {
+                MaterialAlertDialogBuilder(this).setTitle(R.string.appearance)
+                    .setSingleChoiceItems(themes.map { getString(it.second) }.toTypedArray(), chosen) { dialog, which ->
+                        runtime.prefs.theme = themes[which].first; dialog.dismiss(); render()
+                    }.setNegativeButton(R.string.btn_cancel, null).show().tinted()
+            }))
+        body.addView(ui.text(getString(R.string.version_label, "5.0.2"), 12f, muted = true))
+    }
+
+    /** The guided pairing: one card that says where things stand and offers the next action. */
+    private fun pairingCard(address: String?): View {
+        val step = pairingStep()
+        shownStep = step
+        val card = ui.card()
+        card.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        fun title(value: String) = ui.heading(value).also { card.addView(it) }
+        fun detail(value: String) = card.addView(ui.text(value, muted = true))
+        fun addressLines() {
+            card.addView(ui.text(getString(R.string.address_label), 12f, muted = true).apply { setPadding(0, ui.dp(10), 0, 0) })
+            card.addView(ui.text(address ?: getString(R.string.no_address), 22f, bold = true))
         }
-        body.addView(card(label(getString(R.string.theme_title), 12f, muted = true), themes))
-        body.addView(label(getString(R.string.version_label, "5.0.2"), 12f, muted = true))
+        fun action(label: Int, style: Ui.Style = Ui.Style.PRIMARY, onClick: () -> Unit) = card.addView(ui.button(getString(label), style, onClick))
+        when (step) {
+            PairingStep.CLOSED -> {
+                title(getString(R.string.pair_title)); detail(getString(R.string.pair_detail)); addressLines()
+                action(R.string.btn_pair_tv) { runtime.openPairing() }
+            }
+            PairingStep.WAITING -> {
+                pairingCountdown = title(getString(R.string.pair_wait_title, mmss(runtime.pairing.remainingMs())))
+                detail(if (address == null) getString(R.string.pair_wait_no_address) else getString(R.string.pair_wait_detail, address))
+                addressLines()
+                action(R.string.btn_cancel, Ui.Style.SECONDARY) { runtime.closePairing() }
+            }
+            PairingStep.COMPARE -> {
+                title(getString(R.string.pair_compare_title)); detail(getString(R.string.pair_compare_detail))
+                val prompt = runtime.prompt
+                card.addView(ui.text(prompt?.code.orEmpty().uppercase(), 34f, bold = true).apply {
+                    gravity = Gravity.CENTER; typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                    setTextColor(ui.color(ui.palette.accent)); setPadding(0, ui.dp(10), 0, ui.dp(6))
+                }, LinearLayout.LayoutParams(-1, -2))
+                card.addView(ui.buttons(ui.button(getString(R.string.btn_decline)) { prompt?.decide(false); render() },
+                    ui.button(getString(R.string.btn_approve), Ui.Style.PRIMARY) { prompt?.decide(true); render() }))
+            }
+            PairingStep.AUTHORIZED -> {
+                title(getString(R.string.pair_done_title)); detail(getString(R.string.pair_done_detail))
+                action(R.string.btn_pair_another, Ui.Style.SECONDARY) { runtime.openPairing() }
+            }
+            PairingStep.DECLINED -> {
+                title(getString(R.string.pair_declined_title)); detail(getString(R.string.pair_declined_detail))
+                action(R.string.btn_try_again) { runtime.openPairing() }
+            }
+            PairingStep.FAILED -> {
+                title(getString(R.string.pair_failed_title)); detail(getString(R.string.pair_failed_detail))
+                action(R.string.btn_try_again) { runtime.openPairing() }
+            }
+        }
+        runtime.pairingError?.let { error ->
+            card.addView(ui.text(getString(if (error == StartResult.PORT_BUSY) R.string.error_port_busy else R.string.error_storage), bold = true))
+        }
+        return card
+    }
+
+    private fun AlertDialog.tinted() {
+        listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE).forEach { getButton(it)?.setTextColor(ui.color(ui.palette.accent)) }
     }
 
     private fun rename(deviceId: String, current: String) {
         val input = EditText(this).apply { setText(current); setSelection(current.length); inputType = InputType.TYPE_CLASS_TEXT }
-        AlertDialog.Builder(this).setTitle(R.string.rename_title).setView(input)
-            .setPositiveButton(R.string.btn_ok) { _, _ -> runtime.registry.rename(deviceId, input.text.toString()); render() }.setNegativeButton(R.string.btn_cancel, null).show()
+        MaterialAlertDialogBuilder(this).setTitle(R.string.rename_title).setView(input)
+            .setPositiveButton(R.string.btn_ok) { _, _ -> runtime.registry.rename(deviceId, input.text.toString()); render() }.setNegativeButton(R.string.btn_cancel, null).show().tinted()
     }
 
     private fun revoke(deviceId: String) {
-        AlertDialog.Builder(this).setMessage(R.string.revoke_confirm)
-            .setPositiveButton(R.string.btn_revoke) { _, _ -> runtime.registry.revoke(deviceId); render() }.setNegativeButton(R.string.btn_cancel, null).show()
+        MaterialAlertDialogBuilder(this).setMessage(R.string.revoke_confirm)
+            .setPositiveButton(R.string.btn_revoke) { _, _ -> runtime.registry.revoke(deviceId); render() }.setNegativeButton(R.string.btn_cancel, null).show().tinted()
     }
 
     companion object { const val EXTRA_ALLOW_CAPTURE = "vibelight.allow_capture" }

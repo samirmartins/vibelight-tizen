@@ -1,0 +1,14 @@
+<resources>
+    <!-- Every palette of the app is dark; the screen paints the chosen one over these Prism defaults. -->
+    <style name="Theme.VibeLight" parent="Theme.MaterialComponents.NoActionBar">
+        <item name="colorPrimary">#38bdf8</item>
+        <item name="colorPrimaryVariant">#0b0d12</item>
+        <item name="colorOnPrimary">#081018</item>
+        <item name="colorSecondary">#38bdf8</item>
+        <item name="colorOnSecondary">#081018</item>
+        <item name="colorSurface">#141822</item>
+        <item name="android:colorBackground">#0b0d12</item>
+        <item name="android:statusBarColor">#0b0d12</item>
+        <item name="android:navigationBarColor">#141822</item>
+    </style>
+</resources>
