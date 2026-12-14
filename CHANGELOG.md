@@ -16,6 +16,7 @@ that reason: the two lines are separate and should never be read as one.
 - When the host refuses to start a WebRTC stream, the TV now says why instead of silently returning to the library.
 - "Forget this host" returns the focus to the first card instead of leaving the remote on a card that no longer exists.
 - Linux gateway: Wake-on-LAN no longer stays "Not ready" when Sunshine runs on the same PC; the network card's MAC is found, and container or tunnel adapters are ignored.
+- Android host: the VibeLight icon replaces the coloured square beside the app name.
 - Gateway window: the settings texts and messages that stayed in English are translated, and theme names follow the chosen language.
 - Gateway window: the "Gateway running" chip is centred above Exit (Windows and Linux).
 - "Quit Running App" works on WebRTC hosts; it only answered that the running game could not be identified.

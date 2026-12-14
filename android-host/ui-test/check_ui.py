@@ -91,6 +91,9 @@ def common(nodes, name, title):
         item = [n for n in nodes if n.text == label and n.centre()[1] > HEIGHT * 0.85]
         check(bool(item), f"{name}: '{label}' is not in a bottom navigation bar")
     check(any(n.text == title and n.centre()[1] < HEIGHT * 0.3 for n in nodes), f"{name}: no screen title '{title}'")
+    brand = next((n for n in nodes if n.text == "VibeLight Host" and n.y1 < HEIGHT * 0.3), None)
+    check(brand is not None and any(n.kind == "ImageView" and n.x2 <= brand.x1 and n.y1 < brand.y2 and n.y2 > brand.y1
+                                    for n in nodes), f"{name}: no app icon left of the app name")
     if SHOTS:
         os.makedirs(SHOTS, exist_ok=True)
         with open(os.path.join(SHOTS, name + ".png"), "wb") as out:

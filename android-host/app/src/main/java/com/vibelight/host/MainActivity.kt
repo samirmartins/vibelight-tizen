@@ -21,6 +21,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.Menu
 import android.view.View
+import android.widget.ImageView
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -194,8 +195,8 @@ class MainActivity : AppCompatActivity() {
 
         header.removeAllViews()
         header.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(4))
-        header.addView(View(this).apply { setBackgroundResource(R.drawable.brand_mark) },
-            LinearLayout.LayoutParams(ui.dp(20), ui.dp(20)).apply { marginEnd = ui.dp(10) })
+        header.addView(ImageView(this).apply { setImageResource(R.mipmap.ic_launcher); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES },
+            LinearLayout.LayoutParams(ui.dp(32), ui.dp(32)).apply { marginEnd = ui.dp(10) })
         header.addView(ui.heading(getString(R.string.app_name)))
 
         body.removeAllViews()
