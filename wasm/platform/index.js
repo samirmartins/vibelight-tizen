@@ -611,17 +611,17 @@ function searchForPcsCard() {
   var card = document.getElementById('scanHostsContainer');
   if (!card || isInGame || card.getAttribute('aria-disabled') === 'true' || typeof searchForPcs !== 'function') return;
   // WebRTC gateways (a PC with the gateway, a phone) are looked for at the same time, on the same network.
-  var bridge = typeof WebRtcBridge !== 'undefined' && WebRtcBridge.enabled() ? WebRtcBridge : null;
+  var scanWebRtc = typeof WebRtcBridge !== 'undefined' && WebRtcBridge.enabled();
   var started;
   var pcScan = new Promise(function(done) {
     started = searchForPcs(done);
     if (!started) done(0);
   });
-  if (!started && !bridge) return;
+  if (!started && !scanWebRtc) return;
   card.setAttribute('aria-disabled', 'true');
   card.classList.add('host-cell-inactive');
   snackbarLog('Scanning the local network to discover new hosts...');
-  var gatewayScan = bridge ? bridge.discoverGateways() : 0;
+  var gatewayScan = scanWebRtc ? WebRtcBridge.discoverGateways() : 0;
   Promise.all([pcScan, gatewayScan]).then(function(counts) {
     card.setAttribute('aria-disabled', 'false');
     card.classList.remove('host-cell-inactive');
