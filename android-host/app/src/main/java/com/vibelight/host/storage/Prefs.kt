@@ -10,6 +10,11 @@ class Prefs(context: Context) {
         get() = prefs.getString("theme", "prism") ?: "prism"
         set(value) { prefs.edit().putString("theme", value).apply() }
 
+    /** The steps of the last attempt to start the host; kept on disk so it survives the app closing. */
+    var startTrace: String
+        get() = prefs.getString("startTrace", "") ?: ""
+        set(value) { prefs.edit().putString("startTrace", value).commit() }
+
     /** Null until the owner has chosen; the catalog then shows games only. */
     var chosenApps: Set<String>?
         get() = if (prefs.contains("apps")) prefs.getStringSet("apps", emptySet())?.toSet() else null

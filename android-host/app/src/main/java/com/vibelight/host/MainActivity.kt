@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
@@ -52,14 +53,24 @@ class MainActivity : AppCompatActivity() {
     private var pendingStart = false
     private val handler = Handler(Looper.getMainLooper())
     private val listener: () -> Unit = { runOnUiThread { if (tab != 1) render() } }
-    private val ticker = object : Runnable { override fun run() { if (tab != 1) render(); handler.postDelayed(this, 1000) } }
+    private var shownAddress: String? = null
+    private var countingDown = false
+    // Only what changes with time is redrawn: rebuilding the screen under the finger loses the tap.
+    private val ticker = object : Runnable { override fun run() {
+        val pairingOpen = runtime.pairing.remainingMs() > 0
+        if ((tab == 2 && (pairingOpen || countingDown)) || (tab == 0 && runtime.address() != shownAddress)) render()
+        countingDown = pairingOpen
+        handler.postDelayed(this, 1000)
+    } }
 
     private val projectionLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val data = result.data
         if (result.resultCode == Activity.RESULT_OK && data != null) {
+            runtime.trace(getString(R.string.trace_capture_allowed))
             runtime.grantCapture(data)
-            if (pendingStart) startHostService()
-        }
+            // Not only when this screen still remembers the tap: Android may have recreated it behind the system dialog.
+            if (!runtime.running) startHostService()
+        } else runtime.trace(getString(R.string.trace_capture_denied))
         pendingStart = false; render()
     }
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { if (pendingStart) continueStart() else render() }
@@ -89,7 +100,7 @@ class MainActivity : AppCompatActivity() {
 
     private val asked = mutableSetOf<StartStep>()
 
-    private fun startHost() { pendingStart = true; asked.clear(); continueStart() }
+    private fun startHost() { pendingStart = true; asked.clear(); runtime.clearTrace(); continueStart() }
 
     /** Optional permissions first (sound, notices), then the screen-capture permission, then the service. */
     private fun continueStart() {
@@ -99,16 +110,22 @@ class MainActivity : AppCompatActivity() {
         when (step) {
             StartStep.ASK_MICROPHONE -> permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             StartStep.ASK_NOTIFICATIONS -> permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            StartStep.ASK_CAPTURE -> requestCapture()
+            StartStep.ASK_CAPTURE -> { runtime.trace(getString(R.string.trace_capture_asked)); requestCapture() }
         }
     }
 
     private fun requestCapture() {
         val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        projectionLauncher.launch(manager.createScreenCaptureIntent())
+        // The whole screen only: the host shows the apps it launches, and "a single app" would leave it in the background.
+        projectionLauncher.launch(if (Build.VERSION.SDK_INT >= 34) manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
+            else manager.createScreenCaptureIntent())
     }
 
-    private fun startHostService() { startForegroundService(Intent(this, HostService::class.java)) }
+    private fun startHostService() {
+        runtime.trace(getString(R.string.trace_service))
+        try { startForegroundService(Intent(this, HostService::class.java)) }
+        catch (error: Exception) { runtime.startRefused(error.message ?: error.javaClass.simpleName) }
+    }
 
     private fun stopHost() { runtime.stop(); stopService(Intent(this, HostService::class.java)); render() }
 
@@ -162,6 +179,7 @@ class MainActivity : AppCompatActivity() {
         body.addView(label(getString(headline), 24f, bold = true))
         body.addView(label(getString(if (running) R.string.status_running else R.string.status_stopped), 13f, muted = true))
         val address = runtime.address()
+        shownAddress = address
         body.addView(card(label(getString(R.string.address_label), 12f, muted = true), label(address ?: getString(R.string.no_address), 22f, bold = true)))
         runtime.lastError?.let { error ->
             val message = when (error) {
@@ -171,6 +189,8 @@ class MainActivity : AppCompatActivity() {
             }
             body.addView(card(label(message, 14f)))
         }
+        val trace = runtime.prefs.startTrace
+        if (!running && trace.isNotEmpty()) body.addView(card(label(getString(R.string.last_attempt), 12f, muted = true), label(trace, 14f)))
         body.addView(card(label(getString(R.string.step_one)), label(getString(R.string.step_two)), label(getString(R.string.step_three))))
         val captureText = when (runtime.gate.state) {
             ProjectionGate.State.NEEDED -> R.string.capture_needed; ProjectionGate.State.ARMED -> R.string.capture_ready; ProjectionGate.State.IN_USE -> R.string.capture_in_use

@@ -6,6 +6,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import com.vibelight.host.R
 import com.vibelight.host.core.AppCatalogModel
 import com.vibelight.host.core.GatewayEndpoint
 import com.vibelight.host.core.HostIdentity
@@ -13,6 +14,7 @@ import com.vibelight.host.core.MediaEngine
 import com.vibelight.host.core.MediaSink
 import com.vibelight.host.core.PairingApprover
 import com.vibelight.host.core.ProjectionGate
+import com.vibelight.host.core.StartTrace
 import com.vibelight.host.core.StoreException
 import com.vibelight.host.core.StreamSettings
 import com.vibelight.host.core.TvPairing
@@ -58,7 +60,20 @@ class HostRuntime private constructor(private val app: Context) {
     /** Why Android refused to start the host, for the screen. */
     @Volatile var refusal: String = ""; private set
 
-    fun startRefused(reason: String) { refusal = reason; lastError = StartResult.REFUSED; changed() }
+    fun startRefused(reason: String) { refusal = reason; lastError = StartResult.REFUSED; trace(reason); changed() }
+
+    fun trace(step: String) { prefs.startTrace = StartTrace.add(prefs.startTrace, step) }
+
+    fun clearTrace() { prefs.startTrace = "" }
+
+    /** A crash leaves its reason for the next time the screen opens. */
+    private fun recordCrashes() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            try { trace("${app.getString(R.string.trace_crash)}: ${error.javaClass.simpleName}: ${error.message}") } catch (_: Exception) { }
+            previous?.uncaughtException(thread, error)
+        }
+    }
 
     lateinit var catalog: AndroidAppCatalog; private set
     private var endpoint: GatewayEndpoint? = null
@@ -73,6 +88,7 @@ class HostRuntime private constructor(private val app: Context) {
     }
 
     init {
+        recordCrashes()
         try { identity = HostIdentity.loadOrCreate(store) } catch (_: StoreException) { lastError = StartResult.STORAGE }
         val sourceId = "android-" + (identity?.fingerprint?.take(16) ?: "unknown")
         catalog = AndroidAppCatalog(app, prefs, sourceId)
@@ -137,7 +153,7 @@ class HostRuntime private constructor(private val app: Context) {
         val wifi = app.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "vibelight:host").apply { setReferenceCounted(false); acquire() }
         wakeLock = (app.getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "vibelight:host").apply { setReferenceCounted(false); acquire() }
-        running = true; lastError = null; changed()
+        running = true; lastError = null; trace(app.getString(R.string.trace_running)); changed()
         return StartResult.STARTED
     }
 

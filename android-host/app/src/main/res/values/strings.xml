@@ -59,6 +59,13 @@
     <string name="error_port_busy">Port 8000 is already in use; the host could not start.</string>
     <string name="error_storage">Private storage is unavailable; no pairing was changed.</string>
     <string name="error_refused">Android did not let the host start: %s</string>
+    <string name="last_attempt">Last attempt to start</string>
+    <string name="trace_capture_asked">asked for screen capture</string>
+    <string name="trace_capture_allowed">capture allowed</string>
+    <string name="trace_capture_denied">capture not allowed</string>
+    <string name="trace_service">starting the service</string>
+    <string name="trace_running">host on</string>
+    <string name="trace_crash">the app closed</string>
     <string name="step_one">1  Start the host and allow screen capture</string>
     <string name="step_two">2  Pair the TV: Pair a TV here, then choose this phone on the TV</string>
     <string name="step_three">3  On the TV, open Android Screen or an app</string>

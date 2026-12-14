@@ -43,6 +43,11 @@ class AppSourceAuditTest {
         for (file in appSources) assertTrue(file.name, !file.readText().contains(":\${HostRuntime.PORT}"))
     }
 
+    @Test fun theCaptureAsksForTheWholeScreen() {
+        // From Android 14 the system offers "a single app", which leaves this app in the background when the host must start.
+        assertTrue(appSources.any { it.readText().contains("createConfigForDefaultDisplay()") })
+    }
+
     @Test fun everyFileHasBalancedDelimiters() {
         assertTrue(appSources.size >= 8)
         for (file in appSources) assertEquals(file.name, null, unbalanced(file.readText()))
