@@ -3,7 +3,9 @@ var appInfo = tizen.application.getAppInfo(); // Retrieve the application inform
 var platformVer = tizen.systeminfo.getCapability("http://tizen.org/feature/platform.version"); // Retrieve the device platform version
 var modelSeries = webapis.productinfo.getModel(); // Retrieve the device model series
 var modelName = webapis.productinfo.getRealModel(); // Retrieve the device model name
-var modelGroup = webapis.productinfo.getModelCode(); // Retrieve the device model group
+// Only "System info" shows it. A TV or emulator that refuses the call must not stop the app from loading.
+var modelGroup = ''; // Retrieve the device model group
+try { modelGroup = webapis.productinfo.getModelCode(); } catch (e) { console.warn('Model code unavailable'); }
 var is4kPanel = typeof webapis.productinfo.isUdPanelSupported === 'function' && webapis.productinfo.isUdPanelSupported(); // Check if the device supports 4K panel
 var is8kPanel = typeof webapis.productinfo.is8KPanelSupported === 'function' && webapis.productinfo.is8KPanelSupported(); // Check if the device supports 8K panel
 

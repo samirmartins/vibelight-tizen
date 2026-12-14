@@ -12,6 +12,7 @@ that reason: the two lines are separate and should never be read as one.
 - Unified Normal WGT (WASM + WebRTC v0.1.2 ES2018), parallel discovery, dual-sync pairing, 1-card Hosts and Library connection badge.
 - Centered TV launcher icon (res/icon.png) and updated bundled guide QR to https://vibelight.samirmartins.com.br/.
 - Added WebRTC PC Gateway (Windows EXE + Linux GTK3 AppImage) and Android 10+ Host APK.
+- The TV app no longer stays on "Loading VibeLight..." when the TV refuses to report its model code (the Samsung TV emulator does).
 
 ## v5.0.1
 
