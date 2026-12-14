@@ -79,9 +79,9 @@ void looseFolderIsRepaired()
 void lanAddressComesFirst()
 {
     const std::vector<std::string> ordered = orderAddresses({{"docker0", "172.17.0.1", false}, {"br-1a2b", "172.18.0.1", false},
-        {"tailscale0", "100.64.0.9", false}, {"wlan0", "192.168.1.30", false}, {"enp6s0", "192.168.3.119", false},
+        {"tailscale0", "100.64.0.9", false}, {"wlan0", "192.168.1.30", false}, {"enp6s0", "192.168.1.119", false},
         {"enp6s0", "[fd00::5]", true}}, "enp6s0");
-    require(ordered.size() == 6 && ordered[0] == "192.168.3.119" && ordered[1] == "[fd00::5]" && ordered[2] == "192.168.1.30",
+    require(ordered.size() == 6 && ordered[0] == "192.168.1.119" && ordered[1] == "[fd00::5]" && ordered[2] == "192.168.1.30",
         "default route first, then the other real networks: " + (ordered.empty() ? std::string("none") : ordered[0]));
     require(orderAddresses({{"docker0", "172.17.0.1", false}}, "").size() == 1, "nothing is hidden when it is all there is");
     std::istringstream routes("Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\n"
@@ -96,8 +96,8 @@ void lanAddressComesFirst()
 void macLookupAsksOnlyRealNetworks()
 {
     const std::vector<std::string> asked = lanAddresses({{"docker0", "172.17.0.1", false}, {"br-1a2b", "172.18.0.1", false},
-        {"wlan0", "192.168.1.30", false}, {"enp6s0", "192.168.3.119", false}}, "enp6s0");
-    require(asked == std::vector<std::string>{"192.168.3.119", "192.168.1.30"},
+        {"wlan0", "192.168.1.20", false}, {"enp6s0", "192.168.1.10", false}}, "enp6s0");
+    require(asked == std::vector<std::string>{"192.168.1.10", "192.168.1.20"},
         "virtual adapters are never asked, the default route is asked first");
     require(lanAddresses({{"docker0", "172.17.0.1", false}}, "").empty(), "no real network, nothing to ask");
 }

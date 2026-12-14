@@ -17,7 +17,7 @@ void same(const std::string& input, const std::string& expected) {
 int main() {
     try {
         // The gateway's log lines carry addresses, MACs and identifiers that must never reach a file on disk.
-        same("Sunshine detected: 192.168.3.172", "Sunshine detected: [address]");
+        same("Sunshine detected: 192.168.1.172", "Sunshine detected: [address]");
         same("peer 10.0.0.5:47989 ready", "peer [address] ready");
         same("listening on [fd12:3456::10]:8000", "listening on [address]");
         same("listening on fe80::1%12 and ::1", "listening on [address] and [address]");
