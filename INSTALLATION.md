@@ -6,7 +6,8 @@ This is the Markdown installation reference. The illustrated guide is online in
 [English](https://vibelight.samirmartins.com.br/?lang=en#install),
 [Português (Brasil)](https://vibelight.samirmartins.com.br/pt-br/?lang=pt-br#install)
 and [Español](https://vibelight.samirmartins.com.br/es/?lang=es#install).
-It covers v5.0.2.
+It covers [v5.0.1](https://github.com/samirmartins/vibelight-tizen/releases/tag/v5.0.1).
+The WebRTC instructions below apply to the v5.0.2 preview.
 
 ## Apps2Samsung (recommended)
 
@@ -15,7 +16,7 @@ It covers v5.0.2.
 3. Download [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung/releases/latest), open it, and select the TV or enter its IP address.
 4. Select your downloaded `.wgt` and follow the signing/installation prompts. The option's name varies by Apps2Samsung version. Sign in to Samsung if requested.
 
-Starting in v5.0.0, VibeLight ships a single release package (`VibeLight-v5.0.2-samirmartins.wgt`).
+Starting in v5.0.0, VibeLight ships a single release package (`VibeLight-v5.0.1-samirmartins.wgt` for the current release).
 The separate ForceGM variant has been discontinued. For the lowest latency, turn off the TV's
 [picture processing](TV-PICTURE-SETTINGS.md) or enable Game Mode directly on the TV.
 

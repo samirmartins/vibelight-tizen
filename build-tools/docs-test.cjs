@@ -64,7 +64,8 @@ function checkRelease(published,docs){
  assert(docs['INSTALLATION.md'].includes('It covers [v'+published+']('+tag+').'),'INSTALLATION.md covers the published release');
  const tools=docs['build-tools/README.md'];
  assert(tools.includes('(../CHANGELOG.md#'+anchor+')')&&tools.includes('describe v'+published+'.'),'build-tools/README.md describes the published release');
- assert.equal(docs['RELEASE_NOTES.md'].split('\n')[0],'# VibeLight Tizen v'+published,'RELEASE_NOTES.md title');
+ assert([published,app].some(version=>docs['RELEASE_NOTES.md'].split('\n')[0]==='# VibeLight Tizen v'+version),
+  'RELEASE_NOTES.md describes the published release or the current preview');
  assert(!/\*\*ForceGM:\*\*/.test(docs['RELEASE_NOTES.md']),'RELEASE_NOTES.md does not advertise ForceGM download');
  assert(!/\*\*ForceGM:\*\*/.test(docs['INSTALLATION.md']),'INSTALLATION.md does not advertise ForceGM download');
  assert(!/\*\*ForceGM\*\*/.test(docs['README.md']),'README.md does not advertise ForceGM download');

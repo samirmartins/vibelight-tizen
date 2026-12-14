@@ -22,10 +22,10 @@ device on the same network.
    [picture processing](TV-PICTURE-SETTINGS.md) or turn on Game Mode on the TV.
 2. [Install VibeLight on the TV](INSTALLATION.md). Preserve the signing profile when
    updating; uninstalling can remove pairing and preferences.
-3. Choose a streaming path. [WASM on PC](INSTALLATION.md#wasm-on-pc) connects
-   directly to VibeShine or Sunshine and is the default. [WebRTC on PC](INSTALLATION.md#webrtc-on-pc)
-   uses the Windows or Linux gateway. [WebRTC on Android](INSTALLATION.md#webrtc-on-android)
-   shares the phone's screen and selected apps.
+3. [WASM on PC](INSTALLATION.md#wasm-on-pc) connects directly to VibeShine or Sunshine.
+   The v5.0.2 preview also supports [WebRTC on PC](INSTALLATION.md#webrtc-on-pc) through the
+   Windows or Linux gateway and [WebRTC on Android](INSTALLATION.md#webrtc-on-android)
+   for the phone's screen and selected apps.
 
 ## Documentation
 
@@ -37,8 +37,8 @@ Illustrated setup, controller mapping and searchable answers. Settings →
 General & about → Guide and help opens a QR code for your phone and an offline
 controls reference on the TV.
 
-**[Latest release](https://github.com/samirmartins/vibelight-tizen/releases/latest)** ·
-[Changelog](CHANGELOG.md#v502) · [Release notes](RELEASE_NOTES.md).
+**Latest release: [v5.0.1](https://github.com/samirmartins/vibelight-tizen/releases/tag/v5.0.1)** ·
+[Changelog](CHANGELOG.md#v501) · [v5.0.2 preview notes](RELEASE_NOTES.md).
 
 ## Interface
 
