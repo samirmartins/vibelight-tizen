@@ -17,7 +17,7 @@ Result compute(const Input& input)
 
     place(Brand, 22, 28, 150, 36); place(Version, 23, 68, 150, 20);
     place(Overview, 14, 120, 154, 40); place(TvAccess, 14, 170, 154, 40); place(Settings, 14, 220, 154, 40);
-    place(RunningChip, 14, h - 104, 154, 26); place(Exit, 22, h - 66, 136, 34);
+    place(RunningChip, 13, h - 104, 154, 26); place(Exit, 22, h - 66, 136, 34);
     place(Title, x, 24, cw - 200, 38); place(Subtitle, x, 66, cw - 200, 22);
     place(Notice, x, h - 34, cw, 22);
 

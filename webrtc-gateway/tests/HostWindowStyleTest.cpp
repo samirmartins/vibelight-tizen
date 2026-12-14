@@ -47,6 +47,10 @@ int main() {
         same(chipColors(Chip::Error).text, {240, 138, 138}, "error chip text");
         for (const char* theme : {"prism", "emerald", "midnight", "classic"}) {
             const auto colors = colorsFor(theme);
+            // The sidebar chip sits centred above Exit; chips on cards keep to the right edge of their column.
+            require(chipLeft(154, 119, true) == 17 && chipLeft(154, 148, true) == 3, "sidebar chip centred");
+            require(chipLeft(140, 90, false) == 50, "card chip at the right");
+            require(chipLeft(154, 200, true) == 0 && chipLeft(154, 200, false) == 0, "a long label starts at the left edge");
             const auto running = sidebarChipColors(Chip::Ok, colors);
             const auto stopped = sidebarChipColors(Chip::Idle, colors);
             same(running.text, colors.accent, std::string(theme) + " running chip follows the theme accent");

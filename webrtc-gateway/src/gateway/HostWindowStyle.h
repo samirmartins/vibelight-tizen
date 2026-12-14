@@ -20,6 +20,8 @@ WindowColors colorsFor(const std::string& themeId);
 struct ChipColors { Rgb back, text; };
 ChipColors chipColors(hostview::Chip kind);
 ChipColors sidebarChipColors(hostview::Chip kind, const WindowColors& colors);
+// Where a chip of this width starts inside its box: centred in the sidebar (above Exit), at the right edge on cards.
+inline int chipLeft(int box, int pill, bool sidebar) { return pill >= box ? 0 : sidebar ? (box - pill) / 2 : box - pill; }
 
 enum class FontRole { Body, Small, Heading, Brand, Code, Strong, Value, Big };
 struct FontSpec { int px = 0, weight = 400; bool monospace = false; };

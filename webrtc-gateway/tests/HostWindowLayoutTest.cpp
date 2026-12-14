@@ -68,7 +68,7 @@ int main() {
             at(result, Overview, 14, 120, 154, 40, "sidebar");
             at(result, TvAccess, 14, 170, 154, 40, "sidebar");
             at(result, Settings, 14, 220, 154, 40, "sidebar");
-            at(result, RunningChip, 14, 676, 154, 26, "sidebar");
+            at(result, RunningChip, 13, 676, 154, 26, "sidebar"); // same centre as Exit (90)
             at(result, Exit, 22, 714, 136, 34, "sidebar");
             at(result, Title, 210, 24, 562, 38, "header");
             at(result, Subtitle, 210, 66, 562, 22, "header");

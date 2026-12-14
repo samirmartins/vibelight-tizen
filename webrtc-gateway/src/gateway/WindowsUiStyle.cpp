@@ -193,8 +193,8 @@ bool Style::message(UINT message,WPARAM wParam,LPARAM lParam,LRESULT& result){
         const auto index=kind-ChipIdle;const auto oldFont=SelectObject(item->hDC,fonts_[Strong]);
         SIZE size{};GetTextExtentPoint32W(item->hDC,label,static_cast<int>(wcslen(label)),&size);
         const int width=size.cx+px(30),height=item->rcItem.bottom-item->rcItem.top;
-        RECT pill{item->rcItem.right-width,item->rcItem.top,item->rcItem.right,item->rcItem.bottom};
-        if(pill.left<item->rcItem.left)pill.left=item->rcItem.left;
+        const auto left=item->rcItem.left+hoststyle::chipLeft(item->rcItem.right-item->rcItem.left,width,side);
+        RECT pill{left,item->rcItem.top,std::min<LONG>(left+width,item->rcItem.right),item->rcItem.bottom};
         const auto colors=side?hoststyle::sidebarChipColors(static_cast<hostview::Chip>(index),hoststyle::colorsFor(activeThemeId())):
             hoststyle::chipColors(static_cast<hostview::Chip>(index));
         const auto brush=side?CreateSolidBrush(rgb(colors.back)):chips_[index];

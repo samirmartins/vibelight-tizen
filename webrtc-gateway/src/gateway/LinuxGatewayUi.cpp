@@ -270,7 +270,7 @@ struct LinuxGatewayUi::Impl {
         pango_layout_set_text(layout, state->text.c_str(), -1);
         int textWidth = 0, textHeight = 0;
         pango_layout_get_pixel_size(layout, &textWidth, &textHeight);
-        const double width = std::min<double>(w, textWidth + 30), left = w - width;
+        const double width = std::min<double>(w, textWidth + 30), left = hoststyle::chipLeft(w, static_cast<int>(width), sidebar);
         roundedPath(cr, left + 0.5, 0.5, width - 1, h - 1, (h - 1) / 2.0);
         paintRgb(cr, chip.back); cairo_fill_preserve(cr); cairo_set_line_width(cr, 1); cairo_stroke(cr);
         paintRgb(cr, chip.text);
