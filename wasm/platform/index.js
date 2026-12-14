@@ -1091,7 +1091,7 @@ function hostMenuDialog(host) {
     var hostMenuDialogOption = $('<button>', {
       type: 'button',
       id: menuOption.id,
-      class: 'mdl-button mdl-js-button mdl-button--raised mdl-button--colored mdl-js-ripple-effect',
+      class: 'mdl-button mdl-js-button mdl-button--raised mdl-button--colored mdl-js-ripple-effect ' + menuOption.class,
       text: menuOption.text
     });
     // Trigger the action if the Option button is pressed

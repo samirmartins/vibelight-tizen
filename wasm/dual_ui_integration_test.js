@@ -23,6 +23,7 @@ for (const hook of ['WebRtcBridge.probeForAddHost', 'WebRtcBridge.routeAddHost',
 const navigation = fs.readFileSync(path.resolve(__dirname, 'platform/navigation.js'), 'utf8');
 assert(/DualPairingDialog:\s*\{/.test(navigation), 'the pairing dialog needs its own D-pad view');
 assert(navigation.includes("button.host-menu-button"), 'the host menu list must come from the buttons it really has, so added items are reachable');
+assert(/class:[^\n]+menuOption\.class/.test(indexJs), 'the host menu must render the class used by D-pad navigation');
 assert(html.indexOf('platform/webrtc-pairing.js') > html.indexOf('platform/dual-pairing.js') && html.indexOf('platform/webrtc-pairing.js') < html.indexOf('platform/webrtc-bridge.js'),
   'webrtc-pairing.js loads after dual-pairing.js and before the bridge');
 
