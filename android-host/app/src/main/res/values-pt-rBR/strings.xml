@@ -69,4 +69,6 @@
     <string name="step_one">1  Ligue o host e permita a captura de tela</string>
     <string name="step_two">2  Pareie a TV: Parear uma TV aqui e escolha este celular na TV</string>
     <string name="step_three">3  Na TV, abra a Tela do Android ou um app</string>
+    <string name="pairing_find_phone">Na TV, use Buscar PCs e escolha este celular. Se ele não aparecer, adicione-o pelo endereço acima.</string>
+    <string name="pairing_open_library">Na TV, selecione este celular para abrir a biblioteca. Ligue o host em Início quando quiser transmitir.</string>
 </resources>

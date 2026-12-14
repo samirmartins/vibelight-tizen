@@ -30,6 +30,8 @@ import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 
 /** A TV asking to pair, waiting for the owner's answer on this phone. */
 class PairingPrompt(val code: String, private val stillValid: () -> Boolean, private val answer: (Boolean) -> Unit) {
@@ -57,6 +59,7 @@ class HostRuntime private constructor(private val app: Context) {
     @Volatile var prompt: PairingPrompt? = null; private set
     @Volatile var running = false; private set
     @Volatile var lastError: StartResult? = null; private set
+    @Volatile var pairingError: StartResult? = null; private set
     /** Why Android refused to start the host, for the screen. */
     @Volatile var refusal: String = ""; private set
 
@@ -79,6 +82,8 @@ class HostRuntime private constructor(private val app: Context) {
     private var endpoint: GatewayEndpoint? = null
     private var mediaEngine: MediaEngine? = null
     private var server: WebSocketServer? = null
+    private var screenVisible = false
+    private var pairingExpiry: ScheduledFuture<*>? = null
     private var wifiLock: WifiManager.WifiLock? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
@@ -104,8 +109,11 @@ class HostRuntime private constructor(private val app: Context) {
             val engine = AndroidMediaEngine(app, captureSource, gate) { }
             val launching = object : MediaEngine by engine {
                 override fun start(appId: String, settings: StreamSettings, sink: MediaSink) {
-                    if (appId != AppCatalogModel.SCREEN_ID) catalog.launch(appId)
-                    engine.start(appId, settings, sink)
+                    synchronized(this@HostRuntime) {
+                        check(running) { app.getString(R.string.status_stopped) }
+                        if (appId != AppCatalogModel.SCREEN_ID) catalog.launch(appId)
+                        engine.start(appId, settings, sink)
+                    }
                 }
             }
             mediaEngine = launching
@@ -114,7 +122,8 @@ class HostRuntime private constructor(private val app: Context) {
                 prompt = PairingPrompt(code, valid) { allowed -> prompt = null; notifier.cancelPairing(); scheduler.execute { decide(allowed); changed() } }
                 notifier.pairingRequest(); changed(); shown(); true
             }
-            endpoint = GatewayEndpoint(id, registry, pairing, approver, ::hostName, catalog, launching, scheduler).also { it.onActivity = { changed() } }
+            endpoint = GatewayEndpoint(id, registry, pairing, approver, ::hostName, catalog, launching, scheduler,
+                canStream = { running }).also { it.onActivity = { changed() } }
         }
     }
 
@@ -144,12 +153,53 @@ class HostRuntime private constructor(private val app: Context) {
 
     fun connectedTvs(): Int = endpoint?.connectedTvs() ?: 0
 
+    private fun listen(): StartResult {
+        if (server != null) return StartResult.STARTED
+        val endpoint = endpoint ?: return StartResult.STORAGE
+        val ws = WebSocketServer(PORT, endpoint)
+        try { ws.start() } catch (_: IOException) { return StartResult.PORT_BUSY }
+        server = ws
+        return StartResult.STARTED
+    }
+
+    // A foreground phone with an authorized TV can serve its library without capture.
+    // The deliberate pairing window keeps the listener available when the owner switches away.
+    private fun stopListenerIfUnused() {
+        if (running || pairing.isOpen() || (screenVisible && registry.count() > 0)) return
+        server?.stop()
+        server = null
+    }
+
+    @Synchronized fun setScreenVisible(visible: Boolean) {
+        screenVisible = visible
+        if (visible && registry.count() > 0) {
+            pairingError = listen().takeUnless { it == StartResult.STARTED }
+        } else stopListenerIfUnused()
+    }
+
+    @Synchronized fun openPairing() {
+        if (pairing.isOpen()) return
+        pairingError = listen().takeUnless { it == StartResult.STARTED }
+        if (pairingError == null) {
+            pairing.open()
+            pairingExpiry = scheduler.schedule({ closePairing() }, TvPairing.WINDOW_MS, TimeUnit.MILLISECONDS)
+        }
+        changed()
+    }
+
+    @Synchronized fun closePairing() {
+        pairingExpiry?.cancel(false)
+        pairingExpiry = null
+        pairing.close()
+        prompt?.decide(false)
+        stopListenerIfUnused()
+        changed()
+    }
+
     @Synchronized fun start(): StartResult {
         if (running) return StartResult.STARTED
-        val endpoint = endpoint ?: return StartResult.STORAGE.also { lastError = it }
-        val ws = WebSocketServer(PORT, endpoint)
-        try { ws.start() } catch (_: IOException) { return StartResult.PORT_BUSY.also { lastError = it; changed() } }
-        server = ws
+        val result = listen()
+        if (result != StartResult.STARTED) return result.also { lastError = it; changed() }
         val wifi = app.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "vibelight:host").apply { setReferenceCounted(false); acquire() }
         wakeLock = (app.getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "vibelight:host").apply { setReferenceCounted(false); acquire() }
@@ -160,8 +210,8 @@ class HostRuntime private constructor(private val app: Context) {
     @Synchronized fun stop() {
         if (!running) return
         running = false
-        endpoint?.closeAll(); server?.stop(); server = null
-        pairing.close(); prompt?.decide(false)
+        endpoint?.stopActiveStream()
+        stopListenerIfUnused()
         try { wifiLock?.release() } catch (_: Exception) { }; try { wakeLock?.release() } catch (_: Exception) { }
         wifiLock = null; wakeLock = null
         gate.revoke(); notifier.cancelCapture(); changed()

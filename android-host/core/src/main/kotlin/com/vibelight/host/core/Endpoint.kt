@@ -61,7 +61,8 @@ class GatewayEndpoint(
     private val scheduler: ScheduledExecutorService,
     private val clock: Clock = MonotonicClock,
     private val log: (String) -> Unit = {},
-    private val authenticationTimeoutMs: Long = 10_000
+    private val authenticationTimeoutMs: Long = 10_000,
+    private val canStream: () -> Boolean = { true }
 ) : WebSocketServer.Listener {
 
     private class Session(val connection: WebSocketServer.Connection, val clientId: Long, val deadlineMs: Long) {
@@ -246,6 +247,10 @@ class GatewayEndpoint(
         if (request.type == "switch-session") stopStream(session, null, false)
         if (catalog.apps().none { it.id == request.appId }) { sendQuietly(session, Protocol.error(request.type, "invalid-application", "Selected application no longer exists")); return }
         synchronized(lock) {
+            if (!canStream()) {
+                sendQuietly(session, Protocol.error(request.type, "host-stopped", "Turn on the Android host to stream."))
+                return
+            }
             if (sessionId != 0L) { sendQuietly(session, Protocol.error(request.type, "session-active", "Stop the active session before starting another")); return }
             id = ++lastSessionId; sessionId = id; streamingClient = session.clientId; runningAppId = request.appId; sessionState = "starting"
         }
@@ -308,6 +313,12 @@ class GatewayEndpoint(
     private fun isCurrent(session: Session, id: Long) = synchronized(lock) { sessionId == id && streamingClient == session.clientId }
 
     // ---- for the screen ------------------------------------------------------------------------------------------
+
+    /** Stops capture without closing the library or any ongoing pairing request. */
+    fun stopActiveStream() {
+        val owner = synchronized(lock) { sessions[streamingClient] } ?: return
+        stopStream(owner, "idle", true)
+    }
 
     /** Closes every connection (the service is stopping). */
     fun closeAll() {

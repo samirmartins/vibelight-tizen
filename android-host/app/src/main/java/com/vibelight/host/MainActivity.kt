@@ -54,12 +54,16 @@ class MainActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private val listener: () -> Unit = { runOnUiThread { if (tab != 1) render() } }
     private var shownAddress: String? = null
-    private var countingDown = false
+    private var pairingCountdown: TextView? = null
+    private var approvalVisible = false
     // Only what changes with time is redrawn: rebuilding the screen under the finger loses the tap.
     private val ticker = object : Runnable { override fun run() {
-        val pairingOpen = runtime.pairing.remainingMs() > 0
-        if ((tab == 2 && (pairingOpen || countingDown)) || (tab == 0 && runtime.address() != shownAddress)) render()
-        countingDown = pairingOpen
+        if (tab == 2) {
+            val remaining = runtime.pairing.remainingMs()
+            if ((remaining > 0) != (pairingCountdown != null) ||
+                approvalVisible != (runtime.prompt?.valid() == true) || runtime.address() != shownAddress) render()
+            else if (remaining > 0) pairingCountdown?.text = getString(R.string.pairing_open, mmss(remaining))
+        }
         handler.postDelayed(this, 1000)
     } }
 
@@ -78,6 +82,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         runtime = HostRuntime.get(this)
+        tab = savedInstanceState?.getInt("selectedTab") ?: if (runtime.registry.count() == 0) 2 else 0
         palette = Palettes.byId(runtime.prefs.theme)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; fitsSystemWindows = true }
         tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -90,9 +95,14 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); if (intent.getBooleanExtra(EXTRA_ALLOW_CAPTURE, false)) requestCapture() }
 
-    override fun onStart() { super.onStart(); runtime.addListener(listener); handler.post(ticker) }
+    override fun onStart() { super.onStart(); runtime.setScreenVisible(true); runtime.addListener(listener); render(); handler.post(ticker) }
 
-    override fun onStop() { runtime.removeListener(listener); handler.removeCallbacks(ticker); super.onStop() }
+    override fun onStop() { runtime.removeListener(listener); handler.removeCallbacks(ticker); runtime.setScreenVisible(false); super.onStop() }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt("selectedTab", tab)
+        super.onSaveInstanceState(outState)
+    }
 
     // ---- actions -------------------------------------------------------------------------------------------------
 
@@ -168,6 +178,7 @@ class MainActivity : AppCompatActivity() {
             }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), dp(4), dp(4), 0) })
         }
         body.removeAllViews()
+        pairingCountdown = null
         when (tab) { 0 -> home(); 1 -> apps(); else -> tvs() }
     }
 
@@ -178,9 +189,6 @@ class MainActivity : AppCompatActivity() {
         val headline = when { !running -> R.string.headline_stopped; runtime.streaming() -> R.string.headline_streaming; else -> R.string.headline_ready }
         body.addView(label(getString(headline), 24f, bold = true))
         body.addView(label(getString(if (running) R.string.status_running else R.string.status_stopped), 13f, muted = true))
-        val address = runtime.address()
-        shownAddress = address
-        body.addView(card(label(getString(R.string.address_label), 12f, muted = true), label(address ?: getString(R.string.no_address), 22f, bold = true)))
         runtime.lastError?.let { error ->
             val message = when (error) {
                 StartResult.PORT_BUSY -> getString(R.string.error_port_busy)
@@ -241,19 +249,35 @@ class MainActivity : AppCompatActivity() {
 
     private fun tvs() {
         val pairing = runtime.pairing
-        runtime.prompt?.takeIf { it.valid() }?.let { prompt ->
+        val address = runtime.address()
+        shownAddress = address
+        val request = runtime.prompt?.takeIf { it.valid() }
+        approvalVisible = request != null
+        request?.let { prompt ->
             body.addView(card(label(getString(R.string.pairing_request), 14f), label(prompt.code.uppercase(), 30f, bold = true).apply { gravity = Gravity.CENTER; setTextColor(color(palette.accent)) },
                 row(button(getString(R.string.btn_decline)) { prompt.decide(false) }, button(getString(R.string.btn_approve), primary = true) { prompt.decide(true) })))
         }
         val remaining = pairing.remainingMs()
+        val pairingStatus = label(getString(R.string.pairing_closed))
+        if (remaining > 0) {
+            pairingStatus.text = getString(R.string.pairing_open, mmss(remaining))
+            pairingCountdown = pairingStatus
+        }
         body.addView(card(
-            label(if (remaining > 0) getString(R.string.pairing_open, mmss(remaining)) else getString(R.string.pairing_closed)),
-            if (remaining > 0) button(getString(R.string.btn_close_pairing)) { pairing.close(); render() }
-            else button(getString(R.string.btn_pair_tv), primary = true, enabled = runtime.running) { pairing.open(); render() }
+            pairingStatus,
+            label(getString(R.string.address_label), 12f, muted = true),
+            label(address ?: getString(R.string.no_address), 22f, bold = true),
+            label(getString(R.string.pairing_find_phone), 13f, muted = true),
+            if (remaining > 0) button(getString(R.string.btn_close_pairing)) { runtime.closePairing() }
+            else button(getString(R.string.btn_pair_tv), primary = true) { runtime.openPairing() }
         ))
+        runtime.pairingError?.let { error ->
+            body.addView(label(getString(if (error == StartResult.PORT_BUSY) R.string.error_port_busy else R.string.error_storage)))
+        }
         val list = runtime.registry.list()
         val tvCard = card(label(getString(R.string.tvs_title, list.size), 12f, muted = true))
         if (list.isEmpty()) tvCard.addView(label(getString(R.string.tvs_empty)))
+        else tvCard.addView(label(getString(R.string.pairing_open_library), 13f, muted = true))
         for (tv in list) {
             tvCard.addView(label(tv.name, 16f, bold = true))
             tvCard.addView(label(getString(R.string.tv_last_seen, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(tv.lastSeenMs))), 12f, muted = true))

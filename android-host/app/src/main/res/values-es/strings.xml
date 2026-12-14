@@ -69,4 +69,6 @@
     <string name="step_one">1  Activa el host y permite la captura de pantalla</string>
     <string name="step_two">2  Empareja la TV: Emparejar una TV aquí y elige este móvil en la TV</string>
     <string name="step_three">3  En la TV, abre Pantalla de Android o una app</string>
+    <string name="pairing_find_phone">En la TV, usa Buscar PC y elige este móvil. Si no aparece, añádelo con la dirección de arriba.</string>
+    <string name="pairing_open_library">En la TV, selecciona este móvil para abrir su biblioteca. Activa el host en Inicio cuando quieras transmitir.</string>
 </resources>

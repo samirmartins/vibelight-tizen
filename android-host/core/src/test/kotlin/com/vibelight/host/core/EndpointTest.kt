@@ -36,6 +36,7 @@ class EndpointTest {
         val scheduler = Executors.newScheduledThreadPool(2)
         val shown = java.util.concurrent.CopyOnWriteArrayList<String>()
         @Volatile var showPrompt = true
+        @Volatile var streamingEnabled = true
         @Volatile var lastDecision: ((Boolean) -> Unit)? = null
         val identity = HostIdentity.loadOrCreate(MemoryStore())
         val catalog = object : AppCatalog {
@@ -47,7 +48,7 @@ class EndpointTest {
             this.shown.add(code); lastDecision = decide
             if (!showPrompt) return@GatewayEndpoint false
             shown(); if (approve != null) decide(approve); true
-        }, { "Test Phone" }, catalog, media, scheduler, authenticationTimeoutMs = 1500)
+        }, { "Test Phone" }, catalog, media, scheduler, authenticationTimeoutMs = 1500, canStream = { streamingEnabled })
         val server = WebSocketServer(0, endpoint)
         val port = server.start()
         fun client() = TestClient(port).handshake()
@@ -96,6 +97,22 @@ class EndpointTest {
         assertTrue(Hex.isHex(credential.deviceId, 32) && Hex.isHex(credential.token, 64))
         assertTrue(r.registry.accepts(credential.deviceId, credential.token))
         assertEquals(1, r.shown.size); assertTrue(Regex("[0-9a-f]{4}-[0-9a-f]{4}").matches(r.shown[0]))
+    }
+
+    @Test fun pairsAndOpensTheLibraryWhileStreamingIsDisabled() {
+        val r = rig()
+        r.streamingEnabled = false
+        val credential = r.pairTv()
+        r.ready(credential).use { c ->
+            c.send("""{"version":1,"type":"get-apps"}""")
+            assertEquals("apps", c.receiveJson()!!.getString("type"))
+            c.send(start("1"))
+            assertEquals("host-stopped", c.receiveJson()!!.getString("code"))
+            assertTrue(r.media.calls.isEmpty())
+            r.streamingEnabled = true
+            c.send(start("1"))
+            assertEquals("starting", c.receiveJson()!!.getString("state"))
+        }
     }
 
     @Test fun pendingMessageMatchesTheCodeAndTimeTheTvChecks() {

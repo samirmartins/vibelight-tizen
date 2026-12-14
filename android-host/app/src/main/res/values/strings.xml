@@ -69,4 +69,6 @@
     <string name="step_one">1  Start the host and allow screen capture</string>
     <string name="step_two">2  Pair the TV: Pair a TV here, then choose this phone on the TV</string>
     <string name="step_three">3  On the TV, open Android Screen or an app</string>
+    <string name="pairing_find_phone">On the TV, use Find PCs and choose this phone. If it is missing, add it by the address above.</string>
+    <string name="pairing_open_library">On the TV, select this phone to open its library. Turn on the host in Home when you want to stream.</string>
 </resources>
