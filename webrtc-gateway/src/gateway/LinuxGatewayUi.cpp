@@ -467,7 +467,7 @@ struct LinuxGatewayUi::Impl {
             catch (...) {
                 result = previous; result.pin.clear();
                 result.status = action == HostAction::SaveStartup || action == HostAction::FinishSetup ?
-                    "Windows options were not saved. Check permissions and use a shorter application path." :
+                    hosttext::startupSaveError(true) :
                     action == HostAction::StartSaved ? "Saved setup could not start. Check the private setup, then press Start gateway." :
                     action == HostAction::Poll ? previous.status : "Operation failed. Private files were preserved. Check the gateway setup.";
             }

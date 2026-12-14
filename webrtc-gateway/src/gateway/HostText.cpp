@@ -177,6 +177,7 @@ constexpr Row Rows[] = {
     {"Incomplete first-time setup preserved privately. Press Start gateway to try again.", "Primeira configuração incompleta preservada. Clique em Iniciar gateway para tentar de novo.", "Primera configuración incompleta conservada. Pulsa Iniciar gateway para intentarlo de nuevo."},
     {"No first-time recovery needed. Existing identity and pairings were preserved.", "Nenhuma recuperação necessária. A identidade e os pareamentos foram mantidos.", "No hace falta recuperar nada. Se mantuvieron la identidad y los emparejamientos."},
     {"Windows options were not saved. Check permissions and use a shorter application path.", "As opções do Windows não foram salvas. Verifique as permissões e use um caminho de aplicativo mais curto.", "No se guardaron las opciones de Windows. Revisa los permisos y usa una ruta de aplicación más corta."},
+    {"Linux startup options were not saved. Check permissions and try again.", "As opções de inicialização do Linux não foram salvas. Verifique as permissões e tente novamente.", "No se guardaron las opciones de inicio de Linux. Revisa los permisos y vuelve a intentarlo."},
     {"Saved setup could not start. Check the private setup, then press Start gateway.", "A configuração salva não pôde iniciar. Verifique a configuração privada e clique em Iniciar gateway.", "La configuración guardada no pudo iniciarse. Revisa la configuración privada y pulsa Iniciar gateway."},
     {"Operation failed. Private files were preserved. Check the gateway setup.", "A operação falhou. Os arquivos privados foram preservados. Verifique a configuração do gateway.", "La operación falló. Se conservaron los archivos privados. Revisa la configuración del gateway."},
     {"Saved Windows options could not be read. Files and Windows startup were left unchanged.", "As opções salvas do Windows não puderam ser lidas. Arquivos e inicialização ficaram como estavam.", "No se pudieron leer las opciones guardadas de Windows. Los archivos y el inicio quedaron igual."},
@@ -238,6 +239,12 @@ std::string format(std::string pattern, std::initializer_list<std::string> value
             pattern.replace(at, marker.size(), value);
     }
     return pattern;
+}
+
+const char* startupSaveError(bool onLinux)
+{
+    return onLinux ? "Linux startup options were not saved. Check permissions and try again."
+                   : "Windows options were not saved. Check permissions and use a shorter application path.";
 }
 
 std::string text(Language language, std::string_view english)

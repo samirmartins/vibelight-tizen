@@ -14,6 +14,7 @@ enum class Language { En, PtBr, Es };
 // The saved choice (auto, en, pt-BR, es); auto follows Windows' display language.
 Language resolveLanguage(std::string_view preference, std::string_view systemTag);
 std::string text(Language language, std::string_view english);
+const char* startupSaveError(bool onLinux);
 std::string format(std::string pattern, std::initializer_list<std::string> values);
 const std::vector<std::string_view>& keys();
 // The language the window chose, shared with the tray menu and the TV approval window.

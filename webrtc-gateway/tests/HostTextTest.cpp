@@ -51,6 +51,12 @@ int main() {
         require(text(Language::Es, "The gateway starts when you sign in to the desktop.") == "El gateway se inicia al entrar en el escritorio.", "Linux startup hint, Spanish");
         require(text(Language::PtBr, "Not available in this Linux build yet.") == "Ainda não disponível nesta versão para Linux.", "Linux notice, Portuguese");
         require(text(Language::Es, "Not available in this Linux build yet.") == "Todavía no disponible en esta versión para Linux.", "Linux notice, Spanish");
+        for (auto language : {Language::En, Language::PtBr, Language::Es}) {
+            require(text(language, startupSaveError(false)).find("Windows") != std::string::npos,
+                "Windows startup errors identify Windows");
+            require(text(language, startupSaveError(true)).find("Linux") != std::string::npos,
+                "Linux startup errors identify Linux");
+        }
         require(text(Language::PtBr, "A sentence the table does not know") == "A sentence the table does not know", "Unknown text stays");
         // One language for the whole process: the window, the tray menu and the TV approval window.
         require(activeLanguage() == Language::En, "English until the window chooses");

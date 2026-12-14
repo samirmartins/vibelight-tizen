@@ -232,7 +232,7 @@ struct Ui : hostwindow::Platform {
             try{result=operation(action,argument);}
             catch(...){result=previous;result.pin.clear();
                 result.status=action==HostAction::SaveStartup||action==HostAction::FinishSetup?
-                    "Windows options were not saved. Check permissions and use a shorter application path.":
+                    hosttext::startupSaveError(false):
                     action==HostAction::StartSaved?"Saved setup could not start. Check the private setup, then press Start gateway.":
                     action==HostAction::Poll?previous.status:"Operation failed. Private files were preserved. Check the gateway setup.";}
             {const std::lock_guard lock(mutex);completed=std::move(result);}PostMessageW(window,Completed,0,0);
