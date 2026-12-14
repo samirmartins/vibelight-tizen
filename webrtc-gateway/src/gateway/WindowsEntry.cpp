@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 #include "gateway/WindowsUiStyle.h"
+#include "gateway/HostText.h"
 #include "gateway/GatewayArguments.h"
 
 int vibelightGatewayMain(int argc,char** argv);
@@ -28,7 +29,13 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR,int){
         }
     }
     const int result=vibelightGatewayMain(count,values.data());
-    if(result&&managed)MessageBoxW(nullptr,L"VibeLight could not open its private setup. Close any other instance and check the application folder. Existing pairings were preserved.",
-        L"VibeLight WebRTC",MB_OK|MB_ICONERROR);
+    if(result&&managed){
+        // The window never opened, so the language still comes from Windows.
+        wchar_t locale[LOCALE_NAME_MAX_LENGTH]{};
+        const auto tag=GetUserDefaultLocaleName(locale,LOCALE_NAME_MAX_LENGTH)>0?gateway::winui::utf8(locale):std::string("en-US");
+        MessageBoxW(nullptr,gateway::winui::wide(gateway::hosttext::text(gateway::hosttext::resolveLanguage("auto",tag),
+            "VibeLight could not open its private setup. Close any other instance and check the application folder. Existing pairings were preserved.")).c_str(),
+            L"VibeLight WebRTC",MB_OK|MB_ICONERROR);
+    }
     return result;
 }

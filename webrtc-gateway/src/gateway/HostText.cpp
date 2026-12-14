@@ -62,7 +62,7 @@ constexpr Row Rows[] = {
     {"Port {0}", "Porta {0}", "Puerto {0}"},
     {"Copy", "Copiar", "Copiar"},
     {"Other addresses", "Outros endereços", "Otras direcciones"},
-    {"No LAN address", "Sem endereço de rede local", "Sin dirección de red local"},
+    {"No LAN address", "Sem rede local", "Sin red local"},
     // TVs page
     {"Only TVs you approve can connect. Each TV remembers this PC.", "Só as TVs que você aprovar se conectam. Cada TV lembra deste PC.", "Solo se conectan las TV que apruebes. Cada TV recuerda este PC."},
     {"PAIRING OPEN", "PAREAMENTO ABERTO", "EMPAREJAMIENTO ABIERTO"},
@@ -217,6 +217,19 @@ constexpr Row Rows[] = {
     {"Theme saved.", "Tema salvo.", "Tema guardado."},
     {"Signaling port saved (restart gateway to apply).", "Porta de sinalização salva (reinicie o gateway para aplicar).", "Puerto de señalización guardado (reinicia el gateway para aplicarlo)."},
     {"Authorized TVs refreshed. No Sunshine query was sent.", "TVs autorizadas atualizadas. Nenhuma consulta ao Sunshine foi enviada.", "TV autorizadas actualizadas. No se consultó a Sunshine."},
+    {"Sunshine management requires the Moonlight source", "A gestão do Sunshine exige a origem Moonlight", "La gestión de Sunshine requiere la fuente Moonlight"},
+    {"Host saved; the explicit --host value remains active until restart", "Host salvo; o valor informado em --host continua valendo até reiniciar", "Host guardado; el valor indicado en --host sigue activo hasta reiniciar"},
+    {"Unsupported Sunshine management command", "Comando de gestão do Sunshine não suportado", "Comando de gestión de Sunshine no admitido"},
+    {"Sunshine TLS or certificate pinning failed", "Falha no TLS ou na fixação do certificado do Sunshine", "Falló el TLS o la fijación del certificado de Sunshine"},
+    {"Sunshine responded with an invalid protocol response", "O Sunshine respondeu de forma inválida", "Sunshine respondió de forma no válida"},
+    {"Pairing is in progress", "Pareamento em andamento", "Emparejamiento en curso"},
+    {"Disconnect or stop the active stream before unpairing", "Desconecte ou pare a transmissão ativa antes de desparear", "Desconecta o detén la transmisión activa antes de desemparejar"},
+    {"Local Sunshine trust was already unavailable", "A confiança local no Sunshine já não existia", "La confianza local en Sunshine ya no existía"},
+    {"Local Sunshine trust was removed; Sunshine has no remote unpair endpoint", "Confiança local removida; o Sunshine não permite desparear remotamente", "Confianza local eliminada; Sunshine no permite desemparejar a distancia"},
+    {"Local Sunshine trust was preserved", "A confiança local no Sunshine foi mantida", "Se conservó la confianza local en Sunshine"},
+    {"No pairing operation is active", "Nenhum pareamento em andamento", "Ningún emparejamiento en curso"},
+    {"VibeLight could not open its private setup. Close any other instance and check the application folder. Existing pairings were preserved.", "O VibeLight não conseguiu abrir a configuração privada. Feche outras instâncias e confira a pasta do aplicativo. Os pareamentos foram preservados.", "VibeLight no pudo abrir su configuración privada. Cierra otras instancias y revisa la carpeta de la aplicación. Los emparejamientos se conservaron."},
+    {"Name unavailable", "Nome indisponível", "Nombre no disponible"},
 };
 
 std::string_view column(const Row& row, Language language)

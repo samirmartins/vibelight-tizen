@@ -68,7 +68,7 @@ WidePc localWidePc(){
 }
 hostwindow::PcInfo localPcInfo(){
     const auto info=localWidePc();hostwindow::PcInfo result;
-    result.name=winui::utf8(info.name);result.primary=winui::utf8(info.primary);result.hasLanAddress=info.hasLanAddress;result.multipleAddresses=info.multipleAddresses;
+    result.name=info.name==WidePc{}.name?hosttext::text(hosttext::activeLanguage(),"Name unavailable"):winui::utf8(info.name);result.primary=winui::utf8(info.primary);result.hasLanAddress=info.hasLanAddress;result.multipleAddresses=info.multipleAddresses;
     result.addresses=winui::utf8(info.addresses);
     result.addresses.erase(std::remove(result.addresses.begin(),result.addresses.end(),'\r'),result.addresses.end());
     return result;

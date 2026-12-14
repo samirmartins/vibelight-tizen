@@ -50,6 +50,28 @@ void everyWindowTextHasARow() {
     require(missing.empty(), "Texts without a translation:" + missing);
 }
 
+// Every answer of a Sunshine action is shown in the window: {ok, code, message} results in main.cpp.
+void everySunshineAnswerHasARow() {
+    std::set<std::string> rows;
+    for (const auto& key : gateway::hosttext::keys()) rows.insert(std::string(key));
+    std::ifstream file(std::filesystem::path(__FILE__).parent_path().parent_path() / "src" / "main.cpp");
+    const std::string code((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    const std::regex result(R"re(\{\s*(?:true|false)\s*,(?:"(?:[^"\\]|\\.)*"|[^;{}"])*\})re"), literal(R"re("((?:[^"\\]|\\.)*)")re");
+    std::string missing;
+    int sentences = 0;
+    for (std::sregex_iterator at(code.begin(), code.end(), result), end; at != end; ++at) {
+        const std::string tuple = at->str();
+        for (std::sregex_iterator text(tuple.begin(), tuple.end(), literal); text != end; ++text) {
+            const auto value = (*text)[1].str();
+            if (value.find(' ') == std::string::npos) continue;
+            ++sentences;
+            if (!rows.contains(value)) missing += "\n  " + value;
+        }
+    }
+    require(sentences > 20, "the gateway answers were not found");
+    require(missing.empty(), "Sunshine answers without a translation:" + missing);
+}
+
 int main() {
     using namespace gateway::hosttext;
     try {
@@ -99,6 +121,14 @@ int main() {
         require(text(Language::PtBr, "A sentence the table does not know") == "A sentence the table does not know", "Unknown text stays");
         // One language for the whole process: the window, the tray menu and the TV approval window.
         everyWindowTextHasARow();
+        everySunshineAnswerHasARow();
+        // Windows: the box shown when the gateway cannot start, and the PC without a readable name.
+        for (const char* sentence : {"VibeLight could not open its private setup. Close any other instance and check the application folder. Existing pairings were preserved.",
+                 "Name unavailable"})
+            require(text(Language::PtBr, sentence) != sentence && text(Language::Es, sentence) != sentence, std::string("Not translated: ") + sentence);
+        // The TV address is drawn large: at the smallest window width it holds 15 characters.
+        require(text(Language::En, "No LAN address").size() <= 15 && text(Language::PtBr, "No LAN address").size() <= 15
+                    && text(Language::Es, "No LAN address").size() <= 15, "The no-network notice is cut off in the address field");
         // The theme list is named in the chosen language too.
         require(text(Language::En, "Classic") == "Classic" && text(Language::PtBr, "Classic") == "Clássico" && text(Language::Es, "Classic") == "Clásico", "Classic theme");
         require(text(Language::PtBr, "Midnight") == "Meia-noite" && text(Language::PtBr, "Prism") == "Prisma" && text(Language::PtBr, "Emerald") == "Esmeralda", "Theme names");

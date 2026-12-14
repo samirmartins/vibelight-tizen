@@ -17,6 +17,7 @@ that reason: the two lines are separate and should never be read as one.
 - "Forget this host" returns the focus to the first card instead of leaving the remote on a card that no longer exists.
 - Linux gateway: Wake-on-LAN no longer stays "Not ready" when Sunshine runs on the same PC; the network card's MAC is found, and container or tunnel adapters are ignored.
 - Android host: the VibeLight icon replaces the coloured square beside the app name.
+- Portuguese and Spanish for the messages that were still in English: Sunshine answers in the gateway window, its startup error box on Windows, and the errors the gateway sends to the TV. The no-network notice now fits the address field.
 - Gateway window: the settings texts and messages that stayed in English are translated, and theme names follow the chosen language.
 - Gateway window: the "Gateway running" chip is centred above Exit (Windows and Linux).
 - "Quit Running App" works on WebRTC hosts; it only answered that the running game could not be identified.
