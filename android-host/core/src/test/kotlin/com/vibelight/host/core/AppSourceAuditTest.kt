@@ -48,6 +48,30 @@ class AppSourceAuditTest {
         assertTrue(appSources.any { it.readText().contains("createConfigForDefaultDisplay()") })
     }
 
+    private val mediaEngine: String get() = appSources.single { it.name == "AndroidMediaEngine.kt" }.readText()
+
+    @Test fun theMediaEngineOpensTheTvsControllerChannelsBeforeItMakesTheOffer() {
+        // The TV ends a stream ten seconds after it starts when the host never opens these two channels, and only a phone
+        // can show that they open, so the source is held to the shape the PC gateway gives them (main.cpp).
+        val build = mediaEngine.substringAfter("private fun build(").substringBefore("private fun captureSize(")
+        val offer = build.indexOf("createOffer(state")
+        val control = build.indexOf("createDataChannel(ControllerLink.CONTROL_LABEL")
+        val gamepad = build.indexOf("createDataChannel(ControllerLink.GAMEPAD_LABEL")
+        assertTrue("both channels are created before the offer is made", control in 1 until offer && gamepad in 1 until offer)
+        val tracks = build.indexOf("addTransceiver(videoTrack")
+        assertTrue("after the media sections, so the data section is the last one", tracks in 1 until control && tracks in 1 until gamepad)
+        assertTrue("the control channel is ordered and reliable", Regex("""CONTROL_LABEL,\s*DataChannel\.Init\(\)\.apply\s*\{\s*ordered\s*=\s*true\s*\}""").containsMatchIn(build))
+        assertTrue("the gamepad channel is unordered with no retransmissions", Regex("""GAMEPAD_LABEL,\s*DataChannel\.Init\(\)\.apply\s*\{\s*ordered\s*=\s*false;\s*maxRetransmits\s*=\s*0\s*\}""").containsMatchIn(build))
+        assertTrue("what the TV sends on the control channel reaches the link", build.contains("link.onMessage("))
+        assertTrue("the link answers on the control channel", build.contains("control.send("))
+    }
+
+    @Test fun theControllerChannelsAreReleasedWithTheStream() {
+        val release = mediaEngine.substringAfter("private fun release(")
+        assertTrue(release.contains("state.link?.close()"))
+        assertTrue(release.contains("state.controlChannel") && release.contains("state.gamepadChannel"))
+    }
+
     @Test fun everyFileHasBalancedDelimiters() {
         assertTrue(appSources.size >= 8)
         for (file in appSources) assertEquals(file.name, null, unbalanced(file.readText()))

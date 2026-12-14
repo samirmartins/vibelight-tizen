@@ -8,6 +8,7 @@ import android.os.Build
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import com.vibelight.host.core.CaptureSize
+import com.vibelight.host.core.ControllerLink
 import com.vibelight.host.core.MediaEngine
 import com.vibelight.host.core.MediaSink
 import com.vibelight.host.core.PcmRing
@@ -16,6 +17,7 @@ import com.vibelight.host.core.SdpException
 import com.vibelight.host.core.SdpMunger
 import com.vibelight.host.core.StreamHealth
 import com.vibelight.host.core.StreamSettings
+import org.webrtc.DataChannel
 import org.webrtc.DefaultVideoDecoderFactory
 import org.webrtc.DefaultVideoEncoderFactory
 import org.webrtc.EglBase
@@ -54,6 +56,8 @@ class AndroidMediaEngine(
     private val lock = Any()
     // A failure ends the connection, and libwebrtc crashes if that happens inside one of its own callbacks.
     private val endings = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "vibelight-media-end").also { t -> t.isDaemon = true } }
+    // What the TV sends on its control channel is answered off libwebrtc's own thread.
+    private val controlWork = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "vibelight-control").also { t -> t.isDaemon = true } }
     private var running: Running? = null
 
     private class Running(
@@ -66,6 +70,9 @@ class AndroidMediaEngine(
         var videoTrack: org.webrtc.VideoTrack? = null
         var audioTrack: org.webrtc.AudioTrack? = null
         var videoSender: RtpSender? = null
+        var link: ControllerLink? = null
+        var controlChannel: DataChannel? = null
+        var gamepadChannel: DataChannel? = null
         var settings: StreamSettings? = null
         var health: StreamHealth? = null
         var poller: java.util.concurrent.ScheduledExecutorService? = null
@@ -159,6 +166,25 @@ class AndroidMediaEngine(
             peer.addTransceiver(audioTrack, send)
             val videoTransceiver = peer.addTransceiver(videoTrack, send)
             state.videoSender = videoTransceiver.sender
+            // The TV opens its controller input on two data channels the host creates, as the PC gateway does (main.cpp), and it
+            // ends the stream ten seconds in when they never open. They come after the media sections, so the data section is
+            // the last one of the offer. The phone cannot pass buttons on to the games, so the link only answers and drops.
+            lateinit var control: DataChannel
+            val link = ControllerLink({ text -> control.send(DataChannel.Buffer(ByteBuffer.wrap(text.toByteArray(Charsets.UTF_8)), false)) }, log)
+            control = peer.createDataChannel(ControllerLink.CONTROL_LABEL, DataChannel.Init().apply { ordered = true })
+                ?: throw IllegalStateException("WebRTC could not open the controller channel")
+            control.registerObserver(object : DataChannel.Observer {
+                override fun onBufferedAmountChange(previous: Long) {}
+                override fun onStateChange() { log("Controller channel: ${control.state()}") }
+                override fun onMessage(buffer: DataChannel.Buffer) {
+                    if (buffer.binary) return
+                    val bytes = ByteArray(buffer.data.remaining()); buffer.data.get(bytes)
+                    controlWork.execute { link.onMessage(String(bytes, Charsets.UTF_8)) }
+                }
+            })
+            val gamepad = peer.createDataChannel(ControllerLink.GAMEPAD_LABEL, DataChannel.Init().apply { ordered = false; maxRetransmits = 0 })
+                ?: throw IllegalStateException("WebRTC could not open the gamepad channel")
+            state.link = link; state.controlChannel = control; state.gamepadChannel = gamepad
             createOffer(state, settings, sink)
         } catch (error: Exception) { release(state); throw error }
         return state
@@ -276,6 +302,10 @@ class AndroidMediaEngine(
     private fun release(state: Running) {
         try { state.poller?.shutdownNow() } catch (_: Exception) { }
         try { state.audioCapture?.stop() } catch (_: Exception) { }
+        try { state.link?.close() } catch (_: Exception) { }
+        for (channel in listOf(state.controlChannel, state.gamepadChannel)) {
+            try { channel?.unregisterObserver(); channel?.close(); channel?.dispose() } catch (_: Exception) { }
+        }
         try { state.capturer.stopCapture() } catch (_: Exception) { }
         try { state.peer.close() } catch (_: Exception) { }
         try { state.capturer.dispose() } catch (_: Exception) { }
