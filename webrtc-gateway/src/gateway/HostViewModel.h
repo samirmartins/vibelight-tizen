@@ -49,4 +49,8 @@ Screen describe(const HostView& view, hosttext::Language language, std::int64_t 
 // The opt-in release check runs at most once a day.
 bool updateDue(const UiPreferences& preferences, std::int64_t nowSeconds);
 
+// The Sunshine step after an action answered with `code`. A pairing that ends without success goes back to
+// "Pairing needed", so the Pair button returns.
+std::string sunshineStateAfter(HostAction action, const std::string& code, bool ok, const std::string& current);
+
 } // namespace gateway::hostview

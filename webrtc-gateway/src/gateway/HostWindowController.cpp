@@ -207,6 +207,9 @@ void Controller::finish(HostAction action, HostView result)
     busy_ = false; quiet_ = false;
     if (action == HostAction::Stop || action == HostAction::Start || action == HostAction::StartSaved) { checkedSunshine_ = false; finishedSetup_ = false; }
     if (action == HostAction::RenameTv && view_.status == "TV renamed.") renaming_.clear();
+    // A failed pairing keeps its reason on screen: the next poll carries no status of its own.
+    if ((action == HostAction::PairSunshine || action == HostAction::PairStatus) && view_.sunshineState == "Pairing needed" && !view_.status.empty())
+        notice_ = t(view_.status);
     if (action == HostAction::SaveWindowPreferences)
         hosttext::setActiveLanguage(hosttext::resolveLanguage(view_.preferences.language, options_.systemLanguage ? options_.systemLanguage() : std::string("en")));
     if (closing_) {

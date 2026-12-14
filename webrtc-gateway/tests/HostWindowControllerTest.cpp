@@ -307,6 +307,22 @@ int main() {
             rig.finishPending();
             require(rig.platform.count("quit") == 1, "quits when the gateway has stopped");
         }
+        // A pairing that fails says so, and the message stays after the next poll (which has no status of its own).
+        {
+            auto pairing = ready(); pairing.sunshineState = "Pairing in progress"; pairing.pin = "4721";
+            Rig rig(pairing);
+            rig.respond = [](HostAction action, const std::string&, HostView& view) {
+                if (action == HostAction::PairStatus) { view.sunshineState = "Pairing needed"; view.pin.clear(); view.status = "Sunshine rejected the pairing PIN"; }
+                else view.status.clear();
+            };
+            rig.controller->tick();
+            require(rig.actions.size() == 1 && rig.actions[0].first == HostAction::PairStatus, "the pairing is polled");
+            sameText(rig.at(Notice).text, "Sunshine rejected the pairing PIN", "the failure is shown");
+            rig.ms += 3500;
+            rig.controller->tick();
+            require(rig.actions.back().first == HostAction::Poll, "then the ordinary poll");
+            sameText(rig.at(Notice).text, "Sunshine rejected the pairing PIN", "and it is still shown");
+        }
         // What runs by itself: a poll, then the first Sunshine check.
         {
             auto fresh = ready(); fresh.sunshineState = "Not checked"; fresh.devices.clear(); fresh.tvs.clear(); fresh.hostMacReported.reset();

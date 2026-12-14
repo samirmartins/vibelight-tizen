@@ -2892,11 +2892,7 @@ int runManagedGateway(const ProgramOptions& initial){
                     case gateway::HostAction::TestSunshine:command=Command::Test;break;case gateway::HostAction::PairStatus:command=Command::PairStatus;break;
                     default:throw std::invalid_argument("Unsupported local action");}
                 const auto result=server->localManagement({command,argument});view.status=result.message;
-                if(result.code=="paired"||result.code=="already-paired"||result.code=="reachable")sunshineState="Paired (last check)";
-                else if(result.code=="not-paired")sunshineState="Pairing needed";
-                else if(result.code=="unreachable"||result.code=="tls-pinning-failed"||result.code=="protocol-failed")sunshineState="Check connection";
-                else if(result.code=="pairing-started"||result.code=="pairing-in-progress")sunshineState="Pairing in progress";
-                else if(action==gateway::HostAction::SaveHost&&result.ok)sunshineState="Not checked";
+                sunshineState=gateway::hostview::sunshineStateAfter(action,result.code,result.ok,sunshineState);
                 if(result.pin)currentPin=*result.pin;
                 else if((action==gateway::HostAction::PairStatus||action==gateway::HostAction::PairSunshine)&&result.code!="pairing-in-progress")currentPin.clear();break;}
             }

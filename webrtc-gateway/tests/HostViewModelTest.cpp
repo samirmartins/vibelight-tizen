@@ -58,6 +58,15 @@ int main() {
         screen = hostview::describe(setup, Language::En, Now, Offset);
         require(screen.pollPairing && screen.steps[0].action == hostview::StepAction::None, "polling, no second Pair button");
         equal(screen.pin, "Enter this PIN in Sunshine: 4721", "PIN");
+        // Every way a pairing can end without success gives the Pair button back, instead of "Pairing..." for ever.
+        for (const char* code : {"incorrect-pin", "pairing-busy", "pairing-failed", "pairing-unverified", "pairing-state-unknown"})
+            equal(hostview::sunshineStateAfter(HostAction::PairStatus, code, false, "Pairing in progress"), "Pairing needed", code);
+        equal(hostview::sunshineStateAfter(HostAction::PairStatus, "pairing-in-progress", false, "Pairing in progress"), "Pairing in progress", "still waiting");
+        equal(hostview::sunshineStateAfter(HostAction::PairSunshine, "pairing-started", true, "Pairing needed"), "Pairing in progress", "started");
+        equal(hostview::sunshineStateAfter(HostAction::PairStatus, "paired", true, "Pairing in progress"), "Paired (last check)", "paired");
+        equal(hostview::sunshineStateAfter(HostAction::PairSunshine, "unreachable", false, "Pairing needed"), "Check connection", "unreachable");
+        equal(hostview::sunshineStateAfter(HostAction::TestSunshine, "stream-active", false, "Paired (last check)"), "Paired (last check)", "a check that says nothing");
+        equal(hostview::sunshineStateAfter(HostAction::SaveHost, "host-saved", true, "Paired (last check)"), "Not checked", "another host");
         setup.sunshineState = "Check connection"; setup.pin.clear();
         screen = hostview::describe(setup, Language::En, Now, Offset);
         require(screen.steps[0].kind == Chip::Error && screen.steps[0].action == hostview::StepAction::CheckSunshine, "unreachable offers a check");

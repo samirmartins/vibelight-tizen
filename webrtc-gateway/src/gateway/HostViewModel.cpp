@@ -176,4 +176,15 @@ Screen describe(const HostView& view, Language language, std::int64_t now, std::
     return screen;
 }
 
+std::string sunshineStateAfter(HostAction action, const std::string& code, bool ok, const std::string& current)
+{
+    if (code == "paired" || code == "already-paired" || code == "reachable") return "Paired (last check)";
+    if (code == "not-paired") return "Pairing needed";
+    if (code == "unreachable" || code == "tls-pinning-failed" || code == "protocol-failed") return "Check connection";
+    if (code == "pairing-started" || code == "pairing-in-progress") return "Pairing in progress";
+    if (action == HostAction::PairSunshine || action == HostAction::PairStatus) return "Pairing needed";
+    if (action == HostAction::SaveHost && ok) return "Not checked";
+    return current;
+}
+
 } // namespace gateway::hostview
