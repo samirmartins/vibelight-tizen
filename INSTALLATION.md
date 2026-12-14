@@ -6,7 +6,7 @@ This is the Markdown installation reference. The illustrated guide is online in
 [English](https://vibelight.samirmartins.com.br/?lang=en#install),
 [Português (Brasil)](https://vibelight.samirmartins.com.br/pt-br/?lang=pt-br#install)
 and [Español](https://vibelight.samirmartins.com.br/es/?lang=es#install).
-It covers [v5.0.2](https://github.com/samirmartins/vibelight-tizen/releases/tag/v5.0.2).
+It covers v5.0.2.
 
 ## Apps2Samsung (recommended)
 

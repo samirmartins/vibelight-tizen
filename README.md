@@ -37,7 +37,7 @@ Illustrated setup, controller mapping and searchable answers. Settings →
 General & about → Guide and help opens a QR code for your phone and an offline
 controls reference on the TV.
 
-**Latest release: [v5.0.2](https://github.com/samirmartins/vibelight-tizen/releases/tag/v5.0.2)** ·
+**[Latest release](https://github.com/samirmartins/vibelight-tizen/releases/latest)** ·
 [Changelog](CHANGELOG.md#v502) · [Release notes](RELEASE_NOTES.md).
 
 ## Interface
