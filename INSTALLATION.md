@@ -47,9 +47,39 @@ The downloaded WGT must be repackaged and signed for the TV; installing it uncha
 
 ## After installing
 
-Open VibeShine or Sunshine on the PC, select that PC in VibeLight and enter the
-TV's PIN in the host's web interface. See the illustrated
-[pairing guide](https://vibelight.samirmartins.com.br/#pair-pin).
+All three paths use the same TV app. Under **PCs**, choose **Find PCs** or
+**Add Host**. Keep the TV and the host on the same LAN.
+
+### WASM on PC
+
+1. Open [VibeShine](https://github.com/Nonary/VibeShine) or
+   [Sunshine](https://app.lizardbyte.dev/Sunshine/) on the PC.
+2. Select the PC on the TV. If the PC offers both transports, select **WASM (Default)**.
+3. Enter the PIN shown on the TV in the host's web interface, then choose a game in
+   the TV library. See the [illustrated PIN guide](https://vibelight.samirmartins.com.br/#pair-pin).
+
+### WebRTC on PC
+
+1. Open the VibeLight Gateway on the PC using the Windows x64 EXE or Linux x86_64 AppImage.
+   On Linux, make the downloaded AppImage executable before opening it.
+2. Follow the gateway's setup to connect it to the PC's VibeShine or Sunshine
+   instance and select **Pair a TV**.
+3. Select the gateway on the TV and choose **WebRTC** or **Both** when offered.
+   Compare the code and approve the TV in the gateway. If discovery is unavailable,
+   use the address shown in the gateway.
+4. Open the library. On a dual PC, **Open via WebRTC** in the PC menu opens the
+   WebRTC library. Its header badge identifies the active transport.
+
+### WebRTC on Android
+
+1. Install and open the VibeLight Host APK on an Android 10 or newer phone.
+2. Open **TVs and settings** and select **Pair a TV**. In the TV app, choose the
+   phone under **Find PCs**, or type the address shown on the phone under **Add Host**.
+3. Compare the pairing code on both screens and approve it on the phone. Choose
+   the phone on the TV to open its library.
+4. Pick the apps to expose under **Apps**. In **Home**, turn on the host and
+   grant screen capture when you are ready to stream. On the TV, select
+   **Android screen** or an allowed app.
 
 Check your installed version against the [release notes](RELEASE_NOTES.md). Building from source uses the separate
 [local compilation and packaging guide](build-tools/README.md#local-compilation-and-packaging).

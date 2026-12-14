@@ -14,17 +14,18 @@ Stream PC games through [VibeShine](https://github.com/Nonary/VibeShine) (recomm
 
 ## Start here
 
-Samsung TV with **Tizen 5.5+**, a compatible gamepad, and a PC running
-[VibeShine](https://github.com/Nonary/VibeShine) or
-[Sunshine](https://app.lizardbyte.dev/Sunshine/).
+Install VibeLight on a Samsung TV with **Tizen 5.5+** and put your streaming
+device on the same network.
 
-1. [Download the WGT](https://github.com/samirmartins/vibelight-tizen/releases/latest) (`VibeLight-v5.0.2-samirmartins.wgt`).
+1. [Download the WGT](https://github.com/samirmartins/vibelight-tizen/releases/latest).
    For the lowest latency, turn off the TV's
    [picture processing](TV-PICTURE-SETTINGS.md) or turn on Game Mode on the TV.
-2. [Install and pair the PC](INSTALLATION.md). Preserve the signing profile when
+2. [Install VibeLight on the TV](INSTALLATION.md). Preserve the signing profile when
    updating; uninstalling can remove pairing and preferences.
-3. Select a game and Play. Resume reconnects to a running app; Guide/Home opens
-   the in-game menu. Disconnect keeps the game on the PC; End game on PC closes it.
+3. Choose a streaming path. [WASM on PC](INSTALLATION.md#wasm-on-pc) connects
+   directly to VibeShine or Sunshine and is the default. [WebRTC on PC](INSTALLATION.md#webrtc-on-pc)
+   uses the Windows or Linux gateway. [WebRTC on Android](INSTALLATION.md#webrtc-on-android)
+   shares the phone's screen and selected apps.
 
 ## Documentation
 
