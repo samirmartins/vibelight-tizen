@@ -475,6 +475,7 @@ const Views = {
     },
     back: function() {
       // Show the Exit Moonlight dialog and push the view
+      if (typeof cancelPcSearchCard === 'function' && cancelPcSearchCard()) return;
       exitAppDialog();
     },
     press: function() {

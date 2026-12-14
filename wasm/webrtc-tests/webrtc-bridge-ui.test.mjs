@@ -174,6 +174,21 @@ test('Find PCs uses the active Tizen interface when the Samsung API cannot read 
   assert.deepEqual(request,{action:'discover',ip:'192.168.50.9',mask:'255.255.255.0',ports:[8000]});
 });
 
+test('Find PCs can cancel an outstanding WebRTC search without displaying late results',async()=>{
+  const t=tv();
+  let reply;
+  let closes=0;
+  const network={request:()=>new Promise(resolve=>{reply=resolve;}),close(){closes++;}};
+  const pending=t.bridge.discoverGateways({network,networkInfo:async()=>({ip:'192.168.50.9',mask:'255.255.255.0'})});
+  await until(()=>reply,'the gateway request');
+  const before=closes;
+  t.bridge.cancelDiscovery();
+  assert.equal(closes,before+1);
+  reply({hosts:[{host:'192.168.50.25',port:8000,name:'Gateway',fingerprint:FP2}]});
+  assert.equal(await pending,0);
+  assert.equal(t.doc.getElementById('host-grid').children.length,0);
+});
+
 test('settings only WASM honours are marked while a WebRTC host is open, and unmarked after',()=>{
   const t=tv();for(const id of ['framePacingMenu','gameModeMenu','audioJitterMenu'])t.doc.page('div',id);
   const notes=()=>t.doc.querySelectorAll('.wasm-only-setting-note').length;

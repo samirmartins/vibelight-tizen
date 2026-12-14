@@ -607,6 +607,8 @@ function parseHostAndPortInput(rawInput) {
 
 // The "Find PCs" card: asks the local network for PCs again (the first start does it only when no
 // PC is saved), so a PC turned on after the app opened can be paired without typing its address.
+var activePcCardSearch = null;
+
 function searchForPcsCard() {
   var card = document.getElementById('scanHostsContainer');
   if (!card || isInGame || card.getAttribute('aria-disabled') === 'true' || typeof searchForPcs !== 'function') return;
@@ -618,11 +620,14 @@ function searchForPcsCard() {
     if (!started) done(0);
   });
   if (!started && !scanWebRtc) return;
+  var search = activePcCardSearch = {};
   card.setAttribute('aria-disabled', 'true');
   card.classList.add('host-cell-inactive');
   snackbarLog('Scanning the local network to discover new hosts...');
   var gatewayScan = scanWebRtc ? WebRtcBridge.discoverGateways() : 0;
   Promise.all([pcScan, gatewayScan]).then(function(counts) {
+    if (activePcCardSearch !== search) return;
+    activePcCardSearch = null;
     card.setAttribute('aria-disabled', 'false');
     card.classList.remove('host-cell-inactive');
     if (counts[0] === null || isInGame) return;
@@ -630,6 +635,18 @@ function searchForPcsCard() {
     snackbarLogLong(total > 0 ? total + ' new PC(s) found. Select one to pair.' :
       'No new PC found. Check that the PC is on and on the same network, or use Add Host.');
   });
+}
+
+function cancelPcSearchCard() {
+  if (!activePcCardSearch) return false;
+  activePcCardSearch = null;
+  stopSubnetScanner();
+  var card = document.getElementById('scanHostsContainer');
+  if (card) {
+    card.setAttribute('aria-disabled', 'false');
+    card.classList.remove('host-cell-inactive');
+  }
+  return true;
 }
 
 // If the `Add Host +` is selected on the host grid, then show the 

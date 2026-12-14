@@ -438,6 +438,14 @@ var WebRtcBridge = (function() {
   // ---- Find PCs: gateways on the TV's own network ------------------------------------------------------------------
 
   var discovered = [];
+  var activeDiscovery = null;
+
+  function cancelDiscovery() {
+    if (!activeDiscovery) return;
+    var controller = activeDiscovery;
+    activeDiscovery = null;
+    controller.cancel();
+  }
 
   function foundCardId(host) { return 'host-container-found-' + host.fingerprint.slice(0, 16); }
 
@@ -482,9 +490,13 @@ var WebRtcBridge = (function() {
   function discoverGateways(options) {
     var rt = runtime();
     if (!rt || typeof DualHostStore === 'undefined') return Promise.resolve(0);
+    cancelDiscovery();
     var controller = new rt.DiscoveryController.DiscoveryController((options && options.network) || new rt.LanDiscovery.NativeGatewayDiscovery(),
       (options && options.networkInfo) || rt.tvNetworkInfo, function() { return !inGame(); }, {});
+    activeDiscovery = controller;
     return Promise.resolve(controller.search()).then(function(hosts) {
+      if (activeDiscovery !== controller) return 0;
+      activeDiscovery = null;
       hosts = hosts || [];
       var fresh = [];
       hosts.forEach(function(host) {
@@ -503,7 +515,10 @@ var WebRtcBridge = (function() {
       renderDiscovered();
       renderStoredWebRtcHosts();
       return fresh.length;
-    }, function() { return 0; });
+    }, function() {
+      if (activeDiscovery === controller) activeDiscovery = null;
+      return 0;
+    });
   }
 
   // ---- the Library and the stream ---------------------------------------------------------------------------------------
@@ -679,6 +694,7 @@ var WebRtcBridge = (function() {
     stopWebRtcStream: stopWebRtcStream,
     streamActive: function() { return !!session && session.active(); },
     discoverGateways: discoverGateways,
+    cancelDiscovery: cancelDiscovery,
     followMovedHost: followMovedHost,
     onWasmHostRemoved: onWasmHostRemoved,
     onAllHostsRemoved: onAllHostsRemoved,

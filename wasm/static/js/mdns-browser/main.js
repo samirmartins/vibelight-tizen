@@ -59,6 +59,9 @@ function findNvService(ipString, scan, done) {
 }
 
 function stopSubnetScanner() {
+  if (typeof WebRtcBridge !== 'undefined' && typeof WebRtcBridge.cancelDiscovery === 'function') {
+    WebRtcBridge.cancelDiscovery();
+  }
   // A stream or a new scan stops a running search for a moved PC too, without the one-minute wait.
   if (movedSearch) {
     var search = movedSearch;
