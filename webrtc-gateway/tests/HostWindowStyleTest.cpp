@@ -45,6 +45,15 @@ int main() {
         same(chipColors(Chip::Warning).text, {240, 199, 94}, "warning chip text");
         same(chipColors(Chip::Error).back, {61, 23, 23}, "error chip");
         same(chipColors(Chip::Error).text, {240, 138, 138}, "error chip text");
+        for (const char* theme : {"prism", "emerald", "midnight", "classic"}) {
+            const auto colors = colorsFor(theme);
+            const auto running = sidebarChipColors(Chip::Ok, colors);
+            const auto stopped = sidebarChipColors(Chip::Idle, colors);
+            same(running.text, colors.accent, std::string(theme) + " running chip follows the theme accent");
+            same(stopped.text, colors.muted, std::string(theme) + " stopped chip uses the muted theme text");
+            same(stopped.back, colors.panel, std::string(theme) + " stopped chip uses the theme panel");
+            require(toHex(running.back) != toHex(stopped.back), "The states have different backgrounds");
+        }
         // Type: sizes in 96-dpi pixels, weights, and which roles use the fixed-width face.
         const int sizes[] = {15, 12, 25, 24, 30, 12, 18, 34};
         const int weights[] = {400, 400, 500, 500, 400, 600, 600, 600};

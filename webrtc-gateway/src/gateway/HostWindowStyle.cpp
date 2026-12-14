@@ -56,6 +56,12 @@ WindowColors colorsFor(const std::string& themeId)
 
 ChipColors chipColors(hostview::Chip kind) { return Chips[static_cast<int>(kind)]; }
 
+ChipColors sidebarChipColors(hostview::Chip kind, const WindowColors& colors)
+{
+    if (kind == hostview::Chip::Ok) return {blend(colors.sidebar, colors.accent, 1, 5), colors.accent};
+    return {colors.panel, colors.muted};
+}
+
 FontSpec fontFor(FontRole role)
 {
     constexpr int sizes[] = {15, 12, 25, 24, 30, 12, 18, 34};

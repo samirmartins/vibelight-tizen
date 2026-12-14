@@ -260,10 +260,10 @@ struct LinuxGatewayUi::Impl {
         auto* self = static_cast<Impl*>(data);
         auto* state = static_cast<ChipState*>(g_object_get_data(G_OBJECT(widget), "chip"));
         const int w = gtk_widget_get_allocated_width(widget), h = gtk_widget_get_allocated_height(widget);
-        // A chip that is not on a card clears its own rectangle with the window color, like the Windows chip does.
-        if (!state->panel) { paintRgb(cr, self->colors.background); cairo_rectangle(cr, 0, 0, w, h); cairo_fill(cr); }
+        const bool sidebar = !state->panel;
+        if (sidebar) { paintRgb(cr, self->colors.sidebar); cairo_rectangle(cr, 0, 0, w, h); cairo_fill(cr); }
         if (!state->shown || state->text.empty()) return TRUE;
-        const auto chip = hoststyle::chipColors(state->kind);
+        const auto chip = sidebar ? hoststyle::sidebarChipColors(state->kind, self->colors) : hoststyle::chipColors(state->kind);
         auto* font = strongFont();
         auto* layout = pango_cairo_create_layout(cr);
         pango_layout_set_font_description(layout, font);

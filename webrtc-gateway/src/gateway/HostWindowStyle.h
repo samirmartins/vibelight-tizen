@@ -19,6 +19,7 @@ WindowColors colorsFor(const std::string& themeId);
 
 struct ChipColors { Rgb back, text; };
 ChipColors chipColors(hostview::Chip kind);
+ChipColors sidebarChipColors(hostview::Chip kind, const WindowColors& colors);
 
 enum class FontRole { Body, Small, Heading, Brand, Code, Strong, Value, Big };
 struct FontSpec { int px = 0, weight = 400; bool monospace = false; };

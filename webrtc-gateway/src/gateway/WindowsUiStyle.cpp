@@ -185,7 +185,8 @@ bool Style::message(UINT message,WPARAM wParam,LPARAM lParam,LRESULT& result){
     if(item->CtlType==ODT_STATIC){
         // A status chip: a rounded pill with a dot and the text in the chip's color.
         const auto kind=static_cast<int>(reinterpret_cast<INT_PTR>(GetPropW(item->hwndItem,ChipProperty)));
-        const auto parent=GetPropW(item->hwndItem,PanelProperty)?panel_:background_;
+        const bool side=GetPropW(item->hwndItem,L"VibeLightSidebar")!=nullptr;
+        const auto parent=side?sidebar_:GetPropW(item->hwndItem,PanelProperty)?panel_:background_;
         FillRect(item->hDC,&item->rcItem,parent);
         wchar_t label[128]{};GetWindowTextW(item->hwndItem,label,128);
         if(kind<ChipIdle||kind>ChipError||!label[0]){result=TRUE;return true;}
@@ -194,12 +195,16 @@ bool Style::message(UINT message,WPARAM wParam,LPARAM lParam,LRESULT& result){
         const int width=size.cx+px(30),height=item->rcItem.bottom-item->rcItem.top;
         RECT pill{item->rcItem.right-width,item->rcItem.top,item->rcItem.right,item->rcItem.bottom};
         if(pill.left<item->rcItem.left)pill.left=item->rcItem.left;
-        const auto pen=CreatePen(PS_SOLID,1,chipBack(index));const auto oldPen=SelectObject(item->hDC,pen),oldBrush=SelectObject(item->hDC,chips_[index]);
+        const auto colors=side?hoststyle::sidebarChipColors(static_cast<hostview::Chip>(index),hoststyle::colorsFor(activeThemeId())):
+            hoststyle::chipColors(static_cast<hostview::Chip>(index));
+        const auto brush=side?CreateSolidBrush(rgb(colors.back)):chips_[index];
+        const auto pen=CreatePen(PS_SOLID,1,rgb(colors.back));const auto oldPen=SelectObject(item->hDC,pen),oldBrush=SelectObject(item->hDC,brush);
         RoundRect(item->hDC,pill.left,pill.top,pill.right,pill.bottom,height,height);
-        const auto dot=CreateSolidBrush(chipText(index));SelectObject(item->hDC,dot);SelectObject(item->hDC,GetStockObject(NULL_PEN));
+        const auto dot=CreateSolidBrush(rgb(colors.text));SelectObject(item->hDC,dot);SelectObject(item->hDC,GetStockObject(NULL_PEN));
         const int middle=(pill.top+pill.bottom)/2;Ellipse(item->hDC,pill.left+px(9),middle-px(4),pill.left+px(17),middle+px(4));
         SelectObject(item->hDC,oldBrush);SelectObject(item->hDC,oldPen);DeleteObject(pen);DeleteObject(dot);
-        SetBkMode(item->hDC,TRANSPARENT);SetTextColor(item->hDC,chipText(index));RECT text=pill;text.left+=px(22);text.right-=px(8);
+        if(side)DeleteObject(brush);
+        SetBkMode(item->hDC,TRANSPARENT);SetTextColor(item->hDC,rgb(colors.text));RECT text=pill;text.left+=px(22);text.right-=px(8);
         DrawTextW(item->hDC,label,-1,&text,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX);SelectObject(item->hDC,oldFont);
         result=TRUE;return true;
     }
