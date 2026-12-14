@@ -117,7 +117,8 @@ class TvPairing(
 
     fun close(): Unit = synchronized(lock) { windowEndMs = Long.MIN_VALUE; pending = null }
 
-    fun remainingMs(): Long = synchronized(lock) { (windowEndMs - clock.nowMs()).coerceAtLeast(0) }
+    // Compared before subtracting: "closed" is Long.MIN_VALUE, and subtracting a clock from it overflows to a huge time.
+    fun remainingMs(): Long = synchronized(lock) { val now = clock.nowMs(); if (windowEndMs > now) windowEndMs - now else 0 }
 
     fun isOpen(): Boolean = remainingMs() > 0
 
