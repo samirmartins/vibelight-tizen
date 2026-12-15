@@ -231,6 +231,8 @@ class MainActivity : AppCompatActivity() {
 
         val trace = runtime.prefs.startTrace
         if (!running && trace.isNotEmpty()) body.addView(ui.card(ui.text(getString(R.string.last_attempt), 12f, muted = true), ui.text(trace)))
+        val streamLog = runtime.prefs.streamLog
+        if (streamLog.isNotEmpty()) body.addView(ui.card(ui.text(getString(R.string.last_stream), 12f, muted = true), ui.text(streamLog, 12f)))
 
         val captureText = when (runtime.gate.state) {
             ProjectionGate.State.NEEDED -> if (running) R.string.capture_needed else R.string.capture_idle

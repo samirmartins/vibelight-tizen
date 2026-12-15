@@ -48,6 +48,7 @@
     <string name="error_storage">O armazenamento privado está indisponível; nenhum pareamento foi alterado.</string>
     <string name="error_refused">O Android não deixou o host ligar: %s</string>
     <string name="last_attempt">Última tentativa de ligar</string>
+    <string name="last_stream">Última transmissão</string>
     <string name="trace_capture_asked">pediu a captura de tela</string>
     <string name="trace_capture_allowed">captura permitida</string>
     <string name="trace_capture_denied">captura não permitida</string>

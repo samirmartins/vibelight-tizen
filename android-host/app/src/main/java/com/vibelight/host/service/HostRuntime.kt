@@ -74,6 +74,12 @@ class HostRuntime private constructor(private val app: Context) {
 
     fun trace(step: String) { prefs.startTrace = StartTrace.add(prefs.startTrace, step) }
 
+    /** What the media engine says during a stream: kept for the screen (the last lines) and written to the system log. */
+    @Synchronized fun recordStream(line: String) {
+        android.util.Log.i("VibeLight", line)
+        prefs.streamLog = StartTrace.add(prefs.streamLog, line)
+    }
+
     fun clearTrace() { prefs.startTrace = "" }
 
     /** A crash leaves its reason for the next time the screen opens. */
@@ -113,7 +119,7 @@ class HostRuntime private constructor(private val app: Context) {
             changed()
         }
         identity?.let { id ->
-            val engine = AndroidMediaEngine(app, captureSource, gate) { }
+            val engine = AndroidMediaEngine(app, captureSource, gate) { line -> recordStream(line) }
             val launching = object : MediaEngine by engine {
                 override fun start(appId: String, settings: StreamSettings, sink: MediaSink) {
                     synchronized(this@HostRuntime) {

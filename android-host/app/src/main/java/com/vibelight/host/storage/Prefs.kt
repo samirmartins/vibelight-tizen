@@ -15,6 +15,11 @@ class Prefs(context: Context) {
         get() = prefs.getString("startTrace", "") ?: ""
         set(value) { prefs.edit().putString("startTrace", value).commit() }
 
+    /** The last lines of the last stream (what the media engine said), so a stream that fails can be diagnosed from the phone. */
+    var streamLog: String
+        get() = prefs.getString("streamLog", "") ?: ""
+        set(value) { prefs.edit().putString("streamLog", value).apply() }
+
     /** Null until the owner has chosen; the catalog then shows games only. */
     var chosenApps: Set<String>?
         get() = if (prefs.contains("apps")) prefs.getStringSet("apps", emptySet())?.toSet() else null

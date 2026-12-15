@@ -5,6 +5,7 @@ import android.content.Intent
 import android.media.AudioFormat
 import android.media.projection.MediaProjection
 import android.os.Build
+import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import com.vibelight.host.core.CaptureSize
@@ -17,6 +18,7 @@ import com.vibelight.host.core.SdpException
 import com.vibelight.host.core.SdpMunger
 import com.vibelight.host.core.StreamHealth
 import com.vibelight.host.core.StreamSettings
+import com.vibelight.host.core.VideoWatchdog
 import org.webrtc.DataChannel
 import org.webrtc.DefaultVideoDecoderFactory
 import org.webrtc.DefaultVideoEncoderFactory
@@ -71,6 +73,12 @@ class AndroidMediaEngine(
         var audioTrack: org.webrtc.AudioTrack? = null
         var videoSender: RtpSender? = null
         var link: ControllerLink? = null
+        var sink: MediaSink? = null
+        var watchdog: VideoWatchdog? = null
+        @Volatile var captureStarted = false
+        @Volatile var nudging = false
+        @Volatile var released = false
+        var polls = 0
         var controlChannel: DataChannel? = null
         var gamepadChannel: DataChannel? = null
         var settings: StreamSettings? = null
@@ -120,7 +128,7 @@ class AndroidMediaEngine(
             override fun onConnectionChange(newState: PeerConnection.PeerConnectionState) {
                 log("Media connection: $newState")
                 when (newState) {
-                    PeerConnection.PeerConnectionState.CONNECTED -> { sink.streaming(); startPolling(state) }
+                    PeerConnection.PeerConnectionState.CONNECTED -> { sink.streaming(); startCapture(state); startPolling(state) }
                     PeerConnection.PeerConnectionState.FAILED, PeerConnection.PeerConnectionState.CLOSED -> sink.failed("The media connection to the TV was lost")
                     else -> Unit
                 }
@@ -143,19 +151,15 @@ class AndroidMediaEngine(
         })
         state = Running(egl, factory, audioModule, peer, capturer, helper, ring)
         state.settings = settings
+        state.sink = sink
         state.health = StreamHealth({ frames, mean, max -> sink.hostStats(frames, mean, max) }, { poor -> sink.connection(poor) })
         try {
-            val (width, height) = captureSize(settings)
             val videoSource = factory.createVideoSource(false)
             state.videoSource = videoSource
             capturer.initialize(helper, context, videoSource.capturerObserver)
-            capturer.startCapture(width, height, settings.fps)
-            // Game sound only if the owner allowed the microphone permission it needs; the stream is valid without it.
-            val projection = capturer.mediaProjection
-            if (Build.VERSION.SDK_INT >= 29 && projection != null) {
-                val capture = PlaybackAudioCapture(projection, ring, log)
-                if (capture.start()) state.audioCapture = capture
-            }
+            // The capture (and the game sound that rides on its projection) starts once the media connection is up, see
+            // startCapture: started earlier, the first frame, the keyframe, leaves while the transport is closed and is lost,
+            // and a still screen draws no second one.
             val constraints = MediaConstraints().apply {
                 for (name in listOf("googEchoCancellation", "googAutoGainControl", "googHighpassFilter", "googNoiseSuppression")) mandatory.add(MediaConstraints.KeyValuePair(name, "false"))
             }
@@ -203,6 +207,7 @@ class AndroidMediaEngine(
     override fun screenChanged() {
         val state = synchronized(lock) { running } ?: return
         val settings = state.settings ?: return
+        if (!state.captureStarted || state.nudging) return
         val (width, height) = captureSize(settings)
         try { state.capturer.changeCaptureFormat(width, height, settings.fps) } catch (error: Exception) { log("Capture could not follow the rotation: ${error.javaClass.simpleName}") }
     }
@@ -219,22 +224,82 @@ class AndroidMediaEngine(
 
     private fun poll(state: Running) {
         val health = state.health ?: return
+        val sink = state.sink ?: return
         try {
             state.peer.getStats { report ->
                 var frames = 0L; var encodeSeconds = 0.0; var sent = 0L; var lost = 0L; var roundTripMs: Double? = null
+                var captured = 0L; var bytes = 0L; var pli = 0L; var width = 0; var height = 0; var encoder: String? = null
                 for (stat in report.statsMap.values) {
                     val members = stat.members
                     val video = members["kind"] == "video" || members["mediaType"] == "video"
                     if (stat.type == "outbound-rtp" && video) {
                         frames = (members["framesEncoded"] as? Number)?.toLong() ?: 0; encodeSeconds = (members["totalEncodeTime"] as? Number)?.toDouble() ?: 0.0
                         sent = (members["packetsSent"] as? Number)?.toLong() ?: 0
+                        bytes = (members["bytesSent"] as? Number)?.toLong() ?: 0; pli = (members["pliCount"] as? Number)?.toLong() ?: 0
+                        width = (members["frameWidth"] as? Number)?.toInt() ?: 0; height = (members["frameHeight"] as? Number)?.toInt() ?: 0
+                        encoder = members["encoderImplementation"] as? String
                     } else if (stat.type == "remote-inbound-rtp" && video) {
                         lost = (members["packetsLost"] as? Number)?.toLong() ?: 0; roundTripMs = (members["roundTripTime"] as? Number)?.toDouble()?.times(1000.0)
+                    } else if (stat.type == "media-source" && video) {
+                        captured = (members["frames"] as? Number)?.toLong() ?: 0
                     }
                 }
                 health.sample(StreamHealth.Sample(frames, encodeSeconds, sent, lost, roundTripMs))
+                val watchdog = state.watchdog ?: return@getStats
+                val sample = VideoWatchdog.Sample(SystemClock.elapsedRealtime(), captured, frames, bytes, pli, width, height, encoder)
+                if (++state.polls % 5 == 1) log(watchdog.describe(sample))
+                when (val action = watchdog.sample(sample)) {
+                    is VideoWatchdog.Action.Nudge -> { log("The screen is made to draw a frame: ${action.why}. ${watchdog.describe(sample)}"); nudge(state) }
+                    is VideoWatchdog.Action.Fail -> { log("${action.message} ${watchdog.describe(sample)}"); sink.failed(action.message) }
+                    VideoWatchdog.Action.None -> Unit
+                }
             }
         } catch (error: Exception) { log("Stats could not be read: ${error.javaClass.simpleName}") }
+    }
+
+    /**
+     * The media connection is up: the screen capture starts, so its first frame meets a ready encoder, and with it the game
+     * sound, which rides on the capture's projection.
+     */
+    private fun startCapture(state: Running) {
+        synchronized(lock) { if (state.released || state.captureStarted) return; state.captureStarted = true }
+        val settings = state.settings ?: return
+        try {
+            val (width, height) = captureSize(settings)
+            state.capturer.startCapture(width, height, settings.fps)
+            log("Screen capture started at ${width}x$height, ${settings.fps} fps")
+            // Game sound only if the owner allowed the microphone permission it needs; the stream is valid without it.
+            val projection = state.capturer.mediaProjection
+            if (Build.VERSION.SDK_INT >= 29 && projection != null) {
+                val capture = PlaybackAudioCapture(projection, state.ring, log)
+                if (capture.start()) state.audioCapture = capture
+            }
+            val watchdog = VideoWatchdog()
+            watchdog.start(SystemClock.elapsedRealtime())
+            state.watchdog = watchdog
+        } catch (error: Exception) {
+            log("The screen capture could not start: ${error.javaClass.simpleName}")
+            state.sink?.failed("The phone's screen capture could not start")
+        }
+    }
+
+    /**
+     * A still screen gives the encoder no frame, so a keyframe the TV asks for never comes. Changing the capture size for a
+     * moment makes the screen draw again (and the encoder start a new keyframe); the size goes back right after.
+     */
+    private fun nudge(state: Running) {
+        val settings = state.settings ?: return
+        synchronized(lock) { if (state.released || !state.captureStarted || state.nudging) return; state.nudging = true }
+        val (width, height) = captureSize(settings)
+        val shorter = if (height > 32) height - 16 else height + 16
+        try {
+            state.capturer.changeCaptureFormat(width, shorter, settings.fps)
+            val back = Runnable {
+                try { if (!state.released) state.capturer.changeCaptureFormat(width, height, settings.fps) } catch (_: Exception) { } finally { state.nudging = false }
+            }
+            val poller = state.poller
+            if (poller != null) poller.schedule(back, 500, java.util.concurrent.TimeUnit.MILLISECONDS) else back.run()
+        } catch (error: Exception) { state.nudging = false; log("The capture size could not be changed: ${error.javaClass.simpleName}") }
     }
 
     private fun createOffer(state: Running, settings: StreamSettings, sink: MediaSink) {
@@ -300,6 +365,7 @@ class AndroidMediaEngine(
     }
 
     private fun release(state: Running) {
+        state.released = true
         try { state.poller?.shutdownNow() } catch (_: Exception) { }
         try { state.audioCapture?.stop() } catch (_: Exception) { }
         try { state.link?.close() } catch (_: Exception) { }

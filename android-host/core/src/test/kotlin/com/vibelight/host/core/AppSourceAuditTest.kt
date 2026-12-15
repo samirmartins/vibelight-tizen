@@ -66,6 +66,37 @@ class AppSourceAuditTest {
         assertTrue("the link answers on the control channel", build.contains("control.send("))
     }
 
+    @Test fun theCaptureStartsOnlyOnceTheMediaConnectionIsUp() {
+        // Started earlier, the first frame (the keyframe) leaves while the transport is closed and is lost; the screen is
+        // often still, no second frame comes, and the TV shows nothing while the sound plays.
+        val build = mediaEngine.substringAfter("private fun build(").substringBefore("private fun captureSize(")
+        assertTrue("build() must not start the capture", !build.contains(".startCapture("))
+        val connected = mediaEngine.substringAfter("PeerConnection.PeerConnectionState.CONNECTED ->").substringBefore("PeerConnection.PeerConnectionState.FAILED")
+        assertTrue("the capture starts when the connection is up", connected.contains("startCapture(state)"))
+        assertTrue(mediaEngine.substringAfter("private fun startCapture(").contains("capturer.startCapture("))
+    }
+
+    @Test fun aRotationBeforeTheCaptureStartsDoesNotTouchTheCapturer() {
+        val rotation = mediaEngine.substringAfter("override fun screenChanged()").substringBefore("/** Once a second")
+        assertTrue(rotation.contains("captureStarted"))
+    }
+
+    @Test fun theWatchdogReadsTheSendersCountersAndActsOnWhatItSays() {
+        val engine = mediaEngine
+        for (part in listOf("VideoWatchdog(", "watchdog.start(", "watchdog.sample(", "VideoWatchdog.Action.Nudge", "VideoWatchdog.Action.Fail", "\"pliCount\"", "\"encoderImplementation\"", "\"media-source\""))
+            assertTrue("the engine does not use $part", engine.contains(part))
+        assertTrue("a failure ends the stream with the watchdog's own words", engine.substringAfter("VideoWatchdog.Action.Fail").take(160).contains("sink.failed("))
+    }
+
+    @Test fun theEnginesLogIsKeptAndShownSoAStreamThatFailsCanBeDiagnosed() {
+        // It was a function that did nothing: a stream with sound and no picture left no trace on the phone or anywhere else.
+        val runtime = appSources.single { it.name == "HostRuntime.kt" }.readText()
+        assertTrue("the engine's log must not be discarded", !runtime.contains("AndroidMediaEngine(app, captureSource, gate) { }"))
+        assertTrue(runtime.contains("fun recordStream("))
+        val screen = appSources.single { it.name == "MainActivity.kt" }.readText()
+        assertTrue(screen.contains("prefs.streamLog") && screen.contains("R.string.last_stream"))
+    }
+
     @Test fun theControllerChannelsAreReleasedWithTheStream() {
         val release = mediaEngine.substringAfter("private fun release(")
         assertTrue(release.contains("state.link?.close()"))

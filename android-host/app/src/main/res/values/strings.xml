@@ -48,6 +48,7 @@
     <string name="error_storage">Private storage is unavailable; no pairing was changed.</string>
     <string name="error_refused">Android did not let the host start: %s</string>
     <string name="last_attempt">Last attempt to start</string>
+    <string name="last_stream">Last stream</string>
     <string name="trace_capture_asked">asked for screen capture</string>
     <string name="trace_capture_allowed">capture allowed</string>
     <string name="trace_capture_denied">capture not allowed</string>

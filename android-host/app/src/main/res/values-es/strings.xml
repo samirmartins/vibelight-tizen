@@ -48,6 +48,7 @@
     <string name="error_storage">El almacenamiento privado no está disponible; no se cambió ningún emparejamiento.</string>
     <string name="error_refused">Android no permitió activar el host: %s</string>
     <string name="last_attempt">Último intento de activar</string>
+    <string name="last_stream">Última transmisión</string>
     <string name="trace_capture_asked">pidió la captura de pantalla</string>
     <string name="trace_capture_allowed">captura permitida</string>
     <string name="trace_capture_denied">captura no permitida</string>
