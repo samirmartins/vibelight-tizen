@@ -65,11 +65,19 @@ class ProjectionGate(private val singleUse: Boolean) {
 object CaptureSize {
     data class Size(val width: Int, val height: Int)
 
-    /** Never larger than the mode, always even (encoders need it), with the screen's own shape. */
+    /**
+     * Never larger than the mode, with the screen's own shape, and in multiples of 16: hardware H.264 encoders differ in the
+     * sizes they accept and the phone has no software one to fall back on, so a size one refuses is a stream with sound and
+     * no picture. The mode's own size is kept as it is (1920x1080 is what every encoder is asked for).
+     */
     fun fit(screenWidth: Int, screenHeight: Int, modeWidth: Int, modeHeight: Int): Size {
         require(screenWidth > 0 && screenHeight > 0 && modeWidth > 0 && modeHeight > 0)
         val scale = minOf(modeWidth.toDouble() / screenWidth, modeHeight.toDouble() / screenHeight)
-        fun even(value: Double) = maxOf(2, (Math.round(value / 2.0) * 2).toInt())
-        return Size(minOf(even(screenWidth * scale), modeWidth), minOf(even(screenHeight * scale), modeHeight))
+        return Size(aligned(screenWidth * scale, modeWidth), aligned(screenHeight * scale, modeHeight))
+    }
+
+    private fun aligned(value: Double, limit: Int): Int {
+        if (Math.round(value) >= limit) return limit
+        return minOf(maxOf(16, (Math.round(value / 16.0) * 16).toInt()), limit)
     }
 }

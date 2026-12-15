@@ -64,14 +64,26 @@ class CaptureTest {
     @Test fun aWideScreenFitsTheModeWithoutStretching() {
         assertEquals(CaptureSize.Size(1920, 864), CaptureSize.fit(2400, 1080, 1920, 1080))
         assertEquals(CaptureSize.Size(1920, 1080), CaptureSize.fit(1920, 1080, 1920, 1080))
-        assertEquals("a portrait screen keeps its shape", CaptureSize.Size(486, 1080), CaptureSize.fit(1080, 2400, 1920, 1080))
-        assertEquals(CaptureSize.Size(1280, 590), CaptureSize.fit(2340, 1080, 1280, 720))
+        assertEquals("a portrait screen keeps its shape", CaptureSize.Size(480, 1080), CaptureSize.fit(1080, 2400, 1920, 1080))
+        assertEquals(CaptureSize.Size(1280, 592), CaptureSize.fit(2340, 1080, 1280, 720))
     }
 
-    @Test fun captureSizesAreEvenAndInsideTheMode() {
-        for ((w, h) in listOf(1081 to 2401, 3200 to 1440, 720 to 1560, 1600 to 720)) for ((mw, mh) in listOf(1920 to 1080, 1280 to 720, 854 to 480)) {
+    @Test fun captureSizesAreInsideTheModeAndAlignedForTheEncoder() {
+        // Hardware H.264 encoders differ in the width and height they accept (some need multiples of 16) and the phone
+        // has no software encoder to fall back on: a size they refuse means a stream with sound and no picture.
+        for ((w, h) in listOf(1081 to 2401, 3200 to 1440, 720 to 1560, 1600 to 720, 1080 to 2400, 1440 to 3120)) for ((mw, mh) in listOf(1920 to 1080, 1280 to 720, 854 to 480)) {
             val size = CaptureSize.fit(w, h, mw, mh)
-            assertTrue("$w x $h in $mw x $mh -> $size", size.width % 2 == 0 && size.height % 2 == 0 && size.width <= mw && size.height <= mh)
+            assertTrue("$w x $h in $mw x $mh -> $size", size.width <= mw && size.height <= mh)
+            assertTrue("width of $size", size.width % 16 == 0 || size.width == mw)
+            assertTrue("height of $size", size.height % 16 == 0 || size.height == mh)
+        }
+    }
+
+    @Test fun theScreensShapeSurvivesTheAlignment() {
+        for ((w, h) in listOf(1080 to 2400, 1440 to 3120, 2400 to 1080, 1600 to 720, 1081 to 2401)) for ((mw, mh) in listOf(1920 to 1080, 1280 to 720)) {
+            val size = CaptureSize.fit(w, h, mw, mh)
+            val error = Math.abs(size.width.toDouble() / size.height - w.toDouble() / h) / (w.toDouble() / h)
+            assertTrue("$w x $h in $mw x $mh -> $size is ${"%.1f".format(error * 100)}% off", error < 0.03)
         }
     }
 }
