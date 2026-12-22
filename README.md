@@ -5,7 +5,7 @@
     <img src="docs/images/vibelight-readme-logo-light.png" alt="VibeLight Tizen logo" width="260">
   </picture>
   <p>
-    <a href="https://github.com/samirmartins/vibelight-tizen/actions/workflows/tests.yml"><img src="https://github.com/samirmartins/vibelight-tizen/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+    <a href="https://github.com/samirmartins/vibelight-tizen/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/samirmartins/vibelight-tizen/ci.yml?label=tests" alt="Tests"></a>
     <img src="https://img.shields.io/badge/coverage-95.2%25-brightgreen" alt="Coverage 95.2%">
     <a href="https://github.com/samirmartins/vibelight-tizen/releases/latest"><img src="https://img.shields.io/github/v/release/samirmartins/vibelight-tizen" alt="Latest release"></a>
     <img src="https://img.shields.io/badge/Tizen-5.5%2B-blue" alt="Tizen 5.5+">
