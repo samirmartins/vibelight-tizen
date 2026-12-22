@@ -73,3 +73,7 @@ android-host/app/build/
 .gradle-cache/
 dist/
 .win-build/
+android-host/core/.gradle/
+android-host/core/build/
+*.apk
+*.AppImage
