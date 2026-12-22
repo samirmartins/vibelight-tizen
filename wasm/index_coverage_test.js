@@ -490,11 +490,21 @@ for (const key of ['#continueAddHost', '#cancelAddHost', '#cancelPairing', '#con
   app.loadUserData();
   await new Promise(r => setTimeout(r, 20));
 
-  // Exercise searchForPcsCard + cancelPcSearchCard
-  if (typeof app.searchForPcsCard === 'function') {
-    app.searchForPcsCard();
-    app.cancelPcSearchCard();
-  }
+  // Exercise searchForPcsCard (complete + cancel)
+  app.isInGame = false;
+  app.searchForPcs = done => { setTimeout(() => done(2), 5); return true; };
+  app.searchForPcsCard();
+  await new Promise(r => setTimeout(r, 20));
+  app.searchForPcs = done => true;
+  app.searchForPcsCard();
+  assert.strictEqual(app.cancelPcSearchCard(), true);
+
+  // Exercise moduleDidLoad host restoration path
+  idbValues.uniqueid = '0123456789ABCDEF';
+  idbValues.cert = { cert: 'CERT', privateKey: 'KEY' };
+  app.startPollingHosts = () => {};
+  app.moduleDidLoad();
+  await new Promise(r => setTimeout(r, 25));
 
   // Exercise addHostDialog: cancel, invalid input, WASM-only success (new & existing host), WASM failure, and WebRTC dual route
   app.addHostDialog();
