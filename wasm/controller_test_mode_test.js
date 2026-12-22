@@ -34,8 +34,13 @@ function fixture() {
     for(const item of items){item.fn(event);if(event.stopped)break;}
     return event;
   }
+  const holdTimers = [];
   const context={console,document,navigator:{getGamepads:()=>[]},isInGame:false,isDialogOpen:false,
-    repeatTimeout:1,navigationTimeout:2,repeatAction:()=>{},clearTimeout(){},Date:{now:()=>1000},
+    repeatTimeout:1,navigationTimeout:2,repeatAction:()=>{},
+    setTimeout(fn){holdTimers.push(fn);return holdTimers.length;},
+    clearTimeout(){holdTimers.length=0;},
+    setInterval(fn){holdTimers.push(fn);return holdTimers.length;},
+    clearInterval(){},Date:{now:()=>1000},
     requestAnimationFrame(){throw Error('no animation frames in the editor');},cancelAnimationFrame(){},
     addEventListener,removeEventListener,localStorage:{getItem:()=>null,setItem(){}},
     openUtilityDialog(){nodes.get('controllerMappingDialog').open=true;context.isDialogOpen=true;},
@@ -46,7 +51,8 @@ function fixture() {
   vm.runInContext(fs.readFileSync('wasm/platform/controller-tuning.js','utf8'),context);
   vm.runInContext(menu,context);
   return {c:context,node:id=>nodes.get(id),open(){context.ControllerMappingMenu.open();},
-    dispatch,listeners:name=>(listeners.get(name)||[]).length};
+    dispatch,listeners:name=>(listeners.get(name)||[]).length,
+    flushTimers(){while(holdTimers.length)holdTimers.shift()();}};
 }
 const f=fixture();f.open();
 const dialog=f.node('controllerMappingDialog');
@@ -184,6 +190,43 @@ assert.strictEqual(f.c.ControllerTuning.get().profiles.xbox.enabled,false,'Xbox 
 f.open();
 assert(f.node('cm-family-nintendo').classList.contains('cm-active'),'reopen remembers the last family');
 assert.strictEqual(f.node('cm-selected').textContent,'B','reopen remembers the last key');
+// Family tab navigation, cm-change/cm-test/cm-analog-row transitions, analog panel moveWithin, reset, and Guide hold exit
+f.c.view.up();
+assert.strictEqual(f.c.document.activeElement.id,'cm-family-nintendo');
+f.c.view.right();
+assert(f.node('cm-family-xbox').classList.contains('cm-active'));
+f.c.view.down();
+f.c.view.down();
+f.c.view.down();
+assert.strictEqual(f.c.document.activeElement.id,'cm-change');
+f.c.view.right();
+assert.strictEqual(f.c.document.activeElement.id,'cm-test');
+f.c.view.down();
+assert.strictEqual(f.c.document.activeElement.id,'cm-analog-row');
+f.c.view.up();
+assert.strictEqual(f.c.document.activeElement.id,'cm-test');
+f.c.view.down();
+f.c.view.left();
+assert.strictEqual(f.c.document.activeElement.id,'cm-reset');
+f.node('cm-reset').onclick();
+// Analog panel navigation (panelControls + moveWithin + up-at-top closes panel)
+['cm-tuning-enabled','cm-deadzone','cm-curve','cm-invert-left','cm-invert-right','cm-swap-sticks','cm-trigger-threshold','cm-analog-back'].forEach((id, i) => {
+  const n = f.node(id);
+  if (n) n.getBoundingClientRect = () => ({ left: 0, right: 100, top: i * 40, bottom: i * 40 + 30 });
+});
+f.node('cm-analog-row').onclick();
+f.c.view.down();
+f.c.view.up();
+f.c.view.up(); // closes analog panel when at top
+assert.strictEqual(f.node('cm-analog-panel').hidden, true);
+// Test mode Guide hold exit via gamepad button 16
+f.node('cm-test').onclick();
+f.dispatch('gamepadinputchanged',{detail:{changes:[{type:'button',index:16,pressed:true}]}});
+f.flushTimers();
+assert.strictEqual(f.node('cm-test-hint').hidden,true,'holding Guide exits test mode');
+// Keydown ArrowRight on window while open
+f.dispatch('keydown',{key:'ArrowRight'});
+f.node('cm-cancel').onclick();
 const art=['controller-ps5.png','controller-switch.png','controller-xbox.png'];
 for(const name of art){const path='wasm/static/res/'+name;assert(fs.statSync(path).size>100000,name+' present');}
 const css=fs.readFileSync('wasm/static/css/controller-mapping.css','utf8');
