@@ -685,6 +685,75 @@ int main()
             require(!lowBridge.lastVideoFrame(),"Diagnostic OFF collected per-frame data");
             callbacks->stop(); callbacks->cleanup();
         }
+        // Cover error, null, HDR non-Main10 and audio loss/diagnostic paths.
+        {
+            RecordingMediaSender errSender;
+            auto badSettings = gateway::defaultStreamSettings(1920, 1080);
+            badSettings.bitrateKbps = 1;
+            bool threw = false;
+            try { gateway::MoonlightMediaBridge invalid(errSender, badSettings, {}); }
+            catch (const std::invalid_argument&) { threw = true; }
+            require(threw, "Invalid StreamSettings must throw");
+
+            std::vector<std::string> logs;
+            auto sdr = gateway::defaultStreamSettings(1920, 1080);
+            gateway::MoonlightMediaBridge bridge(errSender, sdr, [&](const std::string& m) { logs.push_back(m); });
+            auto* vcb = bridge.videoCallbacks();
+            auto* acb = bridge.audioCallbacks();
+            require(vcb->setup(VIDEO_FORMAT_H264, 1920, 1080, 60, nullptr, 0) == -1, "Null video context must fail");
+            require(vcb->submitDecodeUnit(nullptr) == DR_NEED_IDR, "Submit before setup must request IDR");
+            require(vcb->setup(VIDEO_FORMAT_H264, 1920, 1080, 60, &bridge, 0) == 0, "Setup OK");
+            require(vcb->submitDecodeUnit(nullptr) == DR_NEED_IDR, "Submit before start must request IDR");
+            vcb->start();
+            require(vcb->submitDecodeUnit(nullptr) == DR_NEED_IDR, "Null decodeUnit must request IDR");
+            DECODE_UNIT emptyUnit{};
+            emptyUnit.fullLength = 0;
+            require(vcb->submitDecodeUnit(&emptyUnit) == DR_NEED_IDR, "Zero-length decodeUnit must request IDR");
+            require(acb->init(0, nullptr, &bridge, 0) == -1, "Null opusConfig must fail");
+            require(acb->init(0, nullptr, nullptr, 0) == -1, "Null audio context must fail");
+            OPUS_MULTISTREAM_CONFIGURATION opus{};
+            opus.sampleRate = 48000; opus.channelCount = 2; opus.streams = 1; opus.coupledStreams = 1;
+            opus.samplesPerFrame = 480; opus.mapping[0] = 0; opus.mapping[1] = 1;
+            char sample[4]{1, 2, 3, 4};
+            acb->decodeAndPlaySample(sample, 4); // before init/start: ignored
+            require(acb->init(0, &opus, &bridge, 0) == 0, "Audio init OK");
+            acb->start();
+            acb->decodeAndPlaySample(nullptr, 0); // missing interval advances RTP timestamp
+            acb->decodeAndPlaySample(sample, -1); // negative length ignored
+            acb->decodeAndPlaySample(sample, 4);
+            require(errSender.audio.size() == 1 && errSender.audio[0].rtpTimestamp == 480,
+                    "Missing audio interval must advance RTP timestamp by samplesPerFrame");
+            acb->stop(); acb->cleanup();
+            vcb->stop(); vcb->cleanup();
+
+            // Non-Main10 HEVC SPS in HDR mode triggers failHdrValidation callback.
+            RecordingMediaSender hdrSender;
+            auto hdrSettings = gateway::defaultStreamSettings(1920, 1080, gateway::VideoCodec::HEVC);
+            hdrSettings.hdr = true;
+            std::string hdrFailure;
+            gateway::MoonlightMediaBridge hdrBridge(
+                hdrSender, hdrSettings, [&](const std::string& m) { logs.push_back(m); },
+                [&](const std::string& reason) { hdrFailure = reason; });
+            auto* hv = hdrBridge.videoCallbacks();
+            require(hv->setup(VIDEO_FORMAT_H265_MAIN10, 1920, 1080, 60, &hdrBridge, 0) == 0, "HDR HEVC setup OK");
+            hv->start();
+            // Minimal HEVC Main (profile_idc=1, 8-bit 4:2:0) SPS NAL:
+            std::vector<char> main8Sps{
+                0, 0, 0, 1, 0x42, 0x01,
+                0x01, 0x01, 0x60, 0x00, 0x00, 0x03, 0x00, static_cast<char>(0x90),
+                0x00, 0x00, 0x03, 0x00, 0x00, 0x03, 0x00, 0x78,
+                static_cast<char>(0xa0), 0x03, static_cast<char>(0xc0), static_cast<char>(0x80),
+                0x10, static_cast<char>(0xe5), static_cast<char>(0x96), 0x56, 0x69
+            };
+            LENTRY hdrEntry{nullptr, main8Sps.data(), static_cast<int>(main8Sps.size()), BUFFER_TYPE_SPS};
+            DECODE_UNIT hdrUnit{};
+            hdrUnit.frameType = FRAME_TYPE_IDR; hdrUnit.frameNumber = 1; hdrUnit.rtpTimestamp = 90000;
+            hdrUnit.bufferList = &hdrEntry; hdrUnit.fullLength = static_cast<int>(main8Sps.size());
+            hdrUnit.hdrActive = true; hdrUnit.colorspace = COLORSPACE_REC_2020;
+            (void)hv->submitDecodeUnit(&hdrUnit);
+            require(!hdrFailure.empty(), "Non-Main10 HEVC SPS in HDR mode must fail HDR validation");
+            hv->stop(); hv->cleanup();
+        }
         std::cout << "Moonlight media bridge tests passed\n";
         return 0;
     } catch (const std::exception& error) {

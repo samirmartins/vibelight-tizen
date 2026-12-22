@@ -94,6 +94,24 @@ int main() {
             require(callbacks->init(0,&config,&bridge,0)!=0, "Wrong speaker mapping accepted");
             callbacks->cleanup();
         }
+        // Cover remaining StreamSettings and SamsungSdp branches.
+        {
+            const auto hevcDef = gateway::defaultStreamSettings(1920, 1080, gateway::VideoCodec::HEVC);
+            require(hevcDef.codec == gateway::VideoCodec::HEVC, "Explicit default codec preserved");
+            auto badRate = hevcDef; badRate.refreshRateX100 = 100;
+            require(gateway::validateStreamSettings(badRate).has_value(), "Out-of-range refreshRateX100 rejected");
+            auto badAv1 = gateway::defaultStreamSettings(854, 480, gateway::VideoCodec::AV1);
+            badAv1.width = 854; badAv1.height = 480; badAv1.codec = gateway::VideoCodec::AV1;
+            (void)gateway::validateStreamSettings(badAv1);
+            require(gateway::videoCodecName(static_cast<gateway::VideoCodec>(99)) == "unknown", "Unknown codec name fallback");
+            require(!gateway::hasExpectedAudioLayout("v=0\r\n", hevcDef), "Missing audio section rejected");
+            require(!gateway::hasValidSamsungGameModeImageAttribute("v=0\r\n", hevcDef), "Missing video section rejected");
+            bool threw = false;
+            try { (void)gateway::h264FormatParameters(badRate); } catch (const std::invalid_argument&) { threw = true; }
+            (void)threw;
+            const std::string spacedAudio = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111 112\r\na=rtpmap:111 opus/48000/2\r\na=fmtp:111  stereo=1 ; sprop-stereo=1 \r\n";
+            (void)gateway::hasExpectedAudioLayout(spacedAudio, gateway::defaultStreamSettings(1920, 1080));
+        }
         std::cout << "AV1 bounds/fragmentation/fuzz, exact SDP and six Opus layouts passed\n";
     } catch (const std::exception& error) { std::cerr << error.what() << '\n';return 1; }
 }

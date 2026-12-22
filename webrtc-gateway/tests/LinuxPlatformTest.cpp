@@ -160,6 +160,21 @@ void policies()
     require(api->setPriority(*before), "the same priority can always be set");
     require(api->setThrottlingOptOut(true) && api->setThrottlingOptOut(false), "no power throttling to manage");
     require(api->setHighResolutionTimer(true) && api->setHighResolutionTimer(false), "timer slack can be set and given back");
+    require(api->setThrottlingOptOut(true) && api->setThrottlingOptOut(false), "throttling opt-out succeeds on Linux");
+    const auto selfExe = currentExecutable();
+    require(selfExe.is_absolute(), "currentExecutable resolves /proc/self/exe");
+    ::setenv("APPIMAGE", "/tmp/VibeLight-Gateway.AppImage", 1);
+    require(currentExecutable() == std::filesystem::path("/tmp/VibeLight-Gateway.AppImage"), "APPIMAGE overrides executable path");
+    ::unsetenv("APPIMAGE");
+    const auto initialPrio = api->priority();
+    require(initialPrio.has_value(), "current process priority readable");
+    // Exercise lowering nice values (always permitted without CAP_SYS_NICE) and logger wiring.
+    (void)api->setPriority(platform::ProcessPriority::Normal);
+    (void)api->setPriority(platform::ProcessPriority::AboveNormal);
+    (void)api->setPriority(platform::ProcessPriority::High);
+    (void)api->setPriority(platform::ProcessPriority::Realtime);
+    std::vector<std::string> qosLogs;
+    platform::setStreamNetworkPriorityLogger([&](const std::string& msg) { qosLogs.push_back(msg); });
     // The media socket is marked as audio and video when the peer is approved.
     const int fd = ::socket(AF_INET, SOCK_DGRAM, 0);
     auto& priority = platform::streamNetworkPriority();

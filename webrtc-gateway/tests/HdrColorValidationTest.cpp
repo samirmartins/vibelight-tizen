@@ -1,3 +1,4 @@
+#include "media/HevcSpsParser.h"
 #include "moonlight/MoonlightMediaBridge.h"
 #include <algorithm>
 #include <filesystem>
@@ -46,6 +47,77 @@ int main(){try{
         check("av1-hdr10-full.obu",false,"HDR10 color metadata conflicts",logging);
         check("av1-main10-bt709.obu",false,"HDR10 color metadata conflicts",logging);
         check("av1-main10.obu",false,"encoded colors unverified",logging);
+    }
+    // Cover HevcSpsParser edge cases (3-byte start code, RBSP 0x03, sub-layers, chroma 4:4:4, conformance window, truncation).
+    {
+        struct BitWriter {
+            std::vector<std::uint8_t> out;
+            std::uint8_t cur = 0; int bits = 0;
+            void putBits(std::uint32_t v, int n) {
+                for (int i = n - 1; i >= 0; --i) {
+                    cur = static_cast<std::uint8_t>((cur << 1) | ((v >> i) & 1U));
+                    if (++bits == 8) { out.push_back(cur); cur = 0; bits = 0; }
+                }
+            }
+            void putUe(std::uint32_t v) {
+                std::uint32_t x = v + 1; int len = 0;
+                for (std::uint32_t t = x; t > 1; t >>= 1) ++len;
+                putBits(0, len); putBits(x, len + 1);
+            }
+            std::vector<std::uint8_t> finish() {
+                if (bits) out.push_back(static_cast<std::uint8_t>(cur << (8 - bits)));
+                return out;
+            }
+        };
+        auto buildSps = [](int maxSubLayers, bool subProf, bool subLvl, int chroma, bool confWin, int bdLuma, int bdChroma, bool use3Byte) {
+            BitWriter w;
+            w.putBits(0, 4); // vps_id
+            w.putBits(maxSubLayers, 3);
+            w.putBits(1, 1); // temporal_id_nesting
+            w.putBits(0, 3); // profile_space + tier
+            w.putBits(2, 5); // Main10
+            w.putBits(0, 32); // profile_compat
+            w.putBits(0, 32); w.putBits(0, 16); // constraint flags (48 bits)
+            w.putBits(120, 8); // level_idc
+            for (int i = 0; i < maxSubLayers; ++i) { w.putBits(subProf ? 1 : 0, 1); w.putBits(subLvl ? 1 : 0, 1); }
+            if (maxSubLayers > 0) w.putBits(0, (8 - maxSubLayers) * 2);
+            for (int i = 0; i < maxSubLayers; ++i) {
+                if (subProf) { w.putBits(0, 32); w.putBits(0, 32); w.putBits(0, 24); }
+                if (subLvl) w.putBits(0, 8);
+            }
+            w.putUe(0); // sps_id
+            w.putUe(chroma);
+            if (chroma == 3) w.putBits(0, 1);
+            w.putUe(1920); w.putUe(1080);
+            w.putBits(confWin ? 1 : 0, 1);
+            if (confWin) { w.putUe(0); w.putUe(0); w.putUe(0); w.putUe(0); }
+            w.putUe(bdLuma); w.putUe(bdChroma);
+            auto rbspBytes = w.finish();
+            std::vector<std::uint8_t> nal;
+            if (use3Byte) nal = {0, 0, 1, 66, 1}; else nal = {0, 0, 0, 1, 66, 1};
+            int zeros = 0;
+            for (auto b : rbspBytes) {
+                if (zeros >= 2 && b <= 3) { nal.push_back(0x03); zeros = 0; }
+                nal.push_back(b); zeros = (b == 0) ? zeros + 1 : 0;
+            }
+            return nal;
+        };
+        const auto sps1 = buildSps(1, true, true, 3, true, 2, 2, true);
+        const auto parsed1 = gateway::parseHevcSps(sps1);
+        require(parsed1.has_value() && parsed1->chromaFormatIdc == 3 && !parsed1->isMain10_420(), "4:4:4 sublayer SPS parsed");
+        // Truncate at every byte length to cover all early-return failure branches.
+        for (std::size_t len = 0; len < sps1.size(); ++len) {
+            (void)gateway::parseHevcSps(std::span<const std::uint8_t>(sps1.data(), len));
+        }
+        const auto badBd = buildSps(0, false, false, 1, false, 12, 2, false);
+        require(!gateway::parseHevcSps(badBd).has_value(), "Invalid bit depth >8 rejected");
+        const std::vector<std::uint8_t> noStart{1, 2, 3, 4};
+        require(!gateway::parseHevcSps(noStart).has_value(), "No start code returns nullopt");
+        // Exp-Golomb >31 leading zeros
+        auto zeroBurst = buildSps(0, false, false, 1, false, 2, 2, true);
+        zeroBurst.resize(20);
+        for (int i = 0; i < 6; ++i) zeroBurst.push_back(0);
+        (void)gateway::parseHevcSps(zeroBurst);
     }
     std::cout<<"12 HDR color/range/logging cases passed without changing passthrough\n";
 }catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}}

@@ -727,6 +727,59 @@ void testTuningTextAndHighResolutionScroll()
                     && recorder.highRes[1] == std::pair<std::int16_t, std::int16_t>(0, -240),
                 "High-resolution scroll axes were not forwarded correctly");
     }
+
+    // Cover standard wheel, keyboard repeat/bounds, text rejection, pointer bounds and constructor validation.
+    bool ctorThrew = false;
+    try {
+        gateway::moonlight::MoonlightInputApi emptyApi{};
+        gateway::moonlight::MoonlightInputBridge bad({}, emptyApi, {});
+    } catch (const std::invalid_argument&) { ctorThrew = true; }
+    require(ctorThrew, "Null input API callbacks must throw");
+    require(!bridge.handleControlMessage(std::string(70000, ' ')), "Oversized control message must be rejected");
+    require(bridge.handleControlMessage(Json{{"v", 2U}, {"type", "wheel"}, {"x", 2}, {"y", -3}}.dump()),
+            "Valid wheel scroll accepted");
+    require(!bridge.handleControlMessage(Json{{"v", 2U}, {"type", "wheel"}, {"x", 200}, {"y", 0}}.dump()),
+            "Out-of-range wheel scroll rejected");
+    require(!bridge.handleControlMessage(Json{{"v", 2U}, {"type", "wheel"}, {"x", 1.5}, {"y", 0}}.dump()),
+            "Fractional wheel scroll rejected");
+    require(!bridge.handleControlMessage(Json{{"v", 2U}, {"type", "keyboard"}, {"key", 0}, {"modifiers", 0}, {"pressed", true}}.dump()),
+            "Key 0 rejected");
+    require(!bridge.handleControlMessage(Json{{"v", 2U}, {"type", "keyboard"}, {"key", 65}, {"modifiers", 99}, {"pressed", true}}.dump()),
+            "Invalid modifiers rejected");
+    require(!bridge.handleControlMessage(Json{{"v", 2U}, {"type", "keyboard"}, {"key", 65}, {"modifiers", 0}, {"pressed", true}, {"repeat", true}}.dump()),
+            "Repeat on unheld key rejected");
+    require(bridge.handleControlMessage(Json{{"v", 2U}, {"type", "keyboard"}, {"key", 65}, {"modifiers", 0}, {"pressed", true}}.dump()),
+            "Key press accepted");
+    require(bridge.handleControlMessage(Json{{"v", 2U}, {"type", "keyboard"}, {"key", 65}, {"modifiers", 0}, {"pressed", true}}.dump()),
+            "Duplicate key press idempotent");
+    require(bridge.handleControlMessage(Json{{"v", 2U}, {"type", "keyboard"}, {"key", 65}, {"modifiers", 0}, {"pressed", true}, {"repeat", true}}.dump()),
+            "Valid key repeat accepted");
+    require(bridge.handleControlMessage(Json{{"v", 2U}, {"type", "keyboard"}, {"key", 65}, {"modifiers", 0}, {"pressed", false}}.dump()),
+            "Key release accepted");
+    require(!bridge.handleControlMessage(Json{{"v", 2U}, {"type", "text"}, {"text", ""}}.dump()),
+            "Empty text rejected");
+    require(!bridge.handleControlMessage(Json{{"v", 2U}, {"type", "text"}, {"text", std::string(4097, 'a')}}.dump()),
+            "Overlong text rejected");
+    require(!bridge.handleControlMessage(Json{{"v", 2U}, {"type", "pointer"}, {"x", 40000}, {"y", 0}, {"buttons", 0}}.dump()),
+            "Pointer overflow rejected");
+    require(!bridge.handleControlMessage(Json{{"v", 2U}, {"type", "gamepad-connected"}, {"controllerId", 1}, {"id", 123}, {"mapping", "standard"}}.dump()),
+            "Non-string gamepad id rejected");
+    require(!bridge.handleControlMessage(Json{{"v", 2U}, {"type", "gamepad-connected"}, {"controllerId", 1}, {"id", "pad"}, {"mapping", "standard"}, {"buttons", 100}, {"axes", 4}}.dump()),
+            "Excess gamepad buttons rejected");
+    require(!bridge.handleControlMessage("not json"), "Invalid JSON rejected");
+    require(!bridge.handleControlMessage(Json{{"v", 2U}, {"type", "unknown-ctrl"}}.dump()), "Unknown control type rejected");
+    require(bridge.handleControlMessage(Json{{"v", 2U}, {"type", "gamepad-connected"}, {"controllerId", 7}, {"id", "DualSense"}, {"mapping", "standard"}, {"buttons", 17}, {"axes", 4}, {"dualRumble", true}, {"triggerRumble", true}}.dump()),
+            "Trigger rumble controller accepted");
+    require(bridge.handleControlMessage(Json{{"v", 2U}, {"type", "gamepad-connected"}, {"controllerId", 7}, {"id", "DualSense"}, {"mapping", "standard"}, {"buttons", 17}, {"axes", 4}}.dump()),
+            "Reconnecting same controllerId replaces old slot");
+    require(bridge.handleControlMessage(Json{{"v", 2U}, {"type", "gamepad-disconnected"}, {"controllerId", 7}}.dump()),
+            "Disconnecting controller accepted");
+    require(!bridge.handleControlMessage(Json{{"v", 2U}, {"type", "gamepad-disconnected"}, {"controllerId", 999}}.dump()),
+            "Disconnecting unknown controller rejected");
+    require(!bridge.handleGamepadMessage("not json"), "Invalid JSON gamepad message rejected");
+    require(!bridge.handleGamepadMessage(std::string(70000, ' ')), "Oversized gamepad message rejected");
+    require(!bridge.handleGamepadMessage(Json{{"v", 2U}, {"type", "gamepad-state"}, {"controllerId", 999}}.dump()),
+            "Unknown controllerId gamepad-state rejected");
 }
 
 } // namespace

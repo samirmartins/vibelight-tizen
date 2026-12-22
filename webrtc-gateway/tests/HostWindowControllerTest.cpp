@@ -405,6 +405,34 @@ int main() {
             Rig idle(stopped);
             idle.controller->endSession();
             require(idle.platform.count("quit") == 1 && idle.actions.empty(), "a stopped gateway just quits");
+
+            // Cover submit(HostEdit / RenameEdit), Recover confirmation, and StepButton actions.
+            Rig submitRig(ready());
+            submitRig.controller->submit(HostEdit, "192.0.2.50");
+            require(submitRig.actions.size() == 1 && submitRig.actions[0].first == HostAction::SaveHost, "submit(HostEdit) saves host");
+            submitRig.controller->command(RowRename);
+            submitRig.controller->submit(RenameEdit, "Living Room TV");
+            require(submitRig.actions.back().first == HostAction::RenameTv, "submit(RenameEdit) saves TV name");
+
+            Rig recRig(stopped);
+            recRig.platform.answer = true;
+            recRig.controller->command(Recover);
+            require(recRig.actions.size() == 1 && recRig.actions[0].first == HostAction::RecoverSetup, "Recover runs after confirmation");
+
+            auto pairView = ready();
+            pairView.sunshineState = "Pairing needed";
+            pairView.devices.clear();
+            Rig stepRig(pairView);
+            stepRig.controller->command(StepButton);
+            require(stepRig.actions.back().first == HostAction::PairSunshine, "StepButton[0] triggers PairSunshine");
+            stepRig.controller->command(StepButton + 1);
+            require(stepRig.actions.back().first == HostAction::OpenTv, "StepButton[1] triggers OpenTv");
+
+            auto checkView = ready();
+            checkView.sunshineState = "Check connection";
+            Rig checkRig(checkView);
+            checkRig.controller->command(StepButton);
+            require(checkRig.actions.back().first == HostAction::TestSunshine, "StepButton[0] triggers TestSunshine when unreachable");
         }
         std::cout << "HostWindowControllerTest: shown state, presses, queue, polling, exit and the Windows/Linux differences behave like the Windows window\n";
     } catch (const std::exception& error) {

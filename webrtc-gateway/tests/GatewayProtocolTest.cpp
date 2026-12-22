@@ -574,6 +574,95 @@ int main()
                     && host.at("processingMeanMs") == 7.3 && host.at("processingMaxMs") == 12.0 && host.size() == 5,
                 "Host stats must carry frames and the mean/max PC processing time in 0.1 ms");
 
+        // Cover remaining protocol parsers, validation errors, and response makers.
+        const auto expectProtocolError = [](std::string_view payload, std::string_view expectedCode) {
+            bool threw = false;
+            try {
+                (void)gateway::protocol::parseClientMessage(payload);
+            } catch (const gateway::protocol::ProtocolError& error) {
+                threw = (error.code() == expectedCode);
+            }
+            require(threw, "Expected ProtocolError code");
+        };
+        expectProtocolError("{bad json", "invalid-json");
+        expectProtocolError(R"({"version":2,"type":"get-apps"})", "unsupported-version");
+        expectProtocolError(R"({"version":1,"type":"unknown-type"})", "unsupported-message");
+        expectProtocolError(R"({"version":1,"type":"answer","sdp":"v=0"})", "invalid-message");
+        expectProtocolError(R"({"version":1,"type":"answer","sessionId":0,"sdp":"v=0"})", "invalid-message");
+        expectProtocolError(R"({"version":1,"type":"answer","sessionId":-1,"sdp":"v=0"})", "invalid-message");
+        expectProtocolError(R"({"version":1,"type":"candidate","sessionId":0,"candidate":"c","mid":"0"})", "invalid-message");
+        expectProtocolError(R"({"version":1,"type":"switch-session","appId":123})", "invalid-message");
+        expectProtocolError(R"({"version":1,"type":"switch-session","appId":""})", "invalid-message");
+        expectProtocolError(R"({"version":1,"type":"start-session","appId":123})", "invalid-message");
+        expectProtocolError(R"({"version":1,"type":"start-session","appId":""})", "invalid-message");
+        expectProtocolError(R"({"version":1,"type":"get-app-artwork","appId":7})", "invalid-message");
+        expectProtocolError(R"({"version":1,"type":"get-app-artwork","appId":""})", "invalid-message");
+        expectProtocolError(R"({"version":1,"type":"get-app-artwork","appId":"7","requestId":0})", "invalid-message");
+        expectProtocolError(R"({"version":1,"type":"get-app-artwork","appId":"7","sourceId":123})", "invalid-message");
+        expectProtocolError(R"({"version":1,"type":"get-app-artwork","appId":"7","sourceId":""})", "invalid-message");
+        expectProtocolError(
+            R"({"version":1,"type":"start-session","appId":"1","video":{"width":1920,"height":1080,"fps":60,"codec":"h264","bitrateKbps":-9999999999999,"hdr":false},"audio":{"channels":2}})",
+            "unsupported-settings");
+        expectProtocolError(
+            R"({"version":1,"type":"start-session","appId":"1","video":{"width":1920,"height":1080,"fps":60,"codec":"h264","bitrateKbps":9999999999999,"hdr":false},"audio":{"channels":2}})",
+            "unsupported-settings");
+        expectProtocolError(
+            R"({"version":1,"type":"start-session","appId":"1","video":{"width":1920,"height":1080,"fps":60,"codec":"h264","bitrateKbps":20000,"hdr":false,"refreshRateX100":100},"audio":{"channels":2}})",
+            "unsupported-settings");
+        expectProtocolError(
+            R"({"version":1,"type":"start-session","appId":"1","video":"bad","audio":{"channels":2}})",
+            "invalid-message");
+        expectProtocolError(
+            R"({"version":1,"type":"start-session","appId":"1","video":{"width":1920,"height":1080,"fps":60,"codec":"vp8","bitrateKbps":20000,"hdr":false},"audio":{"channels":2}})",
+            "unsupported-settings");
+
+        const auto ans = gateway::protocol::parseClientMessage(R"({"version":1,"type":"answer","sessionId":42,"sdp":"v=0\r\n"})");
+        require(std::get<gateway::protocol::AnswerMessage>(ans.payload).sessionId == 42, "Answer parsed");
+        const auto cand = gateway::protocol::parseClientMessage(R"({"version":1,"type":"candidate","sessionId":42,"candidate":"a=candidate:1","mid":"0"})");
+        require(std::get<gateway::protocol::CandidateMessage>(cand.payload).mid == "0", "Candidate parsed");
+        const auto stopReq = gateway::protocol::parseClientMessage(R"({"version":1,"type":"stop-session"})");
+        require(std::holds_alternative<gateway::protocol::StopSessionRequest>(stopReq.payload), "StopSession parsed");
+        const auto stopHostReq = gateway::protocol::parseClientMessage(R"({"version":1,"type":"stop-host-session"})");
+        require(std::holds_alternative<gateway::protocol::StopHostSessionRequest>(stopHostReq.payload), "StopHostSession parsed");
+        const auto resumeReq = gateway::protocol::parseClientMessage(
+            R"({"version":1,"type":"resume-session","appId":"1","video":{"width":1920,"height":1080,"fps":60,"codec":"h264","bitrateKbps":20000,"hdr":false,"refreshRateX100":5994},"audio":{"channels":2}})");
+        require(std::holds_alternative<gateway::protocol::ResumeSessionRequest>(resumeReq.payload), "ResumeSession parsed");
+        const auto switchReq = gateway::protocol::parseClientMessage(
+            R"({"version":1,"type":"switch-session","appId":"2","video":{"width":1920,"height":1080,"fps":60,"codec":"h264","bitrateKbps":20000,"hdr":false},"audio":{"channels":2}})");
+        require(std::get<gateway::protocol::SwitchSessionRequest>(switchReq.payload).appId == "2", "SwitchSession parsed");
+
+        auto fullSettings = gateway::defaultStreamSettings(1920, 1080);
+        fullSettings.refreshRateX100 = 5994;
+        const auto sessStatus = gateway::protocol::makeSessionStatus("streaming", 7, fullSettings, "active");
+        require(sessStatus.at("sessionId") == 7 && sessStatus.at("video").at("refreshRateX100") == 5994
+                    && sessStatus.at("message") == "active",
+                "Session status carries settings and detail");
+        const auto hostSess = gateway::protocol::makeHostSessionStatus("stopping", "1", "2", "closing");
+        require(hostSess.at("runningAppId") == "1" && hostSess.at("targetAppId") == "2" && hostSess.at("message") == "closing",
+                "Host session status carries all optional fields");
+        const auto appsMsg = gateway::protocol::makeApps({{"1", "Game", true, false}}, "src-1");
+        require(appsMsg.at("sourceId") == "src-1" && appsMsg.at("apps").size() == 1, "Apps carries sourceId");
+        const auto artOk = gateway::protocol::makeAppArtwork("1", true, "image/png", "AAAA");
+        require(artOk.at("available") == true && artOk.at("data") == "AAAA", "Available artwork carries data");
+        const auto authNamed = gateway::protocol::makeAuthenticationRequired("0123", "MyPC");
+        require(authNamed.at("name") == "MyPC", "Valid host name included");
+        const auto authCtrl = gateway::protocol::makeAuthenticationRequired("0123", "Bad\nName");
+        require(!authCtrl.contains("name"), "Control chars omitted from host name");
+        const auto errMsg = gateway::protocol::makeError("start-session", "failed", "boom");
+        require(errMsg.at("code") == "failed", "Error message built");
+        const auto offMsg = gateway::protocol::makeOffer(9, "v=0");
+        require(offMsg.at("sessionId") == 9, "Offer message built");
+        const auto candMsg = gateway::protocol::makeCandidate(9, "c", "0");
+        require(candMsg.at("mid") == "0", "Candidate message built");
+        gateway::protocol::GatewayStatus macStatus;
+        macStatus.hostMac = "02:00:00:00:00:01";
+        require(gateway::protocol::makeGatewayStatus(macStatus).at("hostMac") == "02:00:00:00:00:01",
+                "Gateway status includes hostMac when set");
+        const auto artReq = gateway::protocol::parseClientMessage(
+            R"({"version":1,"type":"get-app-artwork","appId":"7","requestId":12,"sourceId":"src-1"})");
+        require(std::get<gateway::protocol::GetAppArtworkRequest>(artReq.payload).requestId == 12u,
+                "Valid artwork requestId parsed");
+
         std::cout << "Gateway protocol tests passed\n";
         return 0;
     } catch (const std::exception& error) {
