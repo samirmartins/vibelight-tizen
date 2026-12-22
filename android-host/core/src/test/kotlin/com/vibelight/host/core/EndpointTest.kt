@@ -363,4 +363,38 @@ class EndpointTest {
             }
         }
     }
+
+    @Test fun singleMessageArtworkRuntimeFailureStopActiveStreamAndCloseAll() {
+        val r = rig(); val credential = r.pairTv()
+        assertEquals("idle", r.endpoint.state())
+        r.ready(credential).use { c ->
+            // Single-message artwork without requestId
+            c.send("""{"version":1,"type":"get-app-artwork","appId":"com.game"}""")
+            val art = c.receiveJson()!!
+            assertEquals("app-artwork", art.getString("type"))
+            assertTrue(art.getBoolean("available"))
+            assertTrue(art.getString("data").isNotEmpty())
+
+            // Start stream -> sink.failed() clears session and sends error
+            c.send(start("1")); repeat(4) { c.receiveJson() }
+            r.media.sink!!.failed("encoder lost")
+            val err = c.receiveJson()!!
+            assertEquals("error", err.getString("state"))
+            assertEquals("encoder lost", err.getString("message"))
+            assertEquals("idle", r.endpoint.state())
+
+            // Start again -> stopActiveStream() stops it cleanly
+            c.send(start("1")); repeat(4) { c.receiveJson() }
+            r.endpoint.stopActiveStream()
+            val idle = c.receiveJson()!!
+            assertEquals("idle", idle.getString("state"))
+            assertEquals("idle", r.endpoint.state())
+
+            // Start again -> closeAll() stops media and closes the socket
+            c.send(start("1")); repeat(4) { c.receiveJson() }
+            r.endpoint.closeAll()
+            assertTrue(c.closedWithin(2000))
+            assertEquals("idle", r.endpoint.state())
+        }
+    }
 }
