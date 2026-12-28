@@ -9,7 +9,9 @@
       "path": "moonlight-common-c",
       "include": [], "exclude": ["enet", "nanors"],
       "fileCount": 43,
-      "manifestSha256": "47ef51bfec0a6330bb95d8b4a00c93b9d44ef608562e9e2fbebad56e71a76ef7"
+      "manifestSha256": "47ef51bfec0a6330bb95d8b4a00c93b9d44ef608562e9e2fbebad56e71a76ef7",
+      "checkoutManifestSha256": "a80ba0ed5dff956916057d20ba5f00a99ed198a01cbd8a26d89eccd2698c536a",
+      "checkoutManifestNote": "Inherited reviewed AudioStream.c adaptation from the frozen prototype import; no media source changed by this packaging fix."
     },
     {
       "name": "enet",
@@ -17,7 +19,9 @@
       "commit": "aca87840b57f045a1f7f9299e4b1b9b8e2a5e2f1",
       "path": "moonlight-common-c/enet",
       "include": [], "exclude": [], "fileCount": 38,
-      "manifestSha256": "418bb50957c4eaf6c2f2f0739d6db2f61429043c5a5c7fb01ac64ee4c8c6e2f3"
+      "manifestSha256": "418bb50957c4eaf6c2f2f0739d6db2f61429043c5a5c7fb01ac64ee4c8c6e2f3",
+      "checkoutManifestSha256": "4ad79c33a7b0636ad24f083ebc576ae6a196c1e75bfd1b387fe0a73255d25eb1",
+      "checkoutManifestNote": "The inherited enet.dsp text file has LF instead of the original CRLF line endings."
     },
     {
       "name": "nanors",

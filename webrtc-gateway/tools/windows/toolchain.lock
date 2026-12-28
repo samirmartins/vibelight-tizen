@@ -1,0 +1,10 @@
+binutils-mingw-w64-x86-64=2.41.90.20240122-1ubuntu1+11.4
+ca-certificates=20260816ubuntu0.24.04.1
+cmake=3.28.3-1build7
+g++-mingw-w64-x86-64-posix=13.2.0-6ubuntu1+26.1
+gcc-mingw-w64-x86-64-posix=13.2.0-6ubuntu1+26.1
+make=4.3-4.1build2
+mingw-w64-x86-64-dev=11.0.1-3build1
+perl=5.38.2-3.2ubuntu0.6
+pkg-config=1.8.1-2build1
+python3=3.12.3-0ubuntu2.1

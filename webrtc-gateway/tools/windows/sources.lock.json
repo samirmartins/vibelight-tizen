@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "components": [
+    {"name":"openssl", "repository":"https://github.com/openssl/openssl.git", "commit":"45e844fa2a14ec92d146bd8f5778ac130b6625fb", "version":"3.5.9", "fileCount":5779, "manifestSha256":"11e6bca73f41964f66cae0afded6fb9e095db09ab1b382235b9ccf718b95b891"},
+    {"name":"curl", "repository":"https://github.com/curl/curl.git", "commit":"3163ec065643ba20709f190111f42c3e1fe95273", "version":"8.23.0", "fileCount":4581, "manifestSha256":"3642c65704642b341661ecdf32cf4380628c265e3cba35b26d774aa889c4493b"},
+    {"name":"pugixml", "repository":"https://github.com/zeux/pugixml.git", "commit":"c8033ce9d039e7f9d134877c363397b3cfe20816", "version":"1.16", "fileCount":191, "manifestSha256":"56dda3e9170b0b6e74ccdfc38e953c2fafff4cc5b86ce7bd05399eb492874e31"},
+    {"name":"libdatachannel", "repository":"https://github.com/paullouisageneau/libdatachannel.git", "commit":"443f6934d9007eb7076ab7825ba330f355fcbead", "version":"0.24.5", "fileCount":2763, "manifestSha256":"9baf229a572944db2cfda77db27448844c0412e25ccc9145b9611f944522bfa1", "exclude":["deps/libjuice","deps/libsrtp","deps/plog","deps/usrsctp"]},
+    {"name":"libjuice", "repository":"https://github.com/paullouisageneau/libjuice.git", "commit":"3c40a3545b6b1b62c7adee7f8f2bd58aa290afd6", "parent":"libdatachannel", "subdirectory":"deps/libjuice", "fileCount":81, "manifestSha256":"b723b677ab0aa33da3045011086c2b891e8d7268bb4ffc268401f938d3d81857"},
+    {"name":"libsrtp", "repository":"https://github.com/cisco/libsrtp.git", "commit":"24b3bf8f19b6f5ab4cd2bcceb4f4064efca86fd5", "parent":"libdatachannel", "subdirectory":"deps/libsrtp", "fileCount":2387, "manifestSha256":"af96dcea6c6f76c2120a39c9156cb2ada6f14ddb700a18c8f6256fc7473af03f"},
+    {"name":"plog", "repository":"https://github.com/SergiusTheBest/plog.git", "commit":"94899e0b926ac1b0f4750bfbd495167b4a6ae9ef", "parent":"libdatachannel", "subdirectory":"deps/plog", "fileCount":136, "manifestSha256":"467567e58514fbf367d9d230d5acff16747f23d14a47d22719badbe85253aaae"},
+    {"name":"usrsctp", "repository":"https://github.com/paullouisageneau/usrsctp.git", "commit":"fec583d54493f879d2ae44a743423bf8a04371ab", "parent":"libdatachannel", "subdirectory":"deps/usrsctp", "fileCount":269, "manifestSha256":"fb469bc810aec8a6929df578f5310d0b43e8d60055e3e5aa6d3c92f8a6d6f3dc"}
+  ]
+}
