@@ -122,7 +122,7 @@ var WebRtcSession = (function() {
       if (!current.controller.disconnect()) finish('stopped');
     }
 
-    return { start: start, stop: stop, active: function() { return !!run; } };
+    return { start: start, stop: stop, suspend: function() { finish('hidden'); }, active: function() { return !!run; } };
   }
 
   return { create: create, settingsFrom: settingsFrom, problemWith: problemWith, controllerStorage: controllerStorage };

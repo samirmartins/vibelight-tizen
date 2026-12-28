@@ -25,6 +25,15 @@ function scenarios() {
     const size=f.log.length;f.visibility(false);assert.strictEqual(f.log.length,size);
     f.c.ConsoleLibrary.suspend();assert.strictEqual(f.timers.size,0);
    }
+   // External sessions own their own media, socket and teardown, never the native player.
+   f=fixture(); f.host.external=true; f.c.isInGame=true; let rtcStops=0,nativeStops=0;
+   f.c.Module.stopStream=()=>nativeStops++;
+   f.c.WebRtcBridge={streamActive:()=>true,suspendWebRtcStream:()=>{rtcStops++;f.c.AppLifecycle.deferMenu(f.host);}};
+   f.visibility(true); assert.strictEqual(rtcStops,1,'stop external stream before JS can freeze');
+   assert(!f.log.includes('menu'));
+   f.visibility(false);await f.flush();
+   assert.strictEqual(nativeStops,0);assert.strictEqual(f.log.filter(x=>x==='menu').length,1);
+   f.c.ConsoleLibrary.suspend();
    // Native capture may deliver termination before the JS visibility listener.
    f=fixture();f.c.isInGame=true;f.c.document.hidden=true;
    assert(f.c.AppLifecycle.deferMenu(f.host));f.visibility(true);f.visibility(false);await f.flush();

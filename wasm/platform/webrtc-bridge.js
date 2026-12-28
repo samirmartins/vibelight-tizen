@@ -649,6 +649,7 @@ var WebRtcBridge = (function() {
   function leaveStreamScreen(host) {
     var video = el('webrtcVideo');
     if (video) video.hidden = true;
+    if (typeof AppLifecycle !== 'undefined' && AppLifecycle.deferMenu(host)) return;
     isInGame = false;
     if (typeof showAppsMode === 'function') showAppsMode();
     return typeof showApps === 'function' ? showApps(host) : ConsoleLibrary.open(host);
@@ -717,6 +718,7 @@ var WebRtcBridge = (function() {
     applySettingsModeBadges: applySettingsModeBadges,
     bindBadge: bindBadge,
     stopWebRtcStream: stopWebRtcStream,
+    suspendWebRtcStream: function() { if (session) session.suspend(); },
     streamActive: function() { return !!session && session.active(); },
     discoverGateways: discoverGateways,
     cancelDiscovery: cancelDiscovery,

@@ -55,6 +55,7 @@ var AppLifecycle = (function() {
       if (typeof StreamSession !== 'undefined') StreamSession.reset();
       if (typeof api !== 'undefined' && api && api._quitOperation) api._quitOperation.cancel();
       if (isInGame && api) returnHost = api;
+      if (typeof WebRtcBridge !== 'undefined' && WebRtcBridge.streamActive()) WebRtcBridge.suspendWebRtcStream();
       restoreHostPolling = typeof hostPollScopes !== 'undefined' && Object.keys(hostPollScopes).length > 0;
       // Invalidate menu work and pending user-launch continuations before JS
       // is frozen. Native visibility handling owns idempotent stream teardown.
@@ -79,7 +80,9 @@ var AppLifecycle = (function() {
       // stopStream is idempotent; no host quit/launch/resume/WoL is requested.
       returning = true;
       try {
-        if (typeof Module !== 'undefined' && typeof Module.stopStream === 'function') Module.stopStream();
+        if (host.external === true) {
+          if (typeof WebRtcBridge !== 'undefined' && WebRtcBridge.streamActive()) WebRtcBridge.suspendWebRtcStream();
+        } else if (typeof Module !== 'undefined' && typeof Module.stopStream === 'function') Module.stopStream();
       } catch (e) { console.warn('Client disconnect could not be completed.'); }
       finally { returning = false; returnHost = null; }
       isInGame = false;
