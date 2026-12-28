@@ -17,10 +17,12 @@ var TransportRouter = (function() {
     if (!badge) return;
     if (!activeHost) {
       badge.hidden = true;
+      badge.disabled = true;
       badge.classList.remove('transport-badge-switchable');
       return;
     }
     badge.hidden = false;
+    badge.disabled = !activeHost.canSwitch;
     badge.setAttribute('data-transport', activeTransport);
     badge.classList.toggle('transport-badge-switchable', !!activeHost.canSwitch);
     if (label) {

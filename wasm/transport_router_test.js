@@ -8,7 +8,7 @@ const routerPath = path.resolve(__dirname, 'platform/transport-router.js');
 assert(fs.existsSync(routerPath), 'transport-router.js must exist');
 
 const html = fs.readFileSync(path.resolve(__dirname, 'index.html'), 'utf8');
-assert(html.includes('id="transportBadge"'), 'index.html must include #transportBadge in #main-header');
+assert(/<button[^>]+id="transportBadge"[^>]+disabled/.test(html), 'transport badge must be a disabled-by-default button');
 assert(html.includes('id="webrtcVideo"'), 'index.html must include hidden #webrtcVideo element');
 assert(html.includes('static/css/webrtc-ui.css'), 'index.html must link webrtc-ui.css');
 
@@ -48,6 +48,7 @@ assert.strictEqual(router.current(), 'wasm', 'default transport is wasm');
 // Single-transport WASM host: informative badge, not switchable
 router.setHost({ id: 'h1', defaultTransport: 'wasm', canSwitch: false });
 assert.strictEqual(badge.hidden, false);
+assert.strictEqual(badge.disabled, true);
 assert.strictEqual(badge.getAttribute('data-transport'), 'wasm');
 assert.strictEqual(badgeLabel.textContent, 'WASM');
 assert.strictEqual(badge.classList.contains('transport-badge-switchable'), false);
@@ -55,6 +56,7 @@ assert.strictEqual(badge.classList.contains('transport-badge-switchable'), false
 // Dual-sync host: switchable, and the badge follows the transport the Library was opened with
 router.setHost({ id: 'h2', defaultTransport: 'wasm', canSwitch: true });
 assert.strictEqual(badge.classList.contains('transport-badge-switchable'), true);
+assert.strictEqual(badge.disabled, false);
 router.setHost({ id: 'h2', defaultTransport: 'wasm', canSwitch: true }, 'webrtc');
 assert.strictEqual(router.current(), 'webrtc');
 assert.strictEqual(badge.getAttribute('data-transport'), 'webrtc');
@@ -63,6 +65,7 @@ assert.strictEqual(badgeLabel.textContent, 'WebRTC');
 // Clearing host hides badge and keeps video hidden
 router.clearHost();
 assert.strictEqual(badge.hidden, true);
+assert.strictEqual(badge.disabled, true);
 assert.strictEqual(video.hidden, true);
 
 console.log('transport_router_test: WASM default, the badge follows the transport and is cleared with the host PASS');

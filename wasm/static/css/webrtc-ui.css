@@ -13,6 +13,13 @@
   background: rgba(255, 255, 255, 0.08);
   color: inherit;
   vertical-align: middle;
+  font-family: inherit;
+  line-height: inherit;
+}
+
+.transport-badge:disabled {
+  opacity: 1;
+  cursor: default;
 }
 
 .transport-badge[hidden] {

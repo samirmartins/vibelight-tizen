@@ -42,6 +42,8 @@ function fixture(count = 4, coverUrl, options = {}) {
     if (!nodes.has(name)) { const n = new Element('div', true); n.id = name; nodes.set(name, n); }
     return nodes.get(name);
   }
+  node('transportBadge').hidden = true;
+  node('transportBadge').disabled = true;
   const apps = Array.from({length:count}, (_, i) => ({id:i+1,title:'Game '+String(i+1).padStart(3,'0')}));
   const record = {apps, favorites:[], recent:[], focus:1};
   const storage = options.storage || new Map([['moonlight.console.v1', JSON.stringify({preferred:'fixture-pc',hosts:{'fixture-pc':record}})]]);

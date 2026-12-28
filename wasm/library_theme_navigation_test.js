@@ -39,7 +39,7 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   const ids = [
     'console-panel', 'game-grid', 'libraryHost', 'libraryTitle', 'libraryStatus', 'libraryEmpty',
     'libraryHeroArt',
-    'libraryPCsBtn', 'themeBtn', 'languageBtn', 'settingsBtn', 'quitRunningAppBtn',
+    'libraryPCsBtn', 'transportBadge', 'themeBtn', 'languageBtn', 'settingsBtn', 'quitRunningAppBtn',
     'libraryWake', 'libraryPlay', 'libraryFavorite', 'libraryProfile',
     'libraryAll', 'libraryFavorites', 'libraryRecent', 'libraryRefresh'
   ];
@@ -48,6 +48,7 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   nodes.libraryFavorites.setAttribute('aria-pressed', 'false');
   nodes.libraryRecent.setAttribute('aria-pressed', 'false');
   nodes.quitRunningAppBtn.style.display = 'none';
+  nodes.transportBadge.disabled = true;
 
   const docAttrs = Object.create(null);
   let currentView = 'Apps';
@@ -507,3 +508,20 @@ const heroTiming = (async () => {
 })();
 
 heroTiming.then(() => console.log('library_theme_navigation_test: rail, carousel, dashboard-tiles and classic navigation PASS'));
+
+for (const theme of ['classic', 'midnight', 'emerald', 'prism']) {
+  const h = loadLibraryHarness(theme);
+  let toggles = 0;
+  const badge = h.nodes.transportBadge;
+  badge.click = () => { toggles++; };
+  badge.disabled = false;
+  h.lib.focusNav(0, 'libraryPCsBtn');
+  h.lib.navMove('right');
+  assert.strictEqual(h.getFocused(), 'transportBadge', theme + ' can focus the switch');
+  h.lib.acceptNav();
+  assert.strictEqual(toggles, 1, theme + ' can activate the switch');
+  badge.disabled = true;
+  h.lib.focusNav(0, 'libraryPCsBtn');
+  h.lib.navMove('right');
+  assert.notStrictEqual(h.getFocused(), 'transportBadge', theme + ' skips the informative badge');
+}

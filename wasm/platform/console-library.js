@@ -234,7 +234,7 @@ var ConsoleLibrary = (function() {
     var values = Object.keys(hosts).map(function(uid) { return hosts[uid]; });
     return values.length === 1 ? values[0] : null;
   }
-  var HEADER_CONTROLS = ['libraryPCsBtn', 'themeBtn', 'languageBtn', 'settingsBtn', 'quitRunningAppBtn'];
+  var HEADER_CONTROLS = ['libraryPCsBtn', 'transportBadge', 'themeBtn', 'languageBtn', 'settingsBtn', 'quitRunningAppBtn'];
   var ACTION_CONTROLS = ['libraryWake', 'libraryPlay', 'libraryFavorite', 'libraryProfile'];
   var FILTER_CONTROLS = ['libraryAll', 'libraryFavorites', 'libraryRecent', 'libraryRefresh'];
   var preferredCol = null;
@@ -320,7 +320,7 @@ var ConsoleLibrary = (function() {
     return 'other';
   }
   function controls() {
-    return ['libraryPCsBtn','themeBtn','languageBtn','settingsBtn','quitRunningAppBtn','libraryWake','libraryPlay','libraryFavorite','libraryProfile','libraryAll','libraryFavorites','libraryRecent','libraryRefresh'].filter(function(name) {
+    return ['libraryPCsBtn','transportBadge','themeBtn','languageBtn','settingsBtn','quitRunningAppBtn','libraryWake','libraryPlay','libraryFavorite','libraryProfile','libraryAll','libraryFavorites','libraryRecent','libraryRefresh'].filter(function(name) {
       var node = el(name); return node && !node.disabled && node.style.display !== 'none' && !node.hidden;
     });
   }
