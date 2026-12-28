@@ -11,6 +11,7 @@ import * as GameplayInput from './src/gameplay-input.mjs';
 import * as DiagnosticsSampler from './src/diagnostics-sampler.mjs';
 import * as DiagnosticReport from './src/diagnostic-report.mjs';
 import { diagnosticId } from './src/diagnostics-store.mjs';
+import { WasmHistoryStore, migrateWebRtcRecords } from './src/diagnostic-history-store.mjs';
 import * as WebRtcMedia from './src/webrtc-media.mjs';
 import * as ConnectionErrors from './src/connection-errors.mjs';
 import * as NativeWebSocket from './src/native-websocket.mjs';
@@ -33,6 +34,8 @@ const api = {
   DiagnosticsSampler,
   DiagnosticReport,
   diagnosticId,
+  WasmHistoryStore,
+  migrateWebRtcRecords,
   WebRtcMedia,
   ConnectionErrors,
   NativeWebSocket,

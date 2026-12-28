@@ -132,12 +132,11 @@ var WebRtcSession = (function() {
           durationMs:Math.max(0,now-state.startedAt),recordedMs:Math.max(0,now-state.statsStarted),
           engine:state.sampler.engineFacts()
         },groups:summary.groups,notes:summary.notes};
-        var report = rt.DiagnosticReport.reportFromRecord(record,{
+        var store = new rt.WasmHistoryStore({storage:deps.storage,history:DiagnosticHistory,
           tv:typeof modelName !== 'undefined' ? modelName : 'TV',
           tizen:typeof platformVer !== 'undefined' ? platformVer : ''
         });
-        var saved = DiagnosticHistory.create(deps.storage).save(report);
-        if (!saved.ok && deps.onStatus) deps.onStatus('Could not save the WebRTC diagnosis on this TV.');
+        if (!store.add(record).saved && deps.onStatus) deps.onStatus('Could not save the WebRTC diagnosis on this TV.');
       } catch (e) {
         if (deps.onStatus) deps.onStatus('Could not save the WebRTC diagnosis on this TV.');
       }

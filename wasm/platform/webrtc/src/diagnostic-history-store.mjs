@@ -1,7 +1,6 @@
 // Persistence of finished sessions in the WASM history (v2 envelope, ten records, TV-local) and a one-time import
 // of the records the earlier WebRTC format kept under its own key. Nothing runs until a session finishes or the
 // history is opened.
-import {DiagnosticHistory} from './diagnostic-history.mjs';
 import {reportFromRecord,streamText} from './diagnostic-report.mjs';
 
 const OLD_KEY='vibelight.webrtc.diagnostics.v1';
@@ -17,31 +16,33 @@ function legacyRecord(old){
 }
 
 // Returns true when records were imported. A failure to read or write leaves the old key where it was.
-export function migrateWebRtcRecords(storage){
+export function migrateWebRtcRecords(storage,history){
   try{
     const raw=storage.getItem(OLD_KEY);
-    if(raw===null||raw===undefined)return false;
+    if(raw===null||raw===undefined||raw.length>4*1024*1024)return false;
     const parsed=JSON.parse(raw);
     if(parsed?.version!==1||!Array.isArray(parsed.records))return false;
     const imported=parsed.records.filter(r=>r&&typeof r.id==='string'&&r.id.length>=1&&Number.isFinite(r.savedAt)&&r.context&&typeof r.context==='object')
-      .map(legacyRecord).filter(DiagnosticHistory.valid);
-    const current=DiagnosticHistory.create(storage).list();
+      .map(legacyRecord).filter(history.valid);
+    if(imported.length!==parsed.records.length)return false; // preserve malformed old data
+    const current=history.create(storage).list();
     if(!current.ok)return false;
     const have=new Set(current.records.map(r=>r.id));
-    const merged=[...current.records,...imported.filter(r=>!have.has(r.id))]
-      .sort((a,b)=>b.createdAt-a.createdAt).slice(0,LIMIT);
-    storage.setItem(DiagnosticHistory.key,JSON.stringify({version:2,records:merged}));
+    const merged=[...current.records,...imported.sort((a,b)=>b.createdAt-a.createdAt).filter(r=>{
+      if(have.has(r.id))return false;have.add(r.id);return true;
+    })].sort((a,b)=>b.createdAt-a.createdAt).slice(0,LIMIT);
+    storage.setItem(history.key,JSON.stringify({version:2,records:merged}));
     storage.removeItem(OLD_KEY);
     return true;
   }catch(_){return false;}
 }
 
 export class WasmHistoryStore {
-  constructor({storage,tv='TV',tizen=''}={}){Object.assign(this,{storage,tv,tizen});}
+  constructor({storage,history,tv='TV',tizen=''}={}){Object.assign(this,{storage,history,tv,tizen});}
   add(record){
-    migrateWebRtcRecords(this.storage);
+    migrateWebRtcRecords(this.storage,this.history);
     const report=reportFromRecord(record,{tv:this.tv,tizen:this.tizen});
-    const result=DiagnosticHistory.create(this.storage).save(report);
+    const result=this.history.create(this.storage).save(report);
     return {record:report,saved:result.ok===true};
   }
 }

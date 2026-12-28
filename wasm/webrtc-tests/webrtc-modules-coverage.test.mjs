@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import '../platform/webrtc/webrtc-adapter.mjs';
-import { DiagnosticHints } from '../platform/webrtc/src/diagnostic-hints.mjs';
+import { DiagnosticHints } from './helpers/common-diagnostics.mjs';
 import { collectArtwork, maxArtworkBytes } from '../platform/webrtc/src/artwork-transfer.mjs';
 import { isBackKey, exitCurrentApplication, tvNetworkInfo } from '../platform/webrtc/src/tv-platform.mjs';
 import { privateIpv4, endpoint, localIpv6, formatEndpoint, parseGatewayAddress } from '../platform/webrtc/src/gateway-address.mjs';
 import { ControllerTuning, tuningDefaults, tuningProfileDefaults, validTuning } from '../platform/webrtc/src/controller-tuning.mjs';
 import { objectFromEntries } from '../platform/webrtc/src/compatibility.mjs';
 import { verifyMediaSdp, requestSurroundAnswer } from '../platform/webrtc/src/media-negotiation.mjs';
-import { DiagnosticHistory } from '../platform/webrtc/src/diagnostic-history.mjs';
+import { DiagnosticHistory } from './helpers/common-diagnostics.mjs';
 import { DiagnosticTrend } from '../platform/webrtc/src/diagnostic-trend.mjs';
 import { PointerKeyboard } from '../platform/webrtc/src/pointer-keyboard.mjs';
 import { GatewayClient } from '../platform/webrtc/src/gateway-client.mjs';

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {reportFromRecord,liveSummary,streamText,FOOT} from '../platform/webrtc/src/diagnostic-report.mjs';
-import {DiagnosticHistory} from '../platform/webrtc/src/diagnostic-history.mjs';
+import {DiagnosticHistory} from './helpers/common-diagnostics.mjs';
 
 const f=(value,unit='x',coverage='session')=>({value,unit,coverage});
 const groups={

@@ -67,6 +67,8 @@ var DiagnosticView=(function() {
   function backButton(fn){el('diagnosisActions').appendChild(button('diagnosisClose',fn ? 'Back' : 'Close',fn || close));}
   function load(){
     if(isInGame || isDialogOpen)return false;
+    if(typeof VibeLightWebRtc!=='undefined' && VibeLightWebRtc.migrateWebRtcRecords)
+      VibeLightWebRtc.migrateWebRtcRecords(localStorage,DiagnosticHistory);
     var result=DiagnosticHistory.create().list();
     if(!result.ok){snackbarLogLong('Could not read diagnosis history. Saved records were preserved.');return false;}
     records=result.records;chosen.clear();historyFocus='';return true;
