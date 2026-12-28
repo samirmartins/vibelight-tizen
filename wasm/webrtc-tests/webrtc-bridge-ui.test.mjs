@@ -269,7 +269,7 @@ test('opening a WebRTC card opens the Library on a host shaped like a PC; not du
   }finally{await host.stop();}
 });
 
-test('Play on a WebRTC host: the screen is handed to the stream, and a refusal brings the Library back with the reason',{skip},async()=>{
+test('an Android setting outside the advertised profile is refused without leaving the Library',{skip},async()=>{
   const host=await startHarness();
   try{
     await host.send('open-pairing');await host.send('auto approve');
@@ -279,16 +279,16 @@ test('Play on a WebRTC host: the screen is handed to the stream, and a refusal b
     await t.bridge.openWebRtcLibrary(t.store.list()[0]);
     const opened=t.context.__libraryHost;await opened.connect();const apps=await opened.getAppListWithCacheFlush();
     calls.length=0;
-    // 4K is not on the phone-side host's list: it answers with an error, which must end the attempt at the Library.
+    // 4K is not advertised by the phone-side host: the Library remains present and no stream is requested.
     t.context.currentStreamSettings=()=>({resolution:'3840:2160',frameRate:'60',bitrate:80,codec:'H264',hdr:false,audio:'Stereo'});
     const started=await opened.play(apps[0].id,true);
-    assert.equal(started.status,'started');
-    assert.ok(calls.indexOf('library-suspend')<calls.indexOf('nav-stop'),'the Library is left before the stream takes the screen: '+calls.join(','));
-    assert.equal(t.context.isInGame,true);
-    await until(()=>calls.includes('library-open:Harness Phone'),'the way back to the Library: '+calls.join(','));
-    assert.equal(t.context.isInGame,false);assert.ok(calls.includes('apps-mode'));
-    assert.ok(t.snacks.some(s=>/resolution/i.test(s)),'the owner is told why: '+t.snacks.join('|'));
-    assert.equal(t.bridge.streamActive(),false);assert.equal(await host.settle(0),0);
+    assert.equal(started.status,'failed');assert.match(started.problem,/resolution/i);
+    assert.equal(calls.includes('library-suspend'),false);
+    assert.equal(calls.includes('nav-stop'),false);
+    assert.equal(t.context.isInGame,false);
+    assert.ok(t.snacks.some(message=>/resolution/i.test(message)));
+    assert.equal(host.events.filter(event=>event.startsWith('START')).length,0);
+    opened.close();
   }finally{await host.stop();}
 });
 
