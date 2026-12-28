@@ -88,3 +88,12 @@ test('an incomplete slow sweep rotates on an explicit repeated search',async()=>
   const slowSecond=f.attempts.slice(before).filter(a=>a.timeout>400).map(a=>a.host);
   assert.ok(slowSecond.some(host=>!slowFirst.includes(host)),'retrying reaches additional slow targets rather than repeating the first batch');
 });
+
+test('network info failure is an incomplete search, not proof that the network has no hosts',async()=>{
+  const states=[];
+  const controller=new DiscoveryController({request(){assert.fail('must not guess the subnet');},close(){}},
+    async()=>{throw Error('network API unavailable');},()=>true,{crypto:webcrypto,onState:s=>states.push(s)});
+  assert.equal(await controller.search(),undefined);
+  assert.equal(states.at(-1).state,'failed');
+  assert.equal(states.at(-1).complete,false);
+});

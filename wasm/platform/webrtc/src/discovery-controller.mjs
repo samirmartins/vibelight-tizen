@@ -51,7 +51,7 @@ export class DiscoveryController {
 
       if(!current())return;
       const hosts=discoveryHosts(response);this.onState({state:hosts.length?'found':response.complete===false?'partial':'empty',hosts,complete:response.complete!==false});return hosts;
-    }catch(error){if(current())this.onState({state:'failed',hosts:[],code:connectionFailure(error,'discovery-unavailable').code});}
+    }catch(error){if(current())this.onState({state:'failed',hosts:[...hits.values()],complete:false,code:connectionFailure(error,'discovery-unavailable').code});}
     finally{if(generation===this.generation){this.active=false;this.network.close('Discovery finished');}}
   }
 }

@@ -156,3 +156,25 @@ test('pairing again with the same host replaces its credential and keeps one car
     assert.equal(e.store.list().length,1);assert.notEqual(e.trust.load(e.store.list()[0].webrtc.fingerprint).token,first);
   }finally{await host.stop();}
 });
+
+test('explicit association requires an approved PC gateway with the previously observed fingerprint',async()=>{
+  const e=env();
+  e.store.upsertWasm({serverUid:'u1',hostname:'PC',address:'192.0.2.10',paired:true});
+  const target={address:'192.0.2.10',port:8000,wasmUid:'u1',expectedFingerprint:FP};
+  let confirmed=0;
+  const pair=async greeting=>{
+    const ui=recorder();
+    const flow=e.WebRtcPairing.create({runtime:fakeRuntime({probe:()=>greeting,confirm:()=>{
+      confirmed++;return {host:target.address,port:8000,fingerprint:greeting.fingerprint};
+    }}),store:e.store,trust:e.trust,ui,canPair:()=>true});
+    return flow.pair(target);
+  };
+  assert.equal((await pair({...candidate,fingerprint:'b'.repeat(64),deviceKind:'pc'})).code,'certificate-mismatch');
+  assert.equal(confirmed,0,'the address changed identity before pairing; never link');
+  assert.equal((await pair(candidate)).status,'paired');
+  assert.equal(e.store.list().length,2,'an approved Android fingerprint still uses its own card');
+  const pc={...candidate,fingerprint:FP,deviceKind:'pc',name:'PC'};
+  assert.equal((await pair(pc)).status,'paired');
+  assert.equal(e.store.list().length,1);
+  assert.equal(e.store.list()[0].badge,'WASM · WebRTC');
+});
