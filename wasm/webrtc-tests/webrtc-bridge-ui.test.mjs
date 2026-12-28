@@ -401,3 +401,18 @@ test('forgetting a host from its menu leaves the remote on a card that still exi
   t.bridge.menuActionsFor(t.store.list()[0])[1].action();
   assert.equal(view.index,0,'the focus goes back to the first card');assert.equal(resets,1);assert.equal(switches,1,'and is drawn there');
 });
+
+test('the saved WebRTC library preference resolves only a paired current credential and follows address changes',()=>{
+  const t=tv();
+  const uid='rtc-'+FP2.slice(0,16);
+  t.store.upsertWebRtc({fingerprint:FP2,hostname:'Phone',address:'192.0.2.25',port:8000,deviceKind:'android',paired:true});
+  assert.equal(t.bridge.preferredHost(uid),null,'a forgotten credential cannot be opened');
+  t.trust().save({host:'192.0.2.25',port:8000,fingerprint:FP2,deviceId:'e'.repeat(32),token:'f'.repeat(64)});
+  const host=t.bridge.preferredHost(uid);
+  assert.equal(host.serverUid,uid);assert.equal(host.external,true);
+  t.store.upsertWebRtc({fingerprint:FP2,hostname:'Moved Phone',address:'192.0.2.26',port:8001,deviceKind:'android',paired:true});
+  assert.equal(t.bridge.preferredHost(uid),host);
+  assert.equal(host.hostname,'Moved Phone');assert.equal(host.address,'192.0.2.26');assert.equal(host.port,8001);
+  t.trust().forget(FP2);
+  assert.equal(t.bridge.preferredHost(uid),null);
+});

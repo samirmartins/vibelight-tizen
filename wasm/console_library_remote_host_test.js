@@ -19,12 +19,24 @@ const { fixture } = require('./fixtures/console-library.cjs');
   f.c.startGame = function() { started.push([].slice.call(arguments)); return wasmStart.apply(this, arguments); };
   let movedSearches = 0;
   f.c.findMovedPc = () => { movedSearches++; };
-  f.c.WebRtcBridge = { followMovedHost(host, done) { followed.push(host.hostname); } };
+  f.c.WebRtcBridge = { preferredHost(uid) { return uid === remote.serverUid ? remote : null; }, followMovedHost(host, done) { followed.push(host.hostname); } };
 
   assert.strictEqual(f.c.hosts[remote.serverUid], undefined, 'the host is not in the WASM host list');
   await f.c.ConsoleLibrary.open(remote); await f.flush();
   assert.ok(f.card(1) && f.card(2), 'its games are listed');
   assert.strictEqual(f.node('libraryStatus').textContent.includes('2 games'), true, f.node('libraryStatus').textContent);
+
+  f.c.ConsoleLibrary.settings();
+  assert.strictEqual(f.c.ConsoleLibrary.back(), true);
+  await f.flush();
+  assert.ok(f.card(2), 'Settings returns to the WebRTC host, not the single WASM host');
+  f.c.showApps = pc => f.c.ConsoleLibrary.open(pc);
+  f.c.ConsoleLibrary.hide();
+  f.c.ConsoleLibrary.showHomeButton();
+  assert.strictEqual(f.node('libraryHomeBtn').style.display, 'inline-flex');
+  f.node('libraryHomeBtn').click();
+  await f.flush();
+  assert.ok(f.card(2), 'Home returns to the WebRTC Library');
 
   // Play goes to the host, never to the WASM launcher
   f.c.ConsoleLibrary.select(2); f.c.ConsoleLibrary.accept(); await f.flush();

@@ -602,15 +602,33 @@ var WebRtcBridge = (function() {
 
   function hostFor(card) {
     var fingerprint = card.webrtc.fingerprint;
+    linkStores();
     var existing = hostsByFingerprint[fingerprint];
     if (existing) {
       existing.hostname = card.hostname;
+      existing.address = card.webrtc.address;
+      existing.port = card.webrtc.port;
+      existing.deviceKind = card.deviceKind;
+      existing.dualId = card.id;
       return existing;
     }
     var host = WebRtcHost.create({ runtime: runtime(), trust: trust(), store: DualHostStore, storage: localStorage, entry: card });
     host.play = function(numericId) { return playOn(host, numericId); };
     hostsByFingerprint[fingerprint] = host;
     return host;
+  }
+
+  // Reopen only a currently paired gateway, never a stale cached address or credential.
+  function preferredHost(uid) {
+    if (!enabled() || typeof WebRtcHost === 'undefined') return null;
+    var paired = DualHostStore.list().filter(function(card) {
+      return card.webrtc && hasCredential(card.webrtc.fingerprint);
+    });
+    if (uid === null) return paired.length === 1 ? hostFor(paired[0]) : null;
+    var matches = paired.filter(function(card) {
+      return uid === 'rtc-' + card.webrtc.fingerprint.slice(0, 16);
+    });
+    return matches.length === 1 ? hostFor(matches[0]) : null;
   }
 
   // Opens the Library on a WebRTC host exactly as on a PC: the Library asks the host for its games and covers.
@@ -714,6 +732,7 @@ var WebRtcBridge = (function() {
     menuActionsFor: menuActionsFor,
     extraHostMenuActions: extraHostMenuActions,
     openWebRtcLibrary: openWebRtcLibrary,
+    preferredHost: preferredHost,
     switchTransport: switchTransport,
     applySettingsModeBadges: applySettingsModeBadges,
     bindBadge: bindBadge,

@@ -231,7 +231,11 @@ var ConsoleLibrary = (function() {
   }
   function preferred() {
     if (Object.prototype.hasOwnProperty.call(hosts, prefs.preferred)) return hosts[prefs.preferred];
+    var bridge = typeof WebRtcBridge !== 'undefined' ? WebRtcBridge : null;
+    var remote = bridge && bridge.preferredHost ? bridge.preferredHost(prefs.preferred) : null;
+    if (remote) return remote;
     var values = Object.keys(hosts).map(function(uid) { return hosts[uid]; });
+    if (bridge && bridge.preferredHost && !values.length) return bridge.preferredHost(null);
     return values.length === 1 ? values[0] : null;
   }
   var HEADER_CONTROLS = ['libraryPCsBtn', 'transportBadge', 'themeBtn', 'languageBtn', 'settingsBtn', 'quitRunningAppBtn'];
