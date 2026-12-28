@@ -427,3 +427,26 @@ test('Both passes the confirmed WASM UID only for the PC gateway explicitly sele
   t.button('Both (WASM + WebRTC)').click();await done;
   assert.equal(target.wasmUid,'uid1');assert.equal(target.expectedFingerprint,FP1);
 });
+
+test('gateway cards become visible during a search, and cancellation ignores late hits and status',async()=>{
+  const t=tv();let hit,phase,finish,closes=0;
+  const progress=[];
+  const network={request(_action,_payload,_timeout,onFound,onPhase){
+    hit=onFound;phase=onPhase;return new Promise(resolve=>{finish=resolve;});
+  },close(){closes++;}};
+  const opts={network,networkInfo:async()=>({ip:'192.168.50.9',mask:'255.255.255.0'}),onProgress:s=>progress.push(s)};
+  const pending=t.bridge.discoverGateways(opts);
+  await until(()=>finish,'the network request');
+  assert.equal(typeof hit,'function');
+  const found={host:'192.168.50.25',port:8000,name:'Phone',deviceKind:'android',fingerprint:FP2};
+  hit(found);hit(found);
+  const grid=t.doc.getElementById('host-grid');
+  assert.equal(grid.querySelectorAll('.webrtc-found-card').length,1,'a fast hit is selectable before search completion');
+  assert.equal(progress.at(-1).count,1);
+  phase('fallback');assert.equal(progress.at(-1).phase,'fallback');
+  const count=progress.length,before=closes;
+  t.bridge.cancelDiscovery();assert.equal(closes,before+1);
+  hit({...found,host:'192.168.50.26',fingerprint:FP1});finish({hosts:[found],complete:false});
+  assert.equal(await pending,0);
+  assert.equal(progress.length,count);assert.equal(grid.querySelectorAll('.webrtc-found-card').length,1);
+});
