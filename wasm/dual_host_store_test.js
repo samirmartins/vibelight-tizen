@@ -67,7 +67,7 @@ function loadStore(initial = {}) {
   assert.strictEqual(store.list().length, 1);
   assert.strictEqual(store.list()[0].badge, 'WebRTC');
 
-  store.removeHost(id);
+  store.removeHost(store.list()[0].id);
   assert.strictEqual(store.list().length, 0);
 }
 
@@ -115,7 +115,7 @@ function loadStore(initial = {}) {
   store.removeTransport(id, 'wasm');
   assert.deepStrictEqual(forgotten, [], 'deleting the WASM side does not touch the WebRTC credential');
   assert.strictEqual(store.list()[0].badge, 'WebRTC', 'and the gateway stays listed');
-  store.removeTransport(id, 'webrtc');
+  store.removeTransport(store.list()[0].id, 'webrtc');
   assert.deepStrictEqual(forgotten, [FP1]); assert.strictEqual(store.list().length, 0);
   store.upsertWebRtc({ fingerprint: FP2, hostname: 'P', address: '192.0.2.5', port: 8000, deviceKind: 'android', paired: true });
   store.removeHost(store.list()[0].id);
@@ -182,5 +182,19 @@ console.log('dual_host_store_test: 1-card grouping, fingerprint identity, addres
   assert.strictEqual(store.list().length,2,'legacy unverified merged records split, retaining both pairings');
   assert.strictEqual(store.list().find(x=>x.webrtc).badge,'Android · WebRTC');
   assert.strictEqual(store.list().find(x=>x.wasm).id,'host-pc-a');
+  assert.strictEqual(loadStore(mem).store.list().length,2);
+}
+
+// A PC re-added after its WASM side was removed must not reuse the surviving gateway card's ID.
+{
+  const {store,mem}=loadStore();
+  const pc={serverUid:'readded',hostname:'PC',address:'192.0.2.10',paired:true};
+  const gateway={fingerprint:FP1,hostname:'PC Gateway',address:pc.address,paired:true,deviceKind:'pc',wasmUid:pc.serverUid};
+  const host=store.upsertWasm(pc);
+  store.upsertWebRtc(gateway);
+  store.removeTransport(host.id,'wasm');
+  store.upsertWasm(pc);
+  assert.strictEqual(new Set(store.list().map(h=>h.id)).size,2,'the surviving gateway and the re-added native PC have distinct IDs');
+  assert.strictEqual(store.get(store.list().find(h=>h.wasm).id).wasm.serverUid,pc.serverUid);
   assert.strictEqual(loadStore(mem).store.list().length,2);
 }

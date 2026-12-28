@@ -20,8 +20,13 @@ var DualHostStore = (function() {
         });
         state.hosts = state.hosts.filter(function(h) { return h.wasm || h.webrtc; });
         // Candidates previously grouped by IP alone. Split unproven links without revoking either pairing.
-        var detached = [];
+        var detached = [], renamed = false;
         state.hosts.forEach(function(h) {
+          if (!h.wasm && h.webrtc) {
+            var id = 'gateway-' + h.webrtc.fingerprint;
+            if (h.id !== id) { h.id = id; renamed = true; }
+            return;
+          }
           if (!h.wasm || !h.webrtc) return;
           if (h.webrtc.deviceKind !== 'android' && h.webrtc.wasmUid === h.wasm.serverUid) return;
           detached.push(gatewayEntry(h.webrtc));
@@ -30,7 +35,8 @@ var DualHostStore = (function() {
           h.hostname = h.wasm.hostname;
           h.address = h.wasm.address;
         });
-        if (detached.length) { state.hosts = state.hosts.concat(detached); save(); }
+        if (detached.length) state.hosts = state.hosts.concat(detached);
+        if (detached.length || renamed) save();
       }
     } catch (e) {
       state = { version: 1, hosts: [] };
@@ -166,6 +172,7 @@ var DualHostStore = (function() {
         state.hosts[i].wasm = null;
         if (state.hosts[i].webrtc) {
           delete state.hosts[i].webrtc.wasmUid;
+          state.hosts[i].id = 'gateway-' + state.hosts[i].webrtc.fingerprint;
           state.hosts[i].hostname = state.hosts[i].webrtc.hostname;
           state.hosts[i].address = state.hosts[i].webrtc.address;
         }
