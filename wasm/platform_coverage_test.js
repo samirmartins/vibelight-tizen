@@ -148,7 +148,7 @@ function loadPlatform(relPaths, extraGlobals = {}) {
       }
     },
     Module: { stopStream: () => calls.push('wasmStop'), toggleStats: () => calls.push('stats') },
-    WebRtcBridge: { streamActive: () => rtcActive, stopWebRtcStream: () => calls.push('rtcStop') }
+    WebRtcBridge: { streamActive: () => rtcActive, stopWebRtcStream: () => calls.push('rtcStop'), toggleStreamStats:()=>calls.push('rtcStats') }
   });
 
   function send(keyCode) {
@@ -169,9 +169,13 @@ function loadPlatform(relPaths, extraGlobals = {}) {
   send(tvKey.KEY_CHANNEL_UP);
   send(tvKey.KEY_CHANNEL_DOWN);
   send(tvKey.KEY_RED);
+  send(tvKey.KEY_YELLOW);
+  assert.ok(calls.includes('stats'));
   rtcActive = true;
   send(tvKey.KEY_RED);
   send(tvKey.KEY_YELLOW);
+  assert.ok(calls.includes('rtcStats'));
+  assert.equal(calls.filter(call=>call==='stats').length,1,'WebRTC statistics never call the WASM module');
   send(99999);
 
   // Editable / form field focus branches
@@ -221,7 +225,8 @@ async function testWebRtcSession() {
     SessionController: {
       SessionController: class {
         constructor(gw, media, input, onState, clock, refresh) {
-          controllerCb = onState;
+          this.state='idle';
+          controllerCb = state=>{this.state=state;onState(state);};
           lastController = this;
           this.refreshRate = refresh.rateX100();
         }
