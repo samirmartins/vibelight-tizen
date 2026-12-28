@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-for command in node gcc g++ ffmpeg git timeout; do
+for command in node gcc g++ ffmpeg git timeout python3; do
   command -v "$command" >/dev/null || { echo "Missing dependency: $command" >&2; exit 1; }
 done
 git rev-parse --git-dir >/dev/null 2>&1 || {
@@ -25,6 +25,8 @@ printf '#include <openssl/ssl.h>\n' | g++ -x c++ - -fsyntax-only 2>/dev/null || 
 printf '#include <curl/curl.h>\n' | g++ -x c++ - -fsyntax-only 2>/dev/null || {
   echo 'Missing libcurl development headers: install libcurl4-openssl-dev' >&2; exit 1;
 }
+echo 'Checking the pinned WebRTC bundle'
+node build-tools/bundle-webrtc.cjs --check
 test_directory=$(mktemp -d)
 trap 'rm -rf "$test_directory"' EXIT
 # Same compiler on x86; on ARM kernels whose default ASan runtime cannot start,
@@ -55,4 +57,10 @@ ML_TEST_NAME=docs-test timeout --kill-after=5s "$((60 * scale))s" \
   node --unhandled-rejections=strict --require ./build-tools/test-process.cjs build-tools/docs-test.cjs
 echo 'Running build-tools/build-docs.cjs --check'
 timeout --kill-after=5s "$((60 * scale))s" node build-tools/build-docs.cjs --check
-echo 'All core behavioral, scope-contract and documentation tests passed; TV and extended checks are separate.'
+echo 'Running WebRTC behavioral tests (acceptance backends reported separately)'
+bash build-tools/run-webrtc-tests.sh
+echo 'Running unsigned release and gateway packaging contract tests'
+bash android-host/release-build-test.sh
+python3 -B webrtc-gateway/tests/test_build_recipes.py
+python3 -B webrtc-gateway/tests/test_appimage_build.py
+echo 'Core behavioral, scope-contract, packaging contract and documentation tests passed for configured backends; hardware and signed builds are separate.'

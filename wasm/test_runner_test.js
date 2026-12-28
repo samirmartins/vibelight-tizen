@@ -28,4 +28,11 @@ for (const file of fs.readdirSync('wasm').filter(name => name.endsWith('_test.js
   const others = [...text.matchAll(/['"](?:\.\/|wasm\/)([a-z0-9_]+_test\.js)['"]/g)].map(m => m[1]).filter(name => name !== file);
   assert.deepStrictEqual(others, [], file + ' uses another test file instead of a fixture');
 }
+// A missing integration backend is never reported as a complete acceptance run.
+const isolatedEnv={...process.env};delete isolatedEnv.VL_HARNESS;delete isolatedEnv.VL_GATEWAY_PORT;
+for(const flag of ['--require-harness','--require-gateway']){
+  const gate=cp.spawnSync('bash',['build-tools/run-webrtc-tests.sh',flag],{encoding:'utf8',env:isolatedEnv,timeout:3000});
+  assert.notStrictEqual(gate.status,0);
+  assert.match(gate.stderr,/Required .* is not configured/);
+}
 console.log('test_runner_test: completion, unfinished promises, early exit, rejection, timeout, history reference list and independent tests OK');

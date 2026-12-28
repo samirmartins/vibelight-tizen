@@ -8,11 +8,13 @@ does not prove a completed end-to-end build or an update-compatible package.
 From the repository root:
 
 ```bash
+npm ci --no-audit --no-fund
 bash build-tools/run-tests.sh
 ```
 
 It runs every `wasm/*_test.js` (several compile native fixtures with ASan/UBSan)
-and six standalone C++ tests, plus the documentation checks. Needs Node.js 22,
+and six standalone C++ tests, the documentation checks, the pinned WebRTC bundle check,
+WebRTC Node tests, and credential-free release/packaging contracts. Needs Node.js 22, npm, Python 3,
 GCC/G++, FFmpeg with libx264, OpenSSL headers, Git and GNU timeout. The runner
 bounds each process, rejects unhandled rejections and cleans up temporary files.
 
@@ -40,6 +42,22 @@ controller test mode, rumble, gamepad publication, audio telemetry and overflow
 recovery, overlay and diagnostics, library selection, pairing, mouse capture,
 guide/help and menu dialogs. These are synthetic or fixture-based: they do not
 compile the Samsung target or measure TV latency, fluency or stability.
+
+The core test command explicitly lists unavailable acceptance backends. For
+full local interoperability use the existing Docker images and isolated test
+source:
+
+```bash
+android-host/core/test.sh test
+android-host/core/tv-tests.sh
+android-host/core/gateway-acceptance.sh
+```
+
+The TV harness requires the Android backend and reports the separate PC gateway
+tests as unavailable unless a gateway is configured. The PC gateway acceptance
+uses its built-in test media, not a real user's host or credentials. A missing
+required backend or an unknown skip is a failure. CI does not sign or publish
+installers and does not claim remote/hardware acceptance.
 
 Optional stress, outside the core run:
 
