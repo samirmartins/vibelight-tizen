@@ -179,22 +179,37 @@ class GatewayEndpoint(
             if (!connection.isOpen) throw IOException("Pairing cancelled")
             send(session, Protocol.pairingPending(request, (request.deadlineMs - clock.nowMs()).coerceAtLeast(1)))
         }
+        val decisionLock = Any()
+        var approved = false
         val decide = { allowed: Boolean ->
-            var failure = if (!allowed && pairing.waiting(request.client, request.id)) "pairing-denied" else "pairing-closed"
-            if (allowed && connection.isOpen) {
-                var credential: Credential? = null
-                try { credential = pairing.approve(request.client, request.id) } catch (_: Exception) { failure = "pairing-pc-storage" }
-                if (credential != null) {
-                    try { send(session, Protocol.pairingApproved(request, credential)); failure = "" } catch (_: IOException) { failure = "pairing-closed" }
+            synchronized(decisionLock) {
+                if (!approved && connection.isOpen) {
+                    var failure = if (!allowed && pairing.waiting(request.client, request.id)) "pairing-denied" else "pairing-closed"
+                    if (allowed) {
+                        var credential: Credential? = null
+                        try { credential = pairing.approve(request.client, request.id) } catch (_: Exception) { failure = "pairing-pc-storage" }
+                        if (credential != null) {
+                            try {
+                                send(session, Protocol.pairingApproved(request, credential))
+                                approved = true
+                                failure = ""
+                                // The saved credential survives, but the pairing socket cannot wait forever for receipt.
+                                scheduler.schedule({ connection.close(1000) }, TvPairing.RECEIPT_MS, TimeUnit.MILLISECONDS)
+                            } catch (_: IOException) { failure = "pairing-closed" }
+                        }
+                    }
+                    if (failure.isNotEmpty()) refusePairing(session, request.nonce, failure, request.id) else onActivity()
                 }
             }
-            if (failure.isNotEmpty()) refusePairing(session, request.nonce, failure, request.id) else onActivity()
         }
         val displayed = try { approver.show(request.code, valid, { try { shown() } catch (_: IOException) { pairing.cancel(session.clientId) } }, decide) } catch (_: Exception) { false }
         if (!displayed) { refusePairing(session, nonce, "pairing-pc-dialog"); return }
         // A request nobody answers ends by itself when its time is over.
-        scheduler.schedule({ if (pairing.waiting(request.client, request.id)) refusePairing(session, request.nonce, "pairing-closed", request.id) },
-            (request.deadlineMs - clock.nowMs()).coerceAtLeast(1), TimeUnit.MILLISECONDS)
+        scheduler.schedule({
+            synchronized(decisionLock) {
+                if (!approved && connection.isOpen) refusePairing(session, request.nonce, "pairing-closed", request.id)
+            }
+        }, (request.deadlineMs - clock.nowMs()).coerceAtLeast(1), TimeUnit.MILLISECONDS)
     }
 
     // ---- after ---------------------------------------------------------------------------------------------------

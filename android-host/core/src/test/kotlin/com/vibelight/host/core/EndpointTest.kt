@@ -31,7 +31,9 @@ class EndpointTest {
 
     private class Rig(val approve: Boolean? = true) {
         val registry = TvRegistry(MemoryStore())
-        val pairing = TvPairing(registry)
+        val offsetMs = java.util.concurrent.atomic.AtomicLong()
+        val clock = Clock { MonotonicClock.nowMs() + offsetMs.get() }
+        val pairing = TvPairing(registry, clock)
         val media = FakeMedia()
         val scheduler = Executors.newScheduledThreadPool(2)
         val shown = java.util.concurrent.CopyOnWriteArrayList<String>()
@@ -48,7 +50,7 @@ class EndpointTest {
             this.shown.add(code); lastDecision = decide
             if (!showPrompt) return@GatewayEndpoint false
             shown(); if (approve != null) decide(approve); true
-        }, { "Test Phone" }, catalog, media, scheduler, authenticationTimeoutMs = 1500, canStream = { streamingEnabled })
+        }, { "Test Phone" }, catalog, media, scheduler, clock, authenticationTimeoutMs = 1500, canStream = { streamingEnabled })
         val server = WebSocketServer(0, endpoint)
         val port = server.start()
         fun client() = TestClient(port).handshake()
@@ -124,6 +126,32 @@ class EndpointTest {
             assertTrue(Hex.isHex(id, 32)); assertEquals(nonce, pending.getString("nonce"))
             assertEquals(id.substring(0, 4) + "-" + id.substring(4, 8), pending.getString("code")); assertEquals(r.shown[0], pending.getString("code"))
             val expires = pending.getLong("expiresInMs"); assertTrue(expires in 1..900000)
+        }
+    }
+
+    @Test fun anUnansweredPairingExpiresAndClosesTheSocket() {
+        val r = rig(approve = null)
+        r.pairing.open()
+        r.offsetMs.set(TvPairing.WINDOW_MS - 2000)
+        r.client().use { c ->
+            c.receiveJson(); c.send("""{"version":1,"type":"pair-tv","nonce":"$nonce"}""")
+            assertEquals("pairing-pending", c.receiveJson()?.getString("type"))
+            val error = c.receiveJson(4000)
+            assertEquals("pairing-closed", error?.getString("code"))
+            assertTrue(c.closedWithin(1000))
+            assertEquals(0, r.registry.count())
+        }
+    }
+
+    @Test fun anApprovedPairingSocketClosesIfTheTvDoesNotAcknowledgeReceipt() {
+        val r = rig()
+        r.pairing.open()
+        r.client().use { c ->
+            c.receiveJson(); c.send("""{"version":1,"type":"pair-tv","nonce":"$nonce"}""")
+            assertEquals("pairing-pending", c.receiveJson()?.getString("type"))
+            assertEquals("pairing-approved", c.receiveJson()?.getString("type"))
+            assertTrue(c.closedWithin(TvPairing.RECEIPT_MS.toInt() + 2000))
+            assertEquals("the saved pairing is retained", 1, r.registry.count())
         }
     }
 
