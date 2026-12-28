@@ -24,6 +24,13 @@ const unreferenced = [];
 for (const root of ['res', 'css', 'js', 'fonts']) {
   for (const file of filesUnder('wasm/static/' + root)) {
     const name = path.basename(file), directory = path.dirname(file).replace(/^wasm\//, '');
+    // Project-wide legal notices are widget resources rather than UI art.
+    // Only exact copies of these two canonical license/attribution files qualify.
+    const legal={'vibelight-license.txt':'LICENSE','vibelight-third-party-notices.txt':'THIRD_PARTY_NOTICES_WEBRTC.md'}[name];
+    if(directory==='static/res'&&legal) {
+      assert(fs.readFileSync(file).equals(fs.readFileSync(legal)),file+' must match the canonical notice');
+      continue;
+    }
     // A license notice stays only next to the artwork it covers.
     const notice = /^(.*)-(?:LICENSE|NOTICE)\.txt$/.exec(name);
     if (notice) {
