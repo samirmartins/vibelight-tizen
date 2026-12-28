@@ -23,6 +23,13 @@ that reason: the two lines are separate and should never be read as one.
 - "Quit Running App" works on WebRTC hosts; it only answered that the running game could not be identified.
 - After pairing a WebRTC host, the selection moves to its new card and stays visible (no card showed the focus).
 - Android host redesign: bottom navigation, status and pairing cards, app icons with a full-width switch per row, and a guided pairing that says what to do on the TV.
+- Corrected WebRTC video visibility, older-browser initialization, common controller settings, Smart Hub lifecycle, keyboard/mouse and stream-menu routing.
+- Made the transport selector navigable in all four layouts; restored paired WebRTC libraries after leaving them and released stale gateway connections.
+- Added progressive, bounded discovery and explicit PC identity association, without merging hosts solely by IP.
+- Bounded thumbnail retention and prioritized the viewport without reducing cover dimensions or hero quality.
+- Hardened Android socket admission, pairing expiry, media lifecycle and capability/launch reporting; added repeatable release signing.
+- Restored locked Windows source builds, verified Linux AppImage dependencies, consolidated duplicate diagnostic and bitrate sources and added explicit acceptance gates.
+
 
 ## v5.0.1
 

@@ -23,10 +23,12 @@ is an API reference, not copied code.
   at `8c23360b889e9e7d4e8dabc4f80f060af7841f44` (GPL-3.0); attribution: Moonlight WebRTC, Moonlight, BrightCraft Moonlight
   Tizen and their contributors.
 - Imported: `gateway/src`, Windows resource sources, selected core tests and service-only `client/gateway` modules; no old TV
-  HTML/CSS/bootstrap or diagnostic collector. Exact files and adaptations: `core-import.json`;
-  upstream attribution: `UPSTREAM.json`, `LICENSE`, `notices`.
+  HTML/CSS/bootstrap from the standalone prototype. The current TV integration lives in `wasm/platform/webrtc` and
+  the existing VibeLight menu. The gateway's original upstream source inventory, license and attribution live in
+  `webrtc-gateway/UPSTREAM.json`, `webrtc-gateway/LICENSE` and `webrtc-gateway/THIRD_PARTY_NOTICES.md`.
 - Vendor sets kept byte-for-byte: moonlight-common-c (GPL-3.0), ENet and nanors (MIT), libdatachannel headers (MPL-2.0),
-  nlohmann-json (MIT), with their license files; revisions in `DEPENDENCIES.json`.
+  nlohmann-json (MIT), with their license files; revisions and explicitly reviewed adaptation hashes in
+  `webrtc-gateway/DEPENDENCIES.json`.
 - Configuration builders (`MoonlightStreamConfiguration.cpp`, `SunshineLaunchQuery.cpp`) were extracted from the same source
   with local changes (full range, PC audio, SOPS, 480p/30 FPS, 500 kbps minimum). [Moonlight Qt v6.1.0](https://github.com/moonlight-stream/moonlight-qt/tree/v6.1.0)
   ([GPL-3.0](https://github.com/moonlight-stream/moonlight-qt/blob/v6.1.0/LICENSE)) was consulted for the launch/resume query
@@ -36,31 +38,21 @@ is an API reference, not copied code.
 
 ## VibeLight reference interface (GPL-3.0)
 
-- `ui/` holds 43 unmodified presentation files from VibeLight 4.0.4 (`b9d27ad49874384737c49862715cba9b44999b1b`): `wasm/index.html`,
-  CSS, fonts, images/flags, jQuery/Material bundles and the menu localization, with the controller-art license and notice files
-  (`controller-dualsense-LICENSE.txt`, `controller-art-NOTICE.txt`). The single insertion in `ui/index.html` is recorded in the
-  import manifest. No WASM player, network or native source was imported; the canonical `wasm/platform/navigation.js` is
-  imported verbatim.
-- Later ports follow VibeLight 4.0.7 (`b59b80e17f72c41468deade14416e6f556942593`); each is listed with source path, hash and
-  local edits in `wasm-4.0.7-ports.json`.
-- Adapted from the 4.0.4 sources: settings helpers (`index.js`) in `settings-navigation.mjs`; the library cards, host cards and
-  controller-mapping dialog markup and ids; axis/trigger shaping (`wasm/gamepad.cpp`, `controller-tuning.js`) in
-  `ControllerTuning.h` and the client helper; the cadence estimator (`display.js`) in `display-refresh.mjs`; and the stream menu
-  (`stream-overlay.js`, `stream-session.js`, focus helper) in `stream-overlay.mjs`, `stream-menu.mjs` and `focus-manager.mjs`.
-  DOM, i18n bindings, TV-volume calls and telemetry were not imported; services take injected dependencies.
-- **Wake-on-LAN helper:** a Wake-only module in `resources/wake/` (GPL-3.0), built from `resources/wake/source/` with
-  Samsung's Emscripten SDK 1.39.4.7 (`build script`). The sender (`wakeonlan.hpp`), its worker queue
-  (`dispatcher.hpp`, from `wasm/dispatcher/lib.hpp`) and the glue protection (`tools/wake/patch-embind-string.cjs`, which
-  adapts mmadej20 / BrightCraft pull request 185) are unchanged files of VibeLight 4.0.7
-  (`b59b80e17f72c41468deade14416e6f556942593`). No streaming, TLS or HTTP library is linked. The module statically includes
-  the SDK runtime: `Emscripten`, `musl`,
-  `libc++`, `libc++abi` and
-  `compiler-rt`. `wol-module.js` encloses that exact glue in
-  `packaging/wol-module.template.js`; its SHA-256 is pinned in `tools/package_wgt.py`.
+- The immediate prototype reused presentation files from VibeLight 4.0.4 (`b9d27ad49874384737c49862715cba9b44999b1b`)
+  and 4.0.7 (`b59b80e17f72c41468deade14416e6f556942593`), including the menu localization, controller profiles, axis/trigger
+  shaping, cadence estimator, focus, diagnostics and stream-menu designs. Attribution to those versions is retained.
+- The unified TV app uses the existing VibeLight 5.0.1 menu and native player (`wasm/`) and the adapted WebRTC services under
+  `wasm/platform/webrtc/src/`. The transports share the existing DOM menu, controller preferences, bitrate presets and
+  diagnostic history. No separate prototype UI, standalone Wake-only module or duplicate diagnostic hint/history
+  implementation is distributed. The integrated app's frozen native source contract is recorded in `wasm/frozen-sources.json`.
+- Controller art retains `wasm/static/res/controller-art-NOTICE.txt` and its accompanying source license.
+- Samsung's Emscripten SDK compiles the existing native player using the established release recipe. Its native player
+  binary and glue are checked against the published baseline; the prototype's earlier standalone Wake module is not a
+  separate package here.
 
 ## Bundled fonts and scripts
 
-| Files under `ui/static/` | Component | License |
+| Files under `wasm/static/` | Component | License |
 |---|---|---|
 | `fonts/Roboto-*.woff2` | [Roboto](https://github.com/googlefonts/roboto) 2.137, Google | `Apache-2.0` |
 | `fonts/MaterialIcons-Regular.woff2` | [Material Icons](https://github.com/google/material-design-icons) 1.017, © 2018 Google, Inc. | `Apache-2.0` |
@@ -71,13 +63,12 @@ is an API reference, not copied code.
 
 - [dav1d](https://code.videolan.org/videolan/dav1d) 1.5.1 (BSD-2-Clause plus the AOMedia Patent License 1.0): only
   `dav1d_parse_sequence_header` reads AV1 sequence headers for HDR validation; no decoder is created or bundled
-  (`license`, `vcpkg.json`, `build-tool locks`).
-  AV1 fixtures are regenerated as described in `gateway/tests/fixtures/README.md`.
+  (see `webrtc-gateway/licenses/dav1d.txt`, `webrtc-gateway/vcpkg.json` and source locks).
+  AV1 fixtures are regenerated as described in `webrtc-gateway/tests/fixtures/`.
 - Windows source build: exact revisions in `sources.lock.json`; OpenSSL, curl, pugixml,
   libdatachannel, libjuice, libsrtp, plog and usrsctp keep their upstream licenses. Sources and caches stay outside this checkout;
-  packaging copies the license notices into the external installation-support folder. Their texts are collected in
-  `licenses/windows-gateway.txt` (`collector`), which the gateway
-  EXE embeds as a resource; each widget carries the GPL text, these notices and the interface and Wake helper licenses.
+  gateway license notices are collected in `webrtc-gateway/licenses/windows-gateway.txt`, embedded in the Windows EXE.
+  The TV widget includes the root GPL text and this notice in its static resources.
 - Development only: [esbuild](https://github.com/evanw/esbuild/tree/v0.25.12) 0.25.12 (MIT, © 2020 Evan Wallace; `license`)
-  and [Acorn](https://github.com/acornjs/acorn/tree/8.15.0) 8.15.0 (MIT, © 2012–2022 contributors; `license`),
-  pinned in `package-lock.json`, installed by `node tools/setup-js.mjs`; neither runs in the TV app.
+  pinned in `package-lock.json`, installed by `npm ci`. It does not run in the TV app. Acorn 8.15.0 (MIT) was a
+  development dependency of the previous prototype, not a dependency of this branch.
