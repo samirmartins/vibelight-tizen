@@ -1448,6 +1448,7 @@ function showSettingsMode() {
 
 // Show the Settings list
 function showSettings() {
+  var transport = typeof TransportRouter !== 'undefined' ? TransportRouter.current() : 'wasm';
   ConsoleLibrary.settings();
   $('#wasmSpinner, #loadingSpinner').hide();
   $('#main-header').children().show();
@@ -1456,6 +1457,7 @@ function showSettings() {
   Navigation.push(Views.Settings);
   showSettingsMode();
   ConsoleLibrary.hide();
+  if (typeof WebRtcBridge !== 'undefined' && WebRtcBridge.applySettingsModeBadges) WebRtcBridge.applySettingsModeBadges(transport);
 }
 
 // Reset the current settings view by clearing the selection and hiding the right pane
