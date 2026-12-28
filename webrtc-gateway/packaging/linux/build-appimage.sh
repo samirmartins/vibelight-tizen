@@ -6,7 +6,8 @@ VERSION="${2:-5.0.2}"
 ARCH="$(uname -m)"
 APPDIR="$OUT_DIR/VibeLight-Gateway.AppDir"
 
-rm -rf "$APPDIR"
+OUT_FILE="$OUT_DIR/VibeLight-Gateway-v${VERSION}-${ARCH}.AppImage"
+test ! -e "$OUT_FILE" && test ! -e "$APPDIR" || { echo "Refusing to overwrite an artifact or AppDir" >&2; exit 1; }
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons/hicolor/512x512/apps"
 
 # The real gateway, the same program the Windows service runs, built with CMake. The tools/linux/Dockerfile.host image has
@@ -15,11 +16,11 @@ BUILD_DIR="${BUILD_DIR:-$ROOT/build/appimage-$ARCH}"
 PREFIX="${LIBDATACHANNEL_PREFIX:-/opt/libdatachannel}"
 mkdir -p "$(dirname "$BUILD_DIR")"
 cmake -S "$ROOT/tools/linux" -B "$BUILD_DIR" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DVIBELIGHT_LINUX_VERSION="$VERSION" -DCMAKE_PREFIX_PATH="$PREFIX" > "$BUILD_DIR.log" 2>&1 || { tail -30 "$BUILD_DIR.log"; exit 1; }
-ninja -C "$BUILD_DIR" vibelight_gateway_linux
+  -DVIBELIGHT_LINUX_VERSION="$VERSION" -DCMAKE_PREFIX_PATH="$PREFIX" -DCMAKE_SKIP_RPATH=ON > "$BUILD_DIR.log" 2>&1 || { tail -30 "$BUILD_DIR.log"; exit 1; }
+ninja -C "$BUILD_DIR" -j "${VIBELIGHT_BUILD_JOBS:-4}" vibelight_gateway_linux
 BINARY="$(find "$BUILD_DIR" -name vibelight_gateway_linux -type f | head -n 1)"
 install -m 0755 "$BINARY" "$APPDIR/usr/bin/vibelight-gateway"
-strip "$APPDIR/usr/bin/vibelight-gateway" || true
+strip "$APPDIR/usr/bin/vibelight-gateway"
 
 # What the usual desktop does not bring comes along: the gateway's own libraries and the ones with versions that differ
 # between distributions. GTK, curl, OpenSSL, glibc and the C++ runtime come from the system the AppImage runs on: the
@@ -31,7 +32,7 @@ LD_LIBRARY_PATH="$LIBRARY_PATH_FOR_LDD" ldd "$APPDIR/usr/bin/vibelight-gateway" 
   | awk '/=> \// {print $3}' \
   | grep -E '/(libpugixml|libdav1d|libmoonlight-common-c)\.so' \
   | while read -r library; do cp -L "$library" "$APPDIR/usr/lib/"; done
-test -f "$APPDIR/usr/lib/libmoonlight-common-c.so" || { echo "libmoonlight-common-c.so was not bundled" >&2; exit 1; }
+bash "$ROOT/packaging/linux/check-appdir.sh" "$APPDIR"
 
 cp "$ROOT/packaging/linux/vibelight-gateway.desktop" "$APPDIR/vibelight-gateway.desktop"
 cp "$ROOT/packaging/linux/vibelight-gateway.desktop" "$APPDIR/usr/share/applications/vibelight-gateway.desktop"
@@ -66,7 +67,6 @@ fetch "appimagetool-$ARCH-$TOOL_VERSION" "https://github.com/AppImage/appimageto
 fetch "runtime-$ARCH-$RUNTIME_VERSION" "https://github.com/AppImage/type2-runtime/releases/download/$RUNTIME_VERSION/runtime-$ARCH" "$RUNTIME_SHA"
 chmod +x "$TOOLS_DIR/appimagetool-$ARCH-$TOOL_VERSION"
 
-OUT_FILE="$OUT_DIR/VibeLight-Gateway-v${VERSION}-${ARCH}.AppImage"
 # --appimage-extract-and-run: the tool itself is an AppImage and builders (containers) often have no FUSE.
 ARCH="$ARCH" "$TOOLS_DIR/appimagetool-$ARCH-$TOOL_VERSION" --appimage-extract-and-run \
   --runtime-file "$TOOLS_DIR/runtime-$ARCH-$RUNTIME_VERSION" "$APPDIR" "$OUT_FILE"
