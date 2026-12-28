@@ -161,20 +161,6 @@ void requestShutdown(int)
     ConsoleShutdownRequested = 1;
 }
 
-std::string_view videoMediaSection(std::string_view sdp)
-{
-    const auto videoPosition = sdp.find("m=video ");
-    if (videoPosition == std::string_view::npos) {
-        return {};
-    }
-
-    const auto nextMediaPosition = sdp.find("\r\nm=", videoPosition + 1);
-    return sdp.substr(videoPosition,
-                      nextMediaPosition == std::string_view::npos
-                          ? std::string_view::npos
-                          : nextMediaPosition - videoPosition);
-}
-
 bool hasDataChannelApplicationSection(std::string_view sdp)
 {
     const auto application = sdp.find("m=application ");
