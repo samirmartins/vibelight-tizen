@@ -714,13 +714,13 @@ var StreamOverlay = (function() {
   function handleKey(event) {
     if (!webRtc() || !open || event.isComposing) return false;
     var code = event.keyCode;
-    if (code === 27 || code === 10009) { back(); return true; }
+    if (code === 27 || code === 10009 || (typeof tvKey !== 'undefined' && code === tvKey.KEY_RETURN)) { back(); return true; }
     if (textOpen && document.activeElement === textInput && code !== 38 && code !== 40) return false;
     if (code === 37) step('left');
     else if (code === 38) step('up');
     else if (code === 39) step('right');
     else if (code === 40) step('down');
-    else if (code === 13) { if (!event.repeat) accept(); }
+    else if (code === 13 || (typeof tvKey !== 'undefined' && code === tvKey.KEY_REMOTE_ENTER)) { if (!event.repeat) accept(); }
     else return false;
     return true;
   }

@@ -36,7 +36,9 @@ assert.equal(messages.at(-1).type,'text');assert.equal(messages.at(-1).text,'Tes
 open();select(6);select(0);
 assert.equal(ends,1);assert.equal(f.calls.quit,0);
 f.c.StreamOverlay.close(true);
-open();select(5);assert.equal(disconnects,1);assert.equal(f.calls.stop,0);
+open();
+f.c.tvKey={KEY_REMOTE_ENTER:65376,KEY_RETURN:10009};
+f.c.FocusManager.select(5);assert.equal(f.c.StreamOverlay.handleKey({keyCode:65376}),true,'Samsung remote-enter alias is handled by the external overlay');assert.equal(disconnects,1);assert.equal(f.calls.stop,0);
 f.c.StreamOverlay.close(true);
 assert.deepEqual(f.calls.suppressed,[]);
 console.log('webrtc_stream_overlay_test: native-free WebRTC mask, statistics, shortcuts, text and session actions PASS');
