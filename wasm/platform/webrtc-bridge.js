@@ -676,7 +676,8 @@ var WebRtcBridge = (function() {
   function playOn(host, numericId) {
     var appId = host.appIdFor(Number(numericId));
     if (appId === null) { say(tr('This game is no longer available on the host.')); return Promise.resolve({ status: 'failed' }); }
-    var current = typeof currentStreamSettings === 'function' ? currentStreamSettings() : null;
+    var current = typeof currentWebRtcSettings === 'function' ? currentWebRtcSettings() :
+      (typeof currentStreamSettings === 'function' ? currentStreamSettings() : null);
     if (!current) return Promise.resolve({ status: 'failed' });
     var profile = typeof effectiveStreamProfile === 'function' ? effectiveStreamProfile(host, numericId, current) : null;
     if (profile && profile.values) current = Object.assign({}, current, profile.values);

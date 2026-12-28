@@ -24,6 +24,28 @@ test('the TV\'s stream settings become the engine\'s request, and what the engin
   assert.equal(S.problemWith({...UI,frameRate:'120'},rt.Preferences),'frame rate','the owner is told which setting is the problem');
   assert.equal(S.problemWith({...UI,resolution:'1000:700'},rt.Preferences),'resolution');
   assert.equal(S.problemWith(UI,rt.Preferences),null);
+  const changed=S.settingsFrom({...UI,rumble:false,mouseByStart:true,fullRange:true,playHostAudio:true,optimizeGames:false,disableWarnings:true},rt.Preferences.defaults);
+  for(const [key,value] of Object.entries({rumble:false,mouseByStart:true,fullRange:true,playHostAudio:true,optimizeGames:false,disableWarnings:true}))assert.equal(changed[key],value,key);
+});
+
+test('the WebRTC session uses a snapshot of the common controller profiles without modifying either store',()=>{
+  const storage=new MemoryStorage();
+  const {context}=loadTv({scripts:['platform/controller-mapping.js','platform/controller-tuning.js',...SCRIPTS],storage});
+  const map=context.ControllerMapping.get();
+  context.ControllerMapping.assign(map,'xbox',0,1);
+  assert.equal(context.ControllerMapping.save(map),true);
+  const tune=context.ControllerTuning.get();
+  tune.profiles.xbox.enabled=true;tune.profiles.xbox.deadzone=0.2;
+  assert.equal(context.ControllerTuning.save(tune),true);
+  const rt=context.VibeLightWebRtc;
+  const adapted=context.WebRtcSession.controllerStorage(storage);
+  const engine=new rt.ControllerMapping.ControllerMapping(adapted,()=>false);
+  const input=new rt.GameplayInput.GameplayInput(engine);
+  input.prepare({...rt.Preferences.defaults,rumble:false});
+  assert.equal(input.map.xbox[0],1);assert.equal(input.tuningProfiles.xbox.deadzoneX1000,200);
+  assert.equal(storage.getItem('vibelight.webrtc.controller-mapping.v2'),null);
+  assert.equal(storage.getItem('vibelight.webrtc.controller-tuning.v2'),null);
+  input.stop();
 });
 
 async function connected(host){

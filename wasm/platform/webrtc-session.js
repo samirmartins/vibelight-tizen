@@ -16,7 +16,11 @@ var WebRtcSession = (function() {
   // current: the values of the Settings screen (resolution "W:H", frame rate, bitrate in Mbps, codec, HDR, audio name).
   function settingsFrom(current, defaults) {
     var size = String(current.resolution || '').split(':');
-    return Object.assign({}, defaults, {
+    var options = {};
+    ['rumble', 'mouseByStart', 'fullRange', 'playHostAudio', 'optimizeGames', 'disableWarnings', 'sortAppsDescending', 'ipAddressFieldMode'].forEach(function(key) {
+      if (typeof current[key] === 'boolean') options[key] = current[key];
+    });
+    return Object.assign({}, defaults, options, {
       width: Number(size[0]), height: Number(size[1]), fps: Number(current.frameRate),
       codec: String(current.codec || 'H264').toLowerCase(), bitrateKbps: Math.round(Number(current.bitrate) * 1000),
       hdr: !!current.hdr, audioChannels: AUDIO_CHANNELS[current.audio] || 2
@@ -34,6 +38,18 @@ var WebRtcSession = (function() {
       if (valid(fixed)) return FIELD_FIXES[i][0];
     }
     return 'settings';
+  }
+
+  // Use the common menu's persisted profiles without copying secrets or changing
+  // either storage schema. Read only at session preparation; the engine freezes them.
+  function controllerStorage(storage) {
+    return {getItem: function(key) {
+      if (key === 'vibelight.webrtc.controller-mapping.v2' && typeof ControllerMapping !== 'undefined')
+        return JSON.stringify(ControllerMapping.get());
+      if (key === 'vibelight.webrtc.controller-tuning.v2' && typeof ControllerTuning !== 'undefined')
+        return JSON.stringify(ControllerTuning.get());
+      return storage.getItem(key);
+    }};
   }
 
   // deps: runtime, video, storage, onState(state), onError(message, problem?), onEnded(reason), mediaFactory?, inputFactory?
@@ -72,7 +88,7 @@ var WebRtcSession = (function() {
       }
       var settings = settingsFrom(current, rt.Preferences.defaults);
       var input = deps.inputFactory ? deps.inputFactory()
-        : new rt.GameplayInput.GameplayInput(new rt.ControllerMapping.ControllerMapping(deps.storage, function() { return false; }));
+        : new rt.GameplayInput.GameplayInput(new rt.ControllerMapping.ControllerMapping(controllerStorage(deps.storage), function() { return false; }));
       var media = deps.mediaFactory ? deps.mediaFactory(gateway, input)
         : new rt.WebRtcMedia.WebRtcMedia(deps.video, function(message) { return gateway.send(message); }, function(channel) { input.channel(channel); });
       var state = { ended: false, failed: false, terminated: false, host: host, input: input, controller: null };
@@ -109,5 +125,5 @@ var WebRtcSession = (function() {
     return { start: start, stop: stop, active: function() { return !!run; } };
   }
 
-  return { create: create, settingsFrom: settingsFrom, problemWith: problemWith };
+  return { create: create, settingsFrom: settingsFrom, problemWith: problemWith, controllerStorage: controllerStorage };
 })();

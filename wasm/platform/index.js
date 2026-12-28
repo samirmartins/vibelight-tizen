@@ -2147,6 +2147,20 @@ function currentStreamSettings() {
   };
 }
 
+// Read the common menu preferences for the external transport. Leave the
+// native launcher and its saved preferences independent and unchanged.
+function currentWebRtcSettings() {
+  var result = currentStreamSettings();
+  var switches = { rumble: 'rumbleFeedbackSwitch', mouseByStart: 'mouseEmulationSwitch',
+    fullRange: 'fullRangeSwitch', playHostAudio: 'playHostAudioSwitch',
+    optimizeGames: 'optimizeGamesSwitch', disableWarnings: 'disableWarningsSwitch',
+    sortAppsDescending: 'sortAppsListSwitch', ipAddressFieldMode: 'ipAddressFieldModeSwitch' };
+  Object.keys(switches).forEach(function(key) {
+    result[key] = $('#' + switches[key]).parent().hasClass('is-checked');
+  });
+  return result;
+}
+
 // Opens the profile popup for a PC (scope 'host') or for one of its games.
 function openStreamProfileEditor(scope, host, app) {
   if (typeof StreamProfileMenu === 'undefined') return false;
