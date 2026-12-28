@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gateway/HostView.h"
+#include "gateway/HostWindowController.h"
 #include "gateway/WindowsGatewayUi.h" // HostUiOptions, shared by both windows
 
 #include <gtk/gtk.h>
@@ -17,7 +18,9 @@ class LinuxGatewayUi {
 public:
     // `operation` answers every action; `quit` ends the program. With `background` the operation runs on a worker thread and
     // its answer comes back to the GTK thread (a gateway that talks to the network); without it, it runs at once.
-    LinuxGatewayUi(HostOperation operation, HostView initial, std::function<void()> quit, bool background = false);
+    // A caller supplying PC information can render an isolated environment without inspecting local interfaces.
+    LinuxGatewayUi(HostOperation operation, HostView initial, std::function<void()> quit, bool background = false,
+                   std::function<hostwindow::PcInfo()> pcInfo = {});
     ~LinuxGatewayUi();
     LinuxGatewayUi(const LinuxGatewayUi&) = delete;
     LinuxGatewayUi& operator=(const LinuxGatewayUi&) = delete;

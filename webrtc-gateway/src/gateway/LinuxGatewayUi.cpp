@@ -486,7 +486,8 @@ struct LinuxGatewayUi::Impl {
         return G_SOURCE_REMOVE;
     }
 
-    void build(HostOperation gatewayOperation, HostView initial, std::function<void()> quit)
+    void build(HostOperation gatewayOperation, HostView initial, std::function<void()> quit,
+               std::function<hostwindow::PcInfo()> pcInfo)
     {
         operation = std::move(gatewayOperation);
         platform.window = &window;
@@ -497,7 +498,7 @@ struct LinuxGatewayUi::Impl {
         options.run = [this](HostAction action, const std::string& argument, std::function<void(HostView)> done) { startAction(action, argument, std::move(done)); };
         options.clock = {[] { return static_cast<std::int64_t>(g_get_monotonic_time() / 1000); }, [] { return static_cast<std::int64_t>(std::time(nullptr)); },
             [] { const auto now = std::time(nullptr); std::tm local{}; localtime_r(&now, &local); return static_cast<std::int64_t>(local.tm_gmtoff); }};
-        options.pc = [] { return localPcInfo(); };
+        options.pc = pcInfo ? std::move(pcInfo) : std::function<hostwindow::PcInfo()>{localPcInfo};
         options.systemLanguage = systemLanguageTag;
         options.changed = [this] { apply(); };
         css = gtk_css_provider_new();
@@ -566,10 +567,11 @@ struct LinuxGatewayUi::Impl {
     }
 };
 
-LinuxGatewayUi::LinuxGatewayUi(HostOperation operation, HostView initial, std::function<void()> quit, bool background) : impl_(std::make_unique<Impl>())
+LinuxGatewayUi::LinuxGatewayUi(HostOperation operation, HostView initial, std::function<void()> quit, bool background,
+                               std::function<hostwindow::PcInfo()> pcInfo) : impl_(std::make_unique<Impl>())
 {
     impl_->background = background;
-    impl_->build(std::move(operation), std::move(initial), std::move(quit));
+    impl_->build(std::move(operation), std::move(initial), std::move(quit), std::move(pcInfo));
 }
 
 LinuxGatewayUi::~LinuxGatewayUi()

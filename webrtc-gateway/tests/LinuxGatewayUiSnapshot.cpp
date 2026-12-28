@@ -7,6 +7,7 @@
 // gateway's own image).
 #include "gateway/HostText.h"
 #include "gateway/HostWindowLayout.h"
+#include "gateway/HostWindowController.h"
 #include "gateway/LinuxGatewayUi.h"
 
 #include <cstdio>
@@ -61,6 +62,34 @@ HostView ready(const std::string& theme, bool full, bool withStream)
     return view;
 }
 
+// RFC 5737 documentation address, never a real test runner's network data.
+hostwindow::PcInfo fixturePc()
+{
+    return {"Example PC", "192.0.2.42", "192.0.2.42", true, false};
+}
+
+bool hasVisibleText(GtkWidget* widget, const char* expected)
+{
+    if (!gtk_widget_get_visible(widget)) return false;
+    if (GTK_IS_LABEL(widget) && std::string(gtk_label_get_text(GTK_LABEL(widget))) == expected) return true;
+    if (GTK_IS_ENTRY(widget) && std::string(gtk_entry_get_text(GTK_ENTRY(widget))) == expected) return true;
+    if (!GTK_IS_CONTAINER(widget)) return false;
+    auto* children = gtk_container_get_children(GTK_CONTAINER(widget));
+    bool found = false;
+    for (auto* child = children; child && !found; child = child->next)
+        found = hasVisibleText(GTK_WIDGET(child->data), expected);
+    g_list_free(children);
+    return found;
+}
+
+void requireSyntheticOverview(GtkWidget* window)
+{
+    if (!hasVisibleText(window, "192.0.2.42")) {
+        std::fputs("Overview must display the synthetic documentation address\n", stderr);
+        std::exit(1);
+    }
+}
+
 using Sink = std::function<bool(const std::string& name, cairo_surface_t* image)>;
 
 // The reference set: every theme, the three pages of a paired gateway and the first page of a new one.
@@ -69,13 +98,14 @@ void renderReferences(const Sink& sink)
     for (const char* theme : {"prism", "emerald", "midnight", "classic"}) {
         for (const bool full : {true, false}) {
             const HostView current = ready(theme, full, false);
-            LinuxGatewayUi ui([current](HostAction, const std::string&) { return current; }, current, [] {});
+            LinuxGatewayUi ui([current](HostAction, const std::string&) { return current; }, current, [] {}, false, fixturePc);
             gtk_widget_show_all(ui.window());
             pump(300);
             const std::string prefix = std::string(theme) + (full ? "-full-" : "-setup-");
             for (const auto& [page, name] : {std::pair{hostlayout::Overview, "overview"}, {hostlayout::TvAccess, "tvs"}, {hostlayout::Settings, "settings"}}) {
                 if (!full && page != hostlayout::Overview) continue;
                 ui.showPage(page);
+                if (page == hostlayout::Overview) requireSyntheticOverview(ui.window());
                 auto* image = draw(ui.window());
                 sink(prefix + name + ".png", image);
                 cairo_surface_destroy(image);
@@ -135,7 +165,7 @@ int main(int argc, char** argv)
     for (const char* theme : {"prism", "emerald", "midnight", "classic"}) {
         for (const bool full : {false, true}) {
             const HostView current = ready(theme, full, full);
-            LinuxGatewayUi ui([current](HostAction, const std::string&) { return current; }, current, [] {});
+            LinuxGatewayUi ui([current](HostAction, const std::string&) { return current; }, current, [] {}, false, fixturePc);
             gtk_widget_show_all(ui.window());
             pump(300);
             const std::string prefix = directory + "/" + theme + (full ? "-full-" : "-setup-");
@@ -144,7 +174,7 @@ int main(int argc, char** argv)
                 cairo_surface_write_to_png(image, (prefix + name + ".png").c_str());
                 cairo_surface_destroy(image);
             };
-            ui.showPage(hostlayout::Overview); save("overview");
+            ui.showPage(hostlayout::Overview); requireSyntheticOverview(ui.window()); save("overview");
             ui.showPage(hostlayout::TvAccess); save("tvs");
             ui.setSections(true, false); save("tvs-certificate");
             ui.setSections(false, false);
