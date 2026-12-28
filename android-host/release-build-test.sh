@@ -25,7 +25,7 @@ cat >"$tmp/sdk/build-tools/34.0.0/apksigner" <<'MOCK'
 set -eu
 echo "$1" >> "$CALLS"
 if [[ "$1" == sign ]]; then
-  [[ "$*" == *"--ks-pass file:"* && "$*" == *"--key-pass file:"* ]]
+  [[ "$*" == *"--ks-pass file:"* && "$*" != *"--key-pass"* ]]
   while [[ "$1" != --out ]]; do shift; done
   printf 'signed' > "$2"
 elif [[ "$1" == verify ]]; then

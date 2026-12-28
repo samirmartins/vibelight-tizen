@@ -44,9 +44,10 @@ TEMP_APK="$(mktemp "$OUT_DIR/.vibelight-apk.XXXXXXXX")"
 trap 'rm -f "$TEMP_APK" "$TEMP_APK.idsig"' EXIT
 if [[ "$MODE" != --debug ]]; then
   if [[ "$MODE" == --release ]]; then gradle assembleRelease --no-daemon; fi
+  # PKCS#12 uses one password. apksigner retries the key using the store password.
   "$SDK_TOOLS/apksigner" sign --ks "$KEY_DIR/release.p12" --ks-type PKCS12 \
     --ks-key-alias vibelight-android --ks-pass "file:$KEY_DIR/storepass" \
-    --key-pass "file:$KEY_DIR/storepass" --v4-signing-enabled false --out "$TEMP_APK" \
+    --v4-signing-enabled false --out "$TEMP_APK" \
     "$ROOT/app/build/outputs/apk/release/app-release-unsigned.apk"
   expected="$(keytool -exportcert -keystore "$KEY_DIR/release.p12" -storetype PKCS12 \
     -alias vibelight-android -storepass:file "$KEY_DIR/storepass" | sha256sum | cut -d' ' -f1)"
