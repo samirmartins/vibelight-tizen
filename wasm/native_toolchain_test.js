@@ -10,6 +10,11 @@ assert.deepStrictEqual(native, toolchain.CANDIDATES[0]);
 assert.deepStrictEqual(native.extra, []);
 assert.deepStrictEqual(calls, ['g++'], 'later candidates are not probed once the default works');
 
+// Recent Linux kernels can choose an ASLR address that collides with PIE ASan's
+// shadow range. Keep ASan and UBSan, selecting a non-PIE test executable.
+const nonPie=toolchain.select(candidate=>candidate.cxx==='g++'&&candidate.extra.includes('-no-pie'));
+assert.deepStrictEqual(nonPie.extra,['-no-pie']);
+
 // Default AddressSanitizer unusable (ARM 39-bit VA): first working fallback wins.
 const arm = toolchain.select(candidate => candidate.cxx === 'g++-12');
 assert.strictEqual(arm.cc, 'gcc-12');

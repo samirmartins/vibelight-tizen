@@ -1,6 +1,8 @@
 'use strict';
 // Chooses the native compiler used by the sanitized test fixtures.
-// x86 and most ARM kernels: the default gcc/g++ is used unchanged.
+// Default gcc/g++ is used unchanged when repeated probes pass. Linux kernels
+// with high mmap randomization can collide with PIE ASan's shadow mapping;
+// the non-PIE fallback keeps both sanitizers enabled.
 // ARM kernels with a 39-bit virtual address space (for example Raspberry Pi)
 // cannot run the AddressSanitizer runtime shipped with newer GCC releases;
 // GCC 12 linked with its static ASan runtime works there, so it is the fallback.
@@ -9,7 +11,9 @@ const cp = require('child_process'), fs = require('fs'), os = require('os'), pat
 
 const CANDIDATES = Object.freeze([
   Object.freeze({cc: 'gcc', cxx: 'g++', extra: Object.freeze([])}),
+  Object.freeze({cc: 'gcc', cxx: 'g++', extra: Object.freeze(['-no-pie'])}),
   Object.freeze({cc: 'gcc-12', cxx: 'g++-12', extra: Object.freeze(['-static-libasan'])}),
+  Object.freeze({cc: 'gcc-12', cxx: 'g++-12', extra: Object.freeze(['-static-libasan', '-no-pie'])}),
 ]);
 
 const PROBE_OK = '#include <thread>\n#include <vector>\n' +
@@ -31,8 +35,13 @@ function probe(candidate) {
       cp.execFileSync(compiler, [...extra, ...flags, path.join(dir, name), '-o', path.join(dir, name + '.bin')], quiet);
       return path.join(dir, name + '.bin');
     };
-    cp.execFileSync(build(candidate.cxx, 'ok.cpp', PROBE_OK, ['-std=c++17', '-pthread']), [], quiet);
-    cp.execFileSync(build(candidate.cc, 'ok.c', PROBE_C, ['-std=c99']), [], quiet);
+    const cpp=build(candidate.cxx, 'ok.cpp', PROBE_OK, ['-std=c++17', '-pthread']);
+    const c=build(candidate.cc, 'ok.c', PROBE_C, ['-std=c99']);
+    // Detect intermittent loader collisions, not merely one lucky randomized address.
+    for(let attempt=0;attempt<20;attempt++) {
+      cp.execFileSync(cpp, [], quiet);
+      cp.execFileSync(c, [], quiet);
+    }
     const overflow = cp.spawnSync(build(candidate.cxx, 'overflow.cpp', PROBE_OVERFLOW, []), [], {encoding: 'utf8', timeout: 60000, env});
     return overflow.status !== 0 && /AddressSanitizer: heap-buffer-overflow/.test(overflow.stderr);
   } catch (error) {

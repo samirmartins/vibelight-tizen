@@ -18,7 +18,10 @@ WebRTC Node tests, and credential-free release/packaging contracts. Needs Node.j
 GCC/G++, FFmpeg with libx264, OpenSSL headers, Git and GNU timeout. The runner
 bounds each process, rejects unhandled rejections and cleans up temporary files.
 
-- **x86 and ARM.** On ARM kernels with a 39-bit address space (e.g. Raspberry Pi
+- **x86 and ARM.** A repeated sanitizer startup probe detects intermittent
+  PIE/ASan mapping collisions on recent Linux kernels. The fallback uses
+  non-PIE test binaries with ASan and UBSan still enabled; release binaries are
+  unaffected. On ARM kernels with a 39-bit address space (e.g. Raspberry Pi
   OS) it switches to GCC 12 with static ASan; time limits are 4× longer
   (`ML_TEST_TIMEOUT_SCALE=<1-100>` overrides). Packages:
   `sudo apt install build-essential ffmpeg libssl-dev libcurl4-openssl-dev gcc-12 g++-12`.
