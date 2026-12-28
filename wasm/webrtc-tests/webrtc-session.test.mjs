@@ -129,8 +129,8 @@ test('the live TV session attaches pointer input, uses the common overlay and re
   const {context}=loadTv({scripts:['platform/diagnostic-history.js',...SCRIPTS]});
   const base=context.VibeLightWebRtc,report=await import('../platform/webrtc/src/diagnostic-report.mjs');
   let attached=0, stopped=0, suppressed=[], sent=[], opens=0, closes=0, sampling=0, finished=0, ended=0,notices=[];
-  const stats={style:{display:'none'},textContent:''};
-  const doc={getElementById:id=>id==='performance-stats'?stats:null};
+  const stats={style:{display:'none'},textContent:''},warning={style:{display:'none'},textContent:''};
+  const doc={getElementById:id=>id==='performance-stats'?stats:id==='connection-warnings'?warning:null};
   const video=fakeVideo();
   context.StreamOverlay={open(){opens++;return true;},close(){closes++;},busy(){},failed(){}};
   class Input {
@@ -159,6 +159,9 @@ test('the live TV session attaches pointer input, uses the common overlay and re
   assert.deepEqual(notices,['Android Screen: H.264 requested']);
   assert.equal(attached,1);assert.equal(sampling,0,'stats off creates no sampler');
   assert.equal(session.pending(),false);
+  listener({type:'connection-status',state:'poor'});
+  assert.equal(warning.style.display,'block');assert.match(warning.textContent,/Poor network/);
+  listener({type:'connection-status',state:'okay'});assert.equal(warning.style.display,'none');
   session.suppressInput(true);session.sendInput({type:'text',text:'a'});session.suppressInput(false);
   assert.deepEqual(suppressed,[true,false]);assert.deepEqual(sent,[{type:'text',text:'a'}]);
   assert.equal(session.toggleStats(),true);assert.equal(session.statsVisible(),true);assert.equal(sampling,1);
@@ -173,6 +176,11 @@ test('the live TV session attaches pointer input, uses the common overlay and re
   assert.equal(finished,1);assert.equal(ended,1);assert.equal(hostClosed,1);assert.ok(stopped);assert.ok(closes);
   const history=context.DiagnosticHistory.create(context.localStorage).list();
   assert.equal(history.ok,true);assert.equal(history.records.length,1);assert.equal(history.records[0].config.variant,'WebRTC');
+  assert.equal((await session.start(host,'1',{...UI,disableWarnings:true})).status,'started');
+  listener({type:'offer',sessionId:2,sdp:'fake'});listener({type:'session-status',state:'streaming',sessionId:2});
+  await until(()=>video.hidden===false,'streaming without warnings');
+  listener({type:'connection-status',state:'poor'});assert.equal(warning.style.display,'none');
+  session.suspend();
 });
 
 test('Android capabilities reject out-of-profile quality settings and disclose the explicit compatible route',()=>{

@@ -76,6 +76,8 @@
 
 #webrtcVideo {
   position: fixed;
+  top: 0;
+  left: 0;
   inset: 0;
   width: 100vw;
   height: 100vh;
@@ -84,7 +86,8 @@
   z-index: 20;
 }
 
-body.webrtc-stream #performance-stats { z-index: 21; }
+body.webrtc-stream #performance-stats,
+body.webrtc-stream #connection-warnings { z-index: 21; }
 
 #webrtcVideo[hidden] {
   display: none;

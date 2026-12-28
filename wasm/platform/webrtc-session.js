@@ -84,6 +84,16 @@ var WebRtcSession = (function() {
     var run = null;
     var rt = deps.runtime;
 
+    function warningPanel(state, value) {
+      var panel = deps.document && deps.document.getElementById('connection-warnings');
+      if (!panel) return;
+      var show = value === 'poor' && !state.settings.disableWarnings && !state.ended && state.controller.state === 'streaming';
+      var message = 'Poor network connection';
+      panel.textContent = show ? (typeof MenuI18n !== 'undefined' ? MenuI18n.text(message) : message) : '';
+      panel.style.display = show ? 'block' : 'none';
+      panel.style.background = show ? 'rgba(0, 0, 0, 0.5)' : 'transparent';
+    }
+
     function statsPanel() {
       return deps.document && deps.document.getElementById('performance-stats');
     }
@@ -147,6 +157,7 @@ var WebRtcSession = (function() {
       var current = run;
       if (!current || current.ended) return;
       current.ended = true;
+      warningPanel(current,null);
       finishStats(current);
       try { current.controller.dispose(); } catch (e) {}
       try { current.input.stop(); } catch (e) {}
@@ -201,6 +212,7 @@ var WebRtcSession = (function() {
         if (next === 'streaming' && deps.video) {
           deps.video.hidden = false;
           if (deps.video.focus) deps.video.focus();
+          warningPanel(state,state.controller.connection);
         }
         // The reason is known a moment later (the termination notice follows the state change).
         if (next === 'idle') Promise.resolve().then(function() {
@@ -208,6 +220,8 @@ var WebRtcSession = (function() {
         });
       }, typeof globalThis !== 'undefined' ? globalThis : window, refresh);
       state.controller = controller;
+      warningPanel(state,null);
+      controller.onConnectionStatus = function(value) { warningPanel(state,value); };
       controller.onError = function(message) {
         state.failed = true;
         if (typeof deps.onError === 'function') deps.onError(String(message), null);

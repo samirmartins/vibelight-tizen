@@ -1,5 +1,15 @@
 // Bundled English, Brazilian Portuguese and Spanish menu text.
 var MenuTranslations = [
+  ["Poor network connection", "Conexão de rede ruim", "Conexión de red deficiente"],
+  ["Android host capabilities unavailable. Refresh the host and try again.", "Capacidades do host Android indisponíveis. Atualize o host e tente novamente.", "Capacidades del host Android no disponibles. Actualiza el host e inténtalo de nuevo."],
+  ["Android host does not support this resolution and frame rate. Change the stream settings.", "O host Android não oferece esta resolução e taxa de quadros. Altere as configurações.", "El host Android no admite esta resolución y frecuencia de cuadros. Cambia los ajustes."],
+  ["Android host does not support HDR. Choose SDR.", "O host Android não suporta HDR. Escolha SDR.", "El host Android no admite HDR. Elige SDR."],
+  ["Android host supports stereo only. Change the audio setting.", "O host Android suporta apenas estéreo. Altere a configuração de áudio.", "El host Android solo admite estéreo. Cambia el ajuste de audio."],
+  ["Android host bitrate range: {0}–{1} Mbps. Choose a supported bitrate.", "Faixa de bitrate do host Android: {0}–{1} Mbps. Escolha um valor suportado.", "Rango de bitrate del host Android: {0}–{1} Mbps. Elige un valor admitido."],
+  ["Android host does not support this video codec. Change the stream settings.", "O host Android não suporta este codec de vídeo. Altere as configurações.", "El host Android no admite este códec de vídeo. Cambia los ajustes."],
+  ["Android could not open the selected app. Open Android Screen to stream what is visible.", "O Android não conseguiu abrir o aplicativo selecionado. Abra Android Screen para transmitir o que estiver visível.", "Android no pudo abrir la aplicación seleccionada. Abre Android Screen para transmitir lo que esté visible."],
+  ["Could not save the WebRTC diagnosis on this TV.", "Não foi possível salvar o diagnóstico WebRTC nesta TV.", "No se pudo guardar el diagnóstico WebRTC en este televisor."],
+
   ["Guide and help", "Guia e ajuda", "Guía y ayuda"],
   ["Setup, troubleshooting and controls.", "Configuração, solução de problemas e controles.", "Configuración, solución de problemas y controles."],
   ["Open guide", "Abrir guia", "Abrir guía"],
