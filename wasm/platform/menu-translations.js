@@ -1,5 +1,6 @@
 // Bundled English, Brazilian Portuguese and Spanish menu text.
 var MenuTranslations = [
+  ["Continuing the search for slower gateways. You can select any host already found.", "Continuando a busca por gateways mais lentos. Você já pode selecionar os PCs encontrados.", "Continúa la búsqueda de gateways más lentos. Ya puedes seleccionar los equipos encontrados."],
   ["Poor network connection", "Conexão de rede ruim", "Conexión de red deficiente"],
   ["Android host capabilities unavailable. Refresh the host and try again.", "Capacidades do host Android indisponíveis. Atualize o host e tente novamente.", "Capacidades del host Android no disponibles. Actualiza el host e inténtalo de nuevo."],
   ["Android host does not support this resolution and frame rate. Change the stream settings.", "O host Android não oferece esta resolução e taxa de quadros. Altere as configurações.", "El host Android no admite esta resolución y frecuencia de cuadros. Cambia los ajustes."],
