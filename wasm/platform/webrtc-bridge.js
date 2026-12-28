@@ -635,7 +635,8 @@ var WebRtcBridge = (function() {
     var content = el('main-content');
     if (content && content.children) {
       Array.prototype.forEach.call(content.children, function(child) {
-        if (child.id !== 'listener' && child.id !== 'loadingSpinner') child.style.display = 'none';
+        if (child.id === 'webrtcVideo') child.style.display = '';
+        else if (child.id !== 'listener' && child.id !== 'loadingSpinner') child.style.display = 'none';
       });
     }
     isInGame = true;

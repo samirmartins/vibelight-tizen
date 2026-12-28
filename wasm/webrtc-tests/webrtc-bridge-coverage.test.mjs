@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { loadTv, MemoryStorage } from './helpers/tv-env.mjs';
 
 const SCRIPTS = [
@@ -50,6 +51,10 @@ function makeDom() {
   }
   byId.get('main-content').appendChild(node('div', 'listener'));
   byId.get('main-content').appendChild(node('div', 'host-grid-wrapper'));
+  // Mirror the actual WGT's direct video sibling, not a disconnected fake node.
+  const markup = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(markup, /<div id="listener"[^>]*><\/div>\s*<video id="webrtcVideo"/);
+  byId.get('main-content').appendChild(byId.get('webrtcVideo'));
   return {
     byId,
     document: {
@@ -206,6 +211,7 @@ test('WebRtcBridge covers probeForAddHost, decorateHostCard, onWasmHostRemoved, 
   assert.equal(rStarted.status, 'started');
   assert.equal(context.isInGame, true);
   assert.equal(bridge.streamActive(), true);
+  assert.notEqual(dom.byId.get('webrtcVideo').style.display, 'none', 'stream entry must not set inline display:none on the actual video sibling');
   sessionOpts.onError('stream error', 'resolution');
   sessionOpts.onError('generic error');
   bridge.stopWebRtcStream();
