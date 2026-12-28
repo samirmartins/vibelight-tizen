@@ -17,6 +17,9 @@ def download(url, destination, expected=None):
         raise ValueError("Downloaded input checksum mismatch: " + destination.name)
 
 def acquire(cache):
+    cache = cache.resolve()
+    if cache.is_relative_to(ROOT.parents[2]):
+        raise ValueError("Dependency cache must be outside the checkout")
     cache.mkdir(parents=True, exist_ok=False)
     sources = cache / "sources"
     archives = cache / "tool-archives"

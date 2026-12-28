@@ -22,6 +22,13 @@ class WindowsBuild(unittest.TestCase):
         checked = subprocess.run(["python3", str(verifier), "--vendored-only"], capture_output=True, text=True)
         self.assertEqual(checked.returncode, 0, checked.stderr)
 
+    def test_acquisition_rejects_checkout_destination(self):
+        # No source downloads or generated dependency sources belong in Git.
+        helper = GATEWAY / "tools/windows/acquire_sources.py"
+        checked = subprocess.run(["python3", "-B", str(helper), str(GATEWAY)], capture_output=True, text=True)
+        self.assertNotEqual(checked.returncode, 0)
+        self.assertIn("outside the checkout", checked.stderr)
+
     def test_rejects_corrupt_dependency_root(self):
         with tempfile.TemporaryDirectory() as root:
             verifier = GATEWAY / "tools/windows/verify_sources.py"
