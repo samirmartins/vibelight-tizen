@@ -60,11 +60,25 @@ class ProtocolTest {
         assertEquals("unsupported-settings", code(start(video = """"width":1920,"height":1080,"fps":60,"codec":"h264","bitrateKbps":20000,"hdr":false,"refreshRateX100":100""")))
     }
 
-    @Test fun anSdrHevcRequestIsServedInH264AtALimitedBitrate() {
-        val request = Protocol.parseClient(start(video = """"width":1920,"height":1080,"fps":60,"codec":"hevc","bitrateKbps":90000,"hdr":false""")) as ClientMessage.Start
+    @Test fun anSdrHevcRequestKeepsTheBitrateWhenServedInH264() {
+        val request = Protocol.parseClient(start(video = """"width":1920,"height":1080,"fps":60,"codec":"hevc","bitrateKbps":30000,"hdr":false""")) as ClientMessage.Start
         val effective = AndroidProfile.effective(request.settings)
-        assertEquals("h264", effective.codec); assertEquals(AndroidProfile.MAX_BITRATE_KBPS, effective.bitrateKbps)
+        assertEquals("h264", effective.codec); assertEquals(30000, effective.bitrateKbps)
         assertEquals("what the TV asked for is kept", "hevc", request.settings.codec)
+    }
+
+    @Test fun rejectsOutOfRangeBitratesAndExplainsStereoOnly() {
+        val video = """"width":1920,"height":1080,"fps":60,"codec":"h264","bitrateKbps":BITRATE,"hdr":false"""
+        for (bitrate in listOf(499, 40_001, 90_000)) {
+            assertEquals("unsupported-settings", code(start(video = video.replace("BITRATE", bitrate.toString()))))
+        }
+        for (bitrate in listOf(500, 40_000)) {
+            val request = Protocol.parseClient(start(video = video.replace("BITRATE", bitrate.toString()))) as ClientMessage.Start
+            assertEquals(bitrate, AndroidProfile.effective(request.settings).bitrateKbps)
+        }
+        try { Protocol.parseClient(start(audio = """"channels":6,"playHostAudio":false""")); fail() } catch (error: ProtocolError) {
+            assertTrue(error.message.orEmpty().contains("stereo"))
+        }
     }
 
     @Test fun theAuthenticationChallengeCarriesTheFingerprintTheKindAndTheName() {
@@ -90,6 +104,9 @@ class ProtocolTest {
         assertEquals(AndroidProfile.modes.size, modes.length())
         for (i in 0 until modes.length()) assertEquals("h264", modes.getJSONObject(i).getJSONArray("codecs").getString(0))
         assertEquals(1, capabilities.getJSONArray("audioChannels").length()); assertFalse(capabilities.getBoolean("hdr"))
+        assertFalse(capabilities.getBoolean("fullRange"))
+        assertFalse(capabilities.getBoolean("optimizeGames"))
+        assertFalse(capabilities.getBoolean("playHostAudio"))
     }
 
     @Test fun pairingMessagesHaveEveryFieldTheTvChecks() {

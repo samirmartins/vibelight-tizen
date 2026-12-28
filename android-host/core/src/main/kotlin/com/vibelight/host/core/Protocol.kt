@@ -40,17 +40,25 @@ object AndroidProfile {
     fun check(settings: StreamSettings): String? {
         if (modes.none { it.width == settings.width && it.height == settings.height && it.fps == settings.fps })
             return if (settings.fps != 30 && settings.fps != 60) "Unsupported frame rate" else "Unsupported resolution"
-        // The TV falls back by itself when an SDR HEVC request is answered with an H.264 offer, as the PC gateway does.
-        if (settings.codec != "h264" && !(settings.codec == "hevc" && !settings.hdr)) return "Unsupported resolution and codec combination"
-        if (settings.hdr) return "HDR requires HEVC Main10 or AV1 Main10"
-        if (settings.audioChannels != 2) return "Audio must use 2, 6, or 8 channels"
-        if (settings.bitrateKbps < MIN_BITRATE_KBPS || settings.bitrateKbps > 200000) return "Unsupported bitrate"
+        // Preserve SDR HEVC interoperability with an explicit notice; HDR and AV1 cannot be served.
+        if (settings.hdr) return "Android host supports SDR video only"
+        if (settings.codec != "h264" && settings.codec != "hevc") return "Android host supports H.264 video only"
+        if (settings.audioChannels != 2) return "Android host supports stereo audio only"
+        if (settings.bitrateKbps !in MIN_BITRATE_KBPS..MAX_BITRATE_KBPS)
+            return "Android bitrate must be between $MIN_BITRATE_KBPS and $MAX_BITRATE_KBPS kbps"
         return null
     }
 
-    /** What is really streamed: H.264, and at most the bitrate this phone's encoder is asked for. */
+    /** Keep the accepted bitrate and make unsupported settings explicit rather than silently degrading quality. */
     fun effective(settings: StreamSettings): StreamSettings =
-        settings.copy(codec = "h264", bitrateKbps = settings.bitrateKbps.coerceAtMost(MAX_BITRATE_KBPS), hdr = false)
+        settings.copy(codec = "h264", hdr = false, fullRange = false, optimizeGames = false)
+
+    fun adjustmentNotice(settings: StreamSettings): String = buildList {
+        if (settings.codec == "hevc") add("Android uses H.264 instead of HEVC.")
+        if (settings.fullRange) add("Full-range video settings are unavailable on Android.")
+        if (settings.optimizeGames) add("Android game optimization is unavailable.")
+        add("Android cannot control whether the phone plays its audio.")
+    }.joinToString(" ")
 }
 
 object Protocol {
@@ -194,7 +202,7 @@ object Protocol {
             .put("frameRates", JSONArray(listOf(30, 60))).put("codecs", JSONArray(listOf("h264"))).put("hdr", false)
             .put("audio", "stereo").put("audioChannels", JSONArray(listOf(2))).put("audioNegotiation", "opus-multiopus-v1")
             .put("bitrateRangeKbps", JSONObject().put("min", AndroidProfile.MIN_BITRATE_KBPS).put("max", AndroidProfile.MAX_BITRATE_KBPS))
-            .put("fullRange", false).put("playHostAudio", true).put("optimizeGames", true).put("audioSampleRate", 48000)
+            .put("fullRange", false).put("playHostAudio", false).put("optimizeGames", false).put("audioSampleRate", 48000)
             .put("bitratesKbps", JSONArray(listOf(10000, 12000, 15000, 20000, 25000, 30000, 40000)))
             .put("defaults", JSONObject().put("720p60", 12000).put("1080p60", 20000))
     }

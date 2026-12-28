@@ -274,7 +274,8 @@ class GatewayEndpoint(
         val settings = AndroidProfile.effective(request.settings)
         val launchMessage = if (request.appId == AppCatalogModel.SCREEN_ID) null
             else "Requesting the app on Android. Android may prevent background launches; the stream shows the current screen."
-        sendQuietly(session, Protocol.sessionStatus("starting", id, launchMessage)); sendQuietly(session, Protocol.sessionStatus("starting-webrtc", id))
+        val notice = listOfNotNull(launchMessage, AndroidProfile.adjustmentNotice(request.settings)).joinToString(" ")
+        sendQuietly(session, Protocol.sessionStatus("starting", id, notice)); sendQuietly(session, Protocol.sessionStatus("starting-webrtc", id))
         val sink = object : MediaSink {
             private fun current() = synchronized(lock) { sessionId == id && streamingClient == session.clientId }
             override fun offer(sdp: String) { if (current()) sendQuietly(session, Protocol.offer(id, sdp)) }

@@ -295,9 +295,20 @@ class EndpointTest {
         }
     }
 
-    @Test fun anHevcRequestIsStartedInH264WithTheBitrateLimited() {
+    @Test fun hevcFallbackIsExplicitAndBitrateIsNeverSilentlyReduced() {
         val r = rig(); val credential = r.pairTv()
-        r.ready(credential).use { c -> c.send(start("1", "hevc", 90000)); repeat(4) { c.receiveJson() }; assertEquals("start:1:h264:${AndroidProfile.MAX_BITRATE_KBPS}", r.media.calls[0]) }
+        r.ready(credential).use { c ->
+            c.send(start("1", "hevc", 90000))
+            assertEquals("unsupported-settings", c.receiveJson()!!.optString("code"))
+            assertTrue(r.media.calls.isEmpty())
+            c.send(start("1", "hevc", 30000))
+            val states = (1..4).map { c.receiveJson()!! }
+            val first = states.first()
+            assertEquals("starting", first.optString("state"))
+            assertTrue(first.optString("message").contains("H.264"))
+            assertTrue(first.optString("message").contains("game optimization"))
+            assertEquals("start:1:h264:30000", r.media.calls[0])
+        }
     }
 
     @Test fun answersAndCandidatesOfAnotherSessionAreIgnored() {
