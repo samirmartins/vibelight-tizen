@@ -34,6 +34,50 @@ LD_LIBRARY_PATH="$LIBRARY_PATH_FOR_LDD" ldd "$APPDIR/usr/bin/vibelight-gateway" 
   | while read -r library; do cp -L "$library" "$APPDIR/usr/lib/"; done
 bash "$ROOT/packaging/linux/check-appdir.sh" "$APPDIR"
 
+# Distribute the gateway's own license and the notices for the code actually shipped.
+# The Linux host build image retains the libdatachannel source tree and the Debian
+# copyright files for its bundled system libraries.
+DOC="$APPDIR/usr/share/doc/vibelight-gateway"
+RTC_SOURCE="${LIBDATACHANNEL_SOURCE_DIR:-/opt/libdatachannel-src}"
+mkdir -p "$DOC"
+install -m0644 "$ROOT/LICENSE" "$ROOT/THIRD_PARTY_NOTICES.md" "$ROOT/DEPENDENCIES.json" "$ROOT/UPSTREAM.json" "$DOC/"
+install -m0644 "$ROOT/third_party/moonlight-common-c/LICENSE.txt" "$DOC/moonlight-common-c-LICENSE.txt"
+install -m0644 "$ROOT/third_party/moonlight-common-c/enet/LICENSE" "$DOC/enet-LICENSE"
+install -m0644 "$ROOT/third_party/moonlight-common-c/nanors/LICENSE" "$DOC/nanors-LICENSE"
+install -m0644 "$ROOT/third_party/json/LICENSE.MIT" "$DOC/json-LICENSE.MIT"
+install -m0644 "$ROOT/third_party/libdatachannel/LICENSE" "$DOC/libdatachannel-LICENSE"
+install -m0644 "$ROOT/licenses/dav1d.txt" "$DOC/dav1d-repository-copyright.txt"
+install -m0644 "$ROOT/licenses/windows-gateway.txt" "$DOC/WINDOWS-GATEWAY-LICENSES.txt"
+cmp "$RTC_SOURCE/LICENSE" "$DOC/libdatachannel-LICENSE"
+install -m0644 "$RTC_SOURCE/deps/libjuice/LICENSE" "$DOC/libjuice-LICENSE"
+install -m0644 "$RTC_SOURCE/deps/libsrtp/LICENSE" "$DOC/libsrtp-LICENSE"
+install -m0644 "$RTC_SOURCE/deps/plog/LICENSE" "$DOC/plog-LICENSE"
+install -m0644 "$RTC_SOURCE/deps/usrsctp/LICENSE.md" "$DOC/usrsctp-LICENSE.md"
+for package in libdav1d5 libpugixml1v5; do
+  install -m0644 "/usr/share/doc/$package/copyright" "$DOC/$package-copyright"
+done
+cat > "$DOC/BUILD-LICENSES.md" <<'EOF'
+# Linux gateway license notices
+
+The source repository, including the corresponding gateway sources, is
+https://github.com/samirmartins/vibelight-tizen.
+
+The GPL and upstream notices, bundled Moonlight dependencies, libdatachannel
+and its included dependency notices, and the actual build-distribution
+copyright files for the bundled dav1d and pugixml libraries are included here.
+The following versions identify those two binary packages.
+EOF
+dpkg-query -W -f='${Package}: ${Version}\n' libdav1d5 libpugixml1v5 >> "$DOC/BUILD-LICENSES.md"
+cat >> "$DOC/BUILD-LICENSES.md" <<'EOF'
+
+WINDOWS-GATEWAY-LICENSES.txt is a supplementary collection for the Windows
+static build. It is not a claim that the Windows build graph or versions
+match the Linux package. System-supplied GTK, libcurl, OpenSSL, glibc and
+other transitive runtime libraries are not bundled here; their notices are
+provided by the destination distribution.
+EOF
+
+
 cp "$ROOT/packaging/linux/vibelight-gateway.desktop" "$APPDIR/vibelight-gateway.desktop"
 cp "$ROOT/packaging/linux/vibelight-gateway.desktop" "$APPDIR/usr/share/applications/vibelight-gateway.desktop"
 cp "$ROOT/resources/vibelight-gateway.png" "$APPDIR/vibelight-gateway.png"
