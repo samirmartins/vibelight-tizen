@@ -22,6 +22,8 @@ const startup=c.StreamStartup;
  assert.deepStrictEqual(calls,['cancel','library','cancel','native'],'native termination owns return');
  startup.stage('stale');assert.notEqual(nodes.streamStartupMessage.textContent,'stale');
  startup.begin(host,()=>calls.push('cancel'));startup.finish();startup.cancel();assert.equal(calls.length,4);
+ startup.begin(host,()=>calls.push('webrtc'));startup.external();startup.cancel();await Promise.resolve();
+ assert.deepStrictEqual(calls,['cancel','library','cancel','native','webrtc'],'external cancellation awaits its own teardown and does not call native or reopen directly');
  const failure=startup.failure('host',new Error('private address or certificate'));
  assert(failure.includes('Stage:'));assert(failure.includes('PC'));assert(!failure.includes('private address'));
  assert(startup.failure('app',new Error('Unknown app')).includes('Refresh PC and library'));

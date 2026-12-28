@@ -84,6 +84,8 @@
   z-index: 20;
 }
 
+body.webrtc-stream #performance-stats { z-index: 21; }
+
 #webrtcVideo[hidden] {
   display: none;
 }

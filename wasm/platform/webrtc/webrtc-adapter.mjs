@@ -9,6 +9,8 @@ import * as TrustStore from './src/trust-store.mjs';
 import * as MediaNegotiation from './src/media-negotiation.mjs';
 import * as GameplayInput from './src/gameplay-input.mjs';
 import * as DiagnosticsSampler from './src/diagnostics-sampler.mjs';
+import * as DiagnosticReport from './src/diagnostic-report.mjs';
+import { diagnosticId } from './src/diagnostics-store.mjs';
 import * as WebRtcMedia from './src/webrtc-media.mjs';
 import * as ConnectionErrors from './src/connection-errors.mjs';
 import * as NativeWebSocket from './src/native-websocket.mjs';
@@ -29,6 +31,8 @@ const api = {
   MediaNegotiation,
   GameplayInput,
   DiagnosticsSampler,
+  DiagnosticReport,
+  diagnosticId,
   WebRtcMedia,
   ConnectionErrors,
   NativeWebSocket,

@@ -14,7 +14,7 @@ export class SessionController {
     this.connection=null;this.onConnectionStatus=()=>{};
     // What the gateway reported about the media path (validated); it only informs the diagnosis record.
     this.mediaFacts=null;this.onMediaFacts=()=>{};this.onHostStats=()=>{};
-    this.onProgress=()=>{};
+    this.onProgress=()=>{};this.onNotice=()=>{};this.notices=new Set();
     this.onError=()=>{};
     // A connection that drops while the game is streaming ends the stream; the screen returns to the library, as WASM does.
     this.onTerminated=()=>{};this.everStreaming=false;
@@ -44,7 +44,7 @@ export class SessionController {
   async start(appId,settings,{switching=false}={}){
     if(this.disposed)throw new Error('Session controller is disposed');
     if(this.state!=='idle')throw new Error('A stream is already starting or active');
-    this.mediaFacts=null;
+    this.mediaFacts=null;this.notices.clear();
     this.refresh?.stop?.();
     const rate=this.refresh?.rateX100?.(settings.fps);
     const measured=rate===undefined?settings:{...settings,refreshRateX100:rate};
@@ -90,8 +90,12 @@ export class SessionController {
     }
     if(message.type==='session-status'){
       if(this.sessionId&&message.sessionId&&message.sessionId!==this.sessionId)return;
-      if(message.state==='starting'||message.state==='starting-webrtc'||message.state==='streaming')
+      if(message.state==='starting'||message.state==='starting-webrtc'||message.state==='streaming'){
+        if(typeof message.message==='string'&&message.message.length>0&&message.message.length<=512&&this.notices.size<8&&!this.notices.has(message.message)){
+          this.notices.add(message.message);this.onNotice(message.message);
+        }
         this.reportProgress(message.state);
+      }
       if(message.state==='error'||message.state==='idle'){
         if(this.ending){this.transportLost();return;}
         if(message.state==='error'&&this.everStreaming&&!this.ending){this.transportLost();return;}

@@ -348,11 +348,13 @@ test('PointerKeyboardCapture covers capture, lock/unlock, wheel-hires, compositi
   docListeners.keyup[0]({ type: 'keyup', code: 'KeyA', key: 'a', ctrlKey: false, altKey: false, shiftKey: false, preventDefault() {} });
   assert.equal(locked, false);
 
-  // Pointer lock failure path
+  // A denied pointer lock falls back to bounded in-surface motion, not a disconnected stream.
   lockShouldFail = true;
   surfListeners.mousedown[0]({ type: 'mousedown', buttons: 1, preventDefault() {} });
   await new Promise(r => setTimeout(r, 10));
-  assert.ok(failures.some(f => f.includes('Pointer capture failed')));
+  assert.deepEqual(failures, []);
+  surfListeners.mousemove[0]({type:'mousemove',buttons:0,movementX:7,movementY:4,preventDefault(){}});
+  assert.ok(sent.some(m=>m.type==='pointer'&&m.x===7&&m.y===4));
 
   cap.stop();
 });

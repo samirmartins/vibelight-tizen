@@ -46,7 +46,7 @@ var StreamStartup=(function() {
     if(document.removeEventListener)document.removeEventListener('keydown',key,true);
   }
   function begin(host,cancel){
-    attempt={id:++serial,host:host,cancel:cancel,native:false};
+    attempt={id:++serial,host:host,cancel:cancel,native:false,external:false};
     clearLegacy();
     if(document.body)document.body.classList.add('stream-starting');
     var panel=el('streamStartupPanel'),button=el('streamStartupCancel');
@@ -57,8 +57,9 @@ var StreamStartup=(function() {
   }
   function cancelCurrent(){
     if(!attempt)return;
-    if(typeof HighRefresh!=='undefined' && typeof localStorage!=='undefined')HighRefresh.disarm(localStorage);   // the user stopped it: not a freeze
+    if(!attempt.external && typeof HighRefresh!=='undefined' && typeof localStorage!=='undefined')HighRefresh.disarm(localStorage);   // the user stopped it: not a freeze
     var current=attempt;finish();current.cancel();
+    if(current.external)return; // Its own transport owns the confirmed return to the Library.
     if(current.native){
       if(typeof Module!=='undefined' && typeof Module.stopStream==='function')Module.stopStream();
       return;
@@ -68,5 +69,5 @@ var StreamStartup=(function() {
     Promise.resolve(showApps(current.host)).catch(function(){snackbarLogLong('Could not restore the game library.');});
   }
   return {begin:begin,stage:stage,finish:finish,cancel:cancelCurrent,cover:cover,failure:failure,
-    native:function(){if(attempt)attempt.native=true;},active:function(){return !!attempt;}};
+    native:function(){if(attempt)attempt.native=true;},external:function(){if(attempt)attempt.external=true;},active:function(){return !!attempt;}};
 })();

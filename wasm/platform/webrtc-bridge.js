@@ -704,6 +704,7 @@ var WebRtcBridge = (function() {
       });
     }
     isInGame = true;
+    if (document.body && document.body.classList) document.body.classList.add('webrtc-stream');
     if (typeof stopPollingHosts === 'function') stopPollingHosts();
     if (typeof WakeHost !== 'undefined' && WakeHost.cancel) WakeHost.cancel();
     if (typeof Controller !== 'undefined' && Controller.stopWatching) Controller.stopWatching();
@@ -713,18 +714,33 @@ var WebRtcBridge = (function() {
   function leaveStreamScreen(host) {
     var video = el('webrtcVideo');
     if (video) video.hidden = true;
+    if (document.body && document.body.classList) document.body.classList.remove('webrtc-stream');
+    if (typeof StreamStartup !== 'undefined' && StreamStartup.active()) StreamStartup.finish();
     if (typeof AppLifecycle !== 'undefined' && AppLifecycle.deferMenu(host)) return;
     isInGame = false;
     if (typeof showAppsMode === 'function') showAppsMode();
     return typeof showApps === 'function' ? showApps(host) : ConsoleLibrary.open(host);
   }
 
-  function sessionFor(host) {
+  function sessionFor(host, initialNotice) {
     if (session) return session;
+    var notices = initialNotice ? [initialNotice] : [];
     session = WebRtcSession.create({
       runtime: runtime(), video: el('webrtcVideo'), storage: localStorage, document: document,
-      onState: function() {},
+      onState: function(state) {
+        if (typeof StreamStartup === 'undefined' || !StreamStartup.active()) return;
+        if (state === 'streaming') {
+          StreamStartup.finish();
+          if (notices.length) say(tr(notices.join(' · ')));
+        } else if (state === 'connecting') StreamStartup.stage(notices.length ? notices.join(' · ') : 'Starting video and audio...');
+      },
+      onNotice: function(message) {
+        if (notices.indexOf(message) === -1) notices.push(message);
+        say(tr(message));
+      },
+      onStatus: function(message) { say(tr(message)); },
       onError: function(message, problem) {
+        if (typeof StreamStartup !== 'undefined' && StreamStartup.active()) StreamStartup.finish();
         if (problem) say(tr('The chosen {0} cannot be streamed over WebRTC. Change it in Settings.').replace('{0}', tr(problem)));
         else say(tr(String(message)));
       },
@@ -757,14 +773,25 @@ var WebRtcBridge = (function() {
       say(tr('Not connected to this host. Use Refresh PC and library.'));
       return Promise.resolve({ status: 'failed' });
     }
+    var notice = null;
+    if (host.deviceKind === 'android') {
+      var plan = WebRtcSession.androidPlan(current, gateway.capabilities, runtime().Preferences.defaults);
+      if (plan.problem) { say(tr(plan.problem)); return Promise.resolve({status:'failed', problem:plan.problem}); }
+      current = plan.values; notice = plan.notice;
+    }
     session = null;
-    var run = sessionFor(host);
+    var run = sessionFor(host, notice);
     enterStreamScreen();
+    if (typeof StreamStartup !== 'undefined') {
+      StreamStartup.begin(host, function() { run.stop(); });
+      StreamStartup.external();
+      StreamStartup.stage(notice || 'Starting the game on the PC...');
+    }
     return run.start(host, appId, current);
   }
 
   function stopWebRtcStream() {
-    if (session) session.stop();
+    return !!session && session.stop();
   }
 
   return {
@@ -783,6 +810,14 @@ var WebRtcBridge = (function() {
     applySettingsModeBadges: applySettingsModeBadges,
     bindBadge: bindBadge,
     stopWebRtcStream: stopWebRtcStream,
+    streamPending: function() { return !!session && session.pending(); },
+    streamEnding: function() { return !!session && session.ending(); },
+    endWebRtcHostGame: function() { return !!session && session.endHostGame(); },
+    suppressStreamInput: function(on) { if (session) session.suppressInput(on); },
+    sendStreamInput: function(message) { if (!session) throw new Error('No active stream'); session.sendInput(message); },
+    toggleStreamStats: function() { return !!session && session.toggleStats(); },
+    streamStatsVisible: function() { return !!session && session.statsVisible(); },
+    streamStatsRecording: function() { return !!session && session.statsRecording(); },
     suspendWebRtcStream: function() { if (session) session.suspend(); },
     streamActive: function() { return !!session && session.active(); },
     discoverGateways: discoverGateways,

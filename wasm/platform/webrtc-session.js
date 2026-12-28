@@ -40,6 +40,33 @@ var WebRtcSession = (function() {
     return 'settings';
   }
 
+  // Android's advertised profile is deliberately narrower than a PC gateway.
+  // Refuse unsupported quality settings. Compatible switches affect this
+  // session only and are always accompanied by an explicit owner-facing notice.
+  function androidPlan(current, caps, defaults) {
+    var values = Object.assign({}, current), notice = [], settings = settingsFrom(current, defaults);
+    function reject(problem) { return { values:values, notice:null, problem:problem }; }
+    if (!caps || !Array.isArray(caps.videoModes)) return reject('Android host capabilities unavailable. Refresh the host and try again.');
+    var mode = caps.videoModes.filter(function(item) { return item.width === settings.width && item.height === settings.height && item.fps === settings.fps; })[0];
+    if (!mode) return reject('Android host does not support this resolution and frame rate. Change the stream settings.');
+    if (settings.hdr && caps.hdr !== true) return reject('Android host does not support HDR. Choose SDR.');
+    if (Array.isArray(caps.audioChannels) && caps.audioChannels.indexOf(settings.audioChannels) === -1) return reject('Android host supports stereo only. Change the audio setting.');
+    var range = caps.bitrateRangeKbps;
+    if (range && (settings.bitrateKbps > range.max || settings.bitrateKbps < range.min)) return reject('Android host bitrate range: ' + range.min / 1000 + '–' + range.max / 1000 + ' Mbps. Choose a supported bitrate.');
+    var codecs = Array.isArray(mode.codecs) ? mode.codecs : caps.codecs;
+    if (!Array.isArray(codecs) || codecs.indexOf(settings.codec) === -1) {
+      if (settings.codec === 'hevc' && !settings.hdr && Array.isArray(codecs) && codecs.indexOf('h264') !== -1) {
+        values.codec = 'H264'; notice.push('H.264 (SDR), same bitrate');
+      } else return reject('Android host does not support this video codec. Change the stream settings.');
+    }
+    [['fullRange','full range'], ['playHostAudio','host audio control'], ['optimizeGames','game optimization']].forEach(function(entry) {
+      if (settings[entry[0]] && caps[entry[0]] === false) {
+        values[entry[0]] = false; notice.push(entry[1] + ' unavailable');
+      }
+    });
+    return {values:values,notice:notice.length ? 'Android host adjustment: ' + notice.join(' · ') + '.' : null,problem:null};
+  }
+
   // Use the common menu's persisted profiles without copying secrets or changing
   // either storage schema. Read only at session preparation; the engine freezes them.
   function controllerStorage(storage) {
@@ -57,11 +84,71 @@ var WebRtcSession = (function() {
     var run = null;
     var rt = deps.runtime;
 
+    function statsPanel() {
+      return deps.document && deps.document.getElementById('performance-stats');
+    }
+    function renderStats(state) {
+      var panel = statsPanel();
+      if (!panel || run !== state || !state.sampler) return;
+      panel.style.display = state.statsVisible ? 'block' : 'none';
+      if (state.statsVisible) {
+        panel.textContent = rt.DiagnosticReport.liveSummary(state.sampler.snapshot(), state.settings).map(function(row) {
+          return row[0] + ': ' + row[1];
+        }).join('\n');
+      }
+    }
+    function toggleStats() {
+      var state = run;
+      if (!state || state.controller.state !== 'streaming' || !rt.DiagnosticReport) return false;
+      if (!state.sampler) {
+        state.sampler = new rt.DiagnosticsSampler.WebRtcDiagnosticsSampler({
+          getPeer: function() { return state.media.peer; },
+          getStats: function() { return state.media.peer ? state.media.peer.getStats() : Promise.reject(new Error('No WebRTC peer')); },
+          video: deps.video, fps: state.settings.fps
+        });
+        state.statsStarted = Date.now();
+        state.sampler.onSample = function() { renderStats(state); };
+        state.controller.onHostStats = function(message) { if (state.sampler) state.sampler.noteHost(message); };
+        state.sampler.start();
+        if (deps.onStatus) deps.onStatus('Statistics stay on this TV. Nothing is sent. History: Settings → Diagnosis.');
+      }
+      state.statsVisible = !state.statsVisible;
+      renderStats(state);
+      return true;
+    }
+    function finishStats(state) {
+      var panel = statsPanel();
+      if (panel) { panel.style.display = 'none'; panel.textContent = ''; }
+      if (!state.sampler) return;
+      try {
+        var summary = state.sampler.stop(), now = Date.now();
+        if (!summary || !summary.groups || typeof DiagnosticHistory === 'undefined') return;
+        var games = state.host._memCachedApplist || [];
+        var game = games.filter(function(app) { return state.host.appIdFor(app.id) === state.appId; })[0];
+        var record = {id:rt.diagnosticId(),savedAt:now,context:{
+          version:typeof appInfo !== 'undefined' ? appInfo.version : '5.0.2',
+          build:typeof BUILD_COMMIT !== 'undefined' ? BUILD_COMMIT : null,
+          variant:'WebRTC',settings:state.settings,title:game ? game.title : '',
+          durationMs:Math.max(0,now-state.startedAt),recordedMs:Math.max(0,now-state.statsStarted),
+          engine:state.sampler.engineFacts()
+        },groups:summary.groups,notes:summary.notes};
+        var report = rt.DiagnosticReport.reportFromRecord(record,{
+          tv:typeof modelName !== 'undefined' ? modelName : 'TV',
+          tizen:typeof platformVer !== 'undefined' ? platformVer : ''
+        });
+        var saved = DiagnosticHistory.create(deps.storage).save(report);
+        if (!saved.ok && deps.onStatus) deps.onStatus('Could not save the WebRTC diagnosis on this TV.');
+      } catch (e) {
+        if (deps.onStatus) deps.onStatus('Could not save the WebRTC diagnosis on this TV.');
+      }
+      state.sampler = null;
+    }
+
     function finish(reason) {
       var current = run;
       if (!current || current.ended) return;
       current.ended = true;
-      run = null;
+      finishStats(current);
       try { current.controller.dispose(); } catch (e) {}
       try { current.input.stop(); } catch (e) {}
       var video = deps.video;
@@ -71,6 +158,7 @@ var WebRtcSession = (function() {
         video.hidden = true;
       }
       try { current.host.close(); } catch (e) {}
+      run = null;
       if (typeof deps.onEnded === 'function') deps.onEnded(reason);
     }
 
@@ -87,20 +175,38 @@ var WebRtcSession = (function() {
         return Promise.resolve({ status: 'failed', problem: null });
       }
       var settings = settingsFrom(current, rt.Preferences.defaults);
+      // The common DOM overlay owns navigation while open. The WebRTC input
+      // loop only opens/toggles it, and sends no controller input while masked.
+      var overlay = {
+        isOpen: function() { return false; },
+        isClosing: function() { return false; },
+        open: function() { return typeof StreamOverlay !== 'undefined' && StreamOverlay.open(); },
+        handlePads: function() {},
+        toggleStatistics: toggleStats,
+        terminate: function() { if (typeof StreamOverlay !== 'undefined') StreamOverlay.close(true); }
+      };
       var input = deps.inputFactory ? deps.inputFactory()
-        : new rt.GameplayInput.GameplayInput(new rt.ControllerMapping.ControllerMapping(controllerStorage(deps.storage), function() { return false; }));
+        : new rt.GameplayInput.GameplayInput(new rt.ControllerMapping.ControllerMapping(controllerStorage(deps.storage), function() { return false; }), undefined, undefined, undefined, null, overlay);
+      if (deps.document && deps.video && input.attach) input.attach(deps.document, deps.video);
+      if (deps.onStatus) input.onStatus = deps.onStatus;
       var media = deps.mediaFactory ? deps.mediaFactory(gateway, input)
         : new rt.WebRtcMedia.WebRtcMedia(deps.video, function(message) { return gateway.send(message); }, function(channel) { input.channel(channel); });
-      var state = { ended: false, failed: false, terminated: false, host: host, input: input, controller: null };
+      var state = { ended: false, failed: false, terminated: false, host: host, input: input, media: media, controller: null,
+        appId:appId, settings:settings, startedAt:Date.now(), sampler:null, statsVisible:false };
       var refresh = { start: function() {}, stop: function() {}, rateX100: function() {
         var rate = typeof window !== 'undefined' ? window._mlDisplayRefreshX100 : undefined;
         return Number.isInteger(rate) && rate >= 2000 && rate <= 24000 ? rate : undefined;
       } };
       var controller = new rt.SessionController.SessionController(gateway, media, input, function(next) {
         if (typeof deps.onState === 'function') deps.onState(next);
-        if (next === 'streaming' && deps.video) deps.video.hidden = false;
+        if (next === 'streaming' && deps.video) {
+          deps.video.hidden = false;
+          if (deps.video.focus) deps.video.focus();
+        }
         // The reason is known a moment later (the termination notice follows the state change).
-        if (next === 'idle') Promise.resolve().then(function() { finish(state.failed ? 'error' : state.terminated ? 'terminated' : 'stopped'); });
+        if (next === 'idle') Promise.resolve().then(function() {
+          if (run === state && state.controller.state === 'idle') finish(state.failed ? 'error' : state.terminated ? 'terminated' : 'stopped');
+        });
       }, typeof globalThis !== 'undefined' ? globalThis : window, refresh);
       state.controller = controller;
       controller.onError = function(message) {
@@ -108,8 +214,10 @@ var WebRtcSession = (function() {
         if (typeof deps.onError === 'function') deps.onError(String(message), null);
       };
       controller.onTerminated = function() { state.terminated = true; };
+      controller.onNotice = function(message) { if (deps.onNotice) deps.onNotice(message); };
       run = state;
       return controller.start(appId, settings).then(function() { return { status: 'started' }; }, function(error) {
+        if (!state.failed && typeof deps.onError === 'function') deps.onError(error && error.message ? error.message : 'Could not start the stream.', null);
         state.failed = true;
         finish('error');
         return { status: 'failed', problem: null, message: error && error.message };
@@ -118,12 +226,33 @@ var WebRtcSession = (function() {
 
     function stop() {
       var current = run;
-      if (!current) return;
+      if (!current) return false;
       if (!current.controller.disconnect()) finish('stopped');
+      return true;
     }
 
-    return { start: start, stop: stop, suspend: function() { finish('hidden'); }, active: function() { return !!run; } };
+    function endHostGame() {
+      var current = run;
+      if (!current || current.controller.isEndingHostGame()) return false;
+      if (typeof StreamOverlay !== 'undefined') StreamOverlay.busy(true);
+      current.controller.endHostGame().catch(function(error) {
+        if (run !== current || typeof StreamOverlay === 'undefined') return;
+        StreamOverlay.busy(false);
+        StreamOverlay.failed(error && error.message ? error.message : 'Could not close the game on the PC.');
+      });
+      return true;
+    }
+
+    return { start: start, stop: stop, suspend: function() { finish('hidden'); }, active: function() { return !!run; },
+      pending: function() { return !!run && run.controller.state !== 'streaming'; },
+      ending: function() { return !!run && run.controller.isEndingHostGame(); },
+      suppressInput: function(on) { if (run) run.input.suppress(on); },
+      sendInput: function(message) { if (!run) throw new Error('No active stream'); run.input.sendUser(message); },
+      endHostGame: endHostGame, toggleStats: toggleStats,
+      statsVisible: function() { return !!run && run.statsVisible; },
+      statsRecording: function() { return !!run && !!run.sampler; }
+    };
   }
 
-  return { create: create, settingsFrom: settingsFrom, problemWith: problemWith, controllerStorage: controllerStorage };
+  return { create: create, settingsFrom: settingsFrom, problemWith: problemWith, androidPlan: androidPlan, controllerStorage: controllerStorage };
 })();

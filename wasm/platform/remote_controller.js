@@ -25,6 +25,10 @@ function remoteCancelNativeArrow(e) {
 
 function remoteControllerHandler(e) {
   const keyCode = e.keyCode;
+  if (typeof StreamOverlay !== 'undefined' && StreamOverlay.handleKey && StreamOverlay.handleKey(e)) {
+    if (e.cancelable) e.preventDefault();
+    return;
+  }
 
   switch (keyCode) {
     case tvKey.KEY_UP:
@@ -89,7 +93,8 @@ function remoteControllerHandler(e) {
     case tvKey.KEY_YELLOW:
       // Toggle performance stats overlay
       if (isInGame === true) {
-        Module.toggleStats();
+        if (typeof WebRtcBridge !== 'undefined' && WebRtcBridge.streamActive()) WebRtcBridge.toggleStreamStats();
+        else Module.toggleStats();
       }
       break;
     default:

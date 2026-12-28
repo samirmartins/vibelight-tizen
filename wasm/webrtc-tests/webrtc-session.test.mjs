@@ -124,3 +124,70 @@ test('only one stream at a time',{skip},async()=>{
     session.stop();
   }finally{await host.stop();}
 });
+
+test('the live TV session attaches pointer input, uses the common overlay and records statistics only on request',async()=>{
+  const {context}=loadTv({scripts:['platform/diagnostic-history.js',...SCRIPTS]});
+  const base=context.VibeLightWebRtc,report=await import('../platform/webrtc/src/diagnostic-report.mjs');
+  let attached=0, stopped=0, suppressed=[], sent=[], opens=0, closes=0, sampling=0, finished=0, ended=0,notices=[];
+  const stats={style:{display:'none'},textContent:''};
+  const doc={getElementById:id=>id==='performance-stats'?stats:null};
+  const video=fakeVideo();
+  context.StreamOverlay={open(){opens++;return true;},close(){closes++;},busy(){},failed(){}};
+  class Input {
+    constructor(mapping,navigator,frame,now,tuning,overlay){this.overlay=overlay;}
+    attach(d,v){assert.equal(d,doc);assert.equal(v,video);attached++;}
+    prepare(){}start(){}stop(){stopped++;this.overlay.terminate();}
+    suppress(on){suppressed.push(on);}sendUser(message){sent.push(message);}
+  }
+  class Sampler {
+    constructor(options){this.options=options;sampling++;}
+    start(){} snapshot(){return {groups:{},live:{}};}
+    stop(){finished++;return {groups:{},notes:[]};}
+    engineFacts(){return null;}
+  }
+  let listener,hostClosed=0;
+  const gateway={ready:true,subscribe(fn){listener=fn;return ()=>{};},start:async()=>{},disconnectStream:async()=>{},endHostGame:async()=>{}};
+  const host={gateway:()=>gateway,close:()=>{hostClosed++;},_memCachedApplist:[],appIdFor:()=>null};
+  const runtime={...base,GameplayInput:{GameplayInput:Input},DiagnosticReport:report,diagnosticId:()=> 'test-report',DiagnosticsSampler:{WebRtcDiagnosticsSampler:Sampler}};
+  const session=context.WebRtcSession.create({runtime,video,storage:context.localStorage,document:doc,onEnded:()=>{ended++;},onNotice:message=>notices.push(message),
+    mediaFactory:()=>({prepare(){},close(){},candidate:async()=>{},async offer(){this.onReady();}})});
+  assert.equal((await session.start(host,'1',UI)).status,'started');
+  listener({type:'session-status',state:'starting',sessionId:1,message:'Android Screen: H.264 requested'});
+  listener({type:'session-status',state:'starting-webrtc',sessionId:1,message:'Android Screen: H.264 requested'});
+  listener({type:'offer',sessionId:1,sdp:'fake'});listener({type:'session-status',state:'streaming',sessionId:1});
+  await until(()=>video.hidden===false,'streaming');
+  assert.deepEqual(notices,['Android Screen: H.264 requested']);
+  assert.equal(attached,1);assert.equal(sampling,0,'stats off creates no sampler');
+  assert.equal(session.pending(),false);
+  session.suppressInput(true);session.sendInput({type:'text',text:'a'});session.suppressInput(false);
+  assert.deepEqual(suppressed,[true,false]);assert.deepEqual(sent,[{type:'text',text:'a'}]);
+  assert.equal(session.toggleStats(),true);assert.equal(session.statsVisible(),true);assert.equal(sampling,1);
+  assert.match(stats.textContent,/Transmission/);assert.equal(stats.style.display,'block');
+  session.toggleStats();assert.equal(session.statsVisible(),false);assert.equal(session.statsRecording(),true);
+  session.toggleStats();assert.equal(sampling,1);
+  session.stop();
+  await Promise.resolve();
+  assert.equal(session.active(),true,'the transport stays open until stop acknowledgement');
+  listener({type:'session-status',state:'idle',sessionId:1});
+  await until(()=>!session.active(),'acknowledged stop');
+  assert.equal(finished,1);assert.equal(ended,1);assert.equal(hostClosed,1);assert.ok(stopped);assert.ok(closes);
+  const history=context.DiagnosticHistory.create(context.localStorage).list();
+  assert.equal(history.ok,true);assert.equal(history.records.length,1);assert.equal(history.records[0].config.variant,'WebRTC');
+});
+
+test('Android capabilities reject out-of-profile quality settings and disclose the explicit compatible route',()=>{
+  const {context}=loadTv({scripts:SCRIPTS}),S=context.WebRtcSession,defaults=context.VibeLightWebRtc.Preferences.defaults;
+  const caps={videoModes:[{width:1920,height:1080,fps:60,codecs:['h264']}],codecs:['h264'],hdr:false,audioChannels:[2],
+    bitrateRangeKbps:{min:500,max:40000},fullRange:false,optimizeGames:false,playHostAudio:false};
+  const current={...UI,rumble:true,fullRange:true,optimizeGames:true,playHostAudio:true};
+  const plan=S.androidPlan(current,caps,defaults);
+  assert.equal(plan.problem,null);assert.equal(plan.values.codec,'H264');assert.equal(plan.values.bitrate,20);
+  assert.equal(plan.values.fullRange,false);assert.equal(plan.values.optimizeGames,false);assert.equal(plan.values.playHostAudio,false);
+  assert.equal(plan.values.rumble,true);assert.equal(current.codec,'HEVC');assert.equal(current.fullRange,true);
+  assert.match(plan.notice,/H\.264/);assert.match(plan.notice,/full range/i);assert.match(plan.notice,/host audio/i);
+  assert.match(S.androidPlan({...current,bitrate:41},caps,defaults).problem,/40 Mbps/);
+  assert.match(S.androidPlan({...current,resolution:'3840:2160'},caps,defaults).problem,/resolution/i);
+  assert.match(S.androidPlan({...current,audio:'51Surround'},caps,defaults).problem,/stereo/i);
+  assert.match(S.androidPlan({...current,hdr:true},caps,defaults).problem,/HDR/);
+  assert.match(S.androidPlan({...current,codec:'AV1'},caps,defaults).problem,/codec/i);
+});

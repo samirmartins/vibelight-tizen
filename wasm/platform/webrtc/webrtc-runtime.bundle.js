@@ -33,8 +33,8 @@
   function presetBitrate(resolution, frameRate) {
     const row = PRESETS[resolution];
     if (!row) return 10;
-    const value = row[String(frameRate)];
-    return value === void 0 ? null : value;
+    const value2 = row[String(frameRate)];
+    return value2 === void 0 ? null : value2;
   }
 
   // wasm/platform/webrtc/src/preferences.mjs
@@ -59,9 +59,9 @@
   });
   var key = "vibelight.webrtc.preferences.v1";
   var supportedKeys = [...Object.keys(defaults), "refreshRateX100"];
-  var supported = (value) => value && Object.keys(value).every((name) => supportedKeys.includes(name));
-  function valid(value) {
-    return value && [[854, 480], [1280, 720], [1920, 1080], [2560, 1440], [3840, 2160]].some(([w, h]) => value.width === w && value.height === h) && [30, 60].includes(value.fps) && ["h264", "hevc", "av1"].includes(value.codec) && Number.isInteger(value.bitrateKbps) && value.bitrateKbps >= 500 && value.bitrateKbps <= 2e5 && [2, 6, 8].includes(value.audioChannels) && [
+  var supported = (value2) => value2 && Object.keys(value2).every((name) => supportedKeys.includes(name));
+  function valid(value2) {
+    return value2 && [[854, 480], [1280, 720], [1920, 1080], [2560, 1440], [3840, 2160]].some(([w, h]) => value2.width === w && value2.height === h) && [30, 60].includes(value2.fps) && ["h264", "hevc", "av1"].includes(value2.codec) && Number.isInteger(value2.bitrateKbps) && value2.bitrateKbps >= 500 && value2.bitrateKbps <= 2e5 && [2, 6, 8].includes(value2.audioChannels) && [
       "hdr",
       "rumble",
       "mouseByStart",
@@ -73,7 +73,7 @@
       "sortAppsDescending",
       "disableWarnings",
       "frameDetails"
-    ].every((name) => typeof value[name] === "boolean");
+    ].every((name) => typeof value2[name] === "boolean");
   }
   var OLD_DEFAULT_KBPS = { "2560:1440:30": 3e4, "2560:1440:60": 4e4, "3840:2160:30": 4e4, "3840:2160:60": 5e4 };
   var BITRATE_DEFAULTS = 2;
@@ -85,7 +85,7 @@
       try {
         const record2 = JSON.parse(this.storage.getItem(key));
         if ((record2 == null ? void 0 : record2.version) === 1 && record2.value && typeof record2.value === "object" && !Array.isArray(record2.value)) {
-          const value = {
+          const value2 = {
             fullRange: false,
             playHostAudio: false,
             optimizeGames: true,
@@ -95,10 +95,10 @@
             frameDetails: false,
             ...record2.value
           };
-          if (valid(value)) {
-            const old = OLD_DEFAULT_KBPS[`${value.width}:${value.height}:${value.fps}`];
-            if (record2.bitrateDefaults === BITRATE_DEFAULTS || old !== value.bitrateKbps) return value;
-            const moved = { ...value, bitrateKbps: Math.round(presetBitrate(`${value.width}:${value.height}`, value.fps) * 1e3) };
+          if (valid(value2)) {
+            const old = OLD_DEFAULT_KBPS[`${value2.width}:${value2.height}:${value2.fps}`];
+            if (record2.bitrateDefaults === BITRATE_DEFAULTS || old !== value2.bitrateKbps) return value2;
+            const moved = { ...value2, bitrateKbps: Math.round(presetBitrate(`${value2.width}:${value2.height}`, value2.fps) * 1e3) };
             try {
               this.storage.setItem(key, JSON.stringify({ version: 1, bitrateDefaults: BITRATE_DEFAULTS, value: moved }));
             } catch (_) {
@@ -110,32 +110,32 @@
       }
       return { ...defaults };
     }
-    save(value) {
-      if (!valid(value) || !supported(value)) throw new Error("Invalid or unsupported preferences");
-      this.storage.setItem(key, JSON.stringify({ version: 1, bitrateDefaults: BITRATE_DEFAULTS, value: { ...value } }));
+    save(value2) {
+      if (!valid(value2) || !supported(value2)) throw new Error("Invalid or unsupported preferences");
+      this.storage.setItem(key, JSON.stringify({ version: 1, bitrateDefaults: BITRATE_DEFAULTS, value: { ...value2 } }));
     }
   };
-  function streamRequest(appId, value) {
-    if (typeof appId !== "string" || !appId.length || appId.length > 256 || !valid(value) || !supported(value))
+  function streamRequest(appId, value2) {
+    if (typeof appId !== "string" || !appId.length || appId.length > 256 || !valid(value2) || !supported(value2))
       throw new Error("Invalid stream request");
-    const rate = value.refreshRateX100;
+    const rate = value2.refreshRateX100;
     if (rate !== void 0 && (!Number.isInteger(rate) || rate < 2e3 || rate > 24e3)) throw new Error("Invalid stream request");
     return {
       version: 1,
       type: "start-session",
       appId,
-      optimizeGames: value.optimizeGames,
+      optimizeGames: value2.optimizeGames,
       video: {
-        width: value.width,
-        height: value.height,
-        fps: value.fps,
-        codec: value.codec,
-        bitrateKbps: value.bitrateKbps,
-        hdr: value.hdr,
-        fullRange: value.fullRange,
+        width: value2.width,
+        height: value2.height,
+        fps: value2.fps,
+        codec: value2.codec,
+        bitrateKbps: value2.bitrateKbps,
+        hdr: value2.hdr,
+        fullRange: value2.fullRange,
         ...rate === void 0 ? {} : { refreshRateX100: rate }
       },
-      audio: { channels: value.audioChannels, playHostAudio: value.playHostAudio }
+      audio: { channels: value2.audioChannels, playHostAudio: value2.playHostAudio }
     };
   }
 
@@ -179,11 +179,11 @@
   // wasm/platform/webrtc/src/trust-store.mjs
   var endpoint2 = endpoint;
   var key2 = "vibelight.webrtc.trust.v1";
-  var isHex = (value, length) => typeof value === "string" && new RegExp(`^[0-9a-f]{${length}}$`).test(value);
-  function record(value) {
-    if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).sort().join(",") !== "deviceId,fingerprint,host,port,token" || !Number.isInteger(value.port) || !isHex(value.fingerprint, 64) || !isHex(value.deviceId, 32) || !isHex(value.token, 64))
+  var isHex = (value2, length) => typeof value2 === "string" && new RegExp(`^[0-9a-f]{${length}}$`).test(value2);
+  function record(value2) {
+    if (!value2 || typeof value2 !== "object" || Array.isArray(value2) || Object.keys(value2).sort().join(",") !== "deviceId,fingerprint,host,port,token" || !Number.isInteger(value2.port) || !isHex(value2.fingerprint, 64) || !isHex(value2.deviceId, 32) || !isHex(value2.token, 64))
       throw new Error("Invalid private gateway trust");
-    return { ...endpoint2(value.host, value.port), fingerprint: value.fingerprint, deviceId: value.deviceId, token: value.token };
+    return { ...endpoint2(value2.host, value2.port), fingerprint: value2.fingerprint, deviceId: value2.deviceId, token: value2.token };
   }
   var TrustStore = class {
     constructor(storage) {
@@ -193,10 +193,10 @@
       const raw = this.storage.getItem(key2);
       if (raw === null) return [];
       if (typeof raw !== "string" || raw.length > 49152) throw new Error("Invalid private gateway storage");
-      const value = JSON.parse(raw);
-      if (!value || Object.keys(value).length !== 2 || value.version !== 1 || !Array.isArray(value.gateways) || value.gateways.length > 16)
+      const value2 = JSON.parse(raw);
+      if (!value2 || Object.keys(value2).length !== 2 || value2.version !== 1 || !Array.isArray(value2.gateways) || value2.gateways.length > 16)
         throw new Error("Invalid private gateway storage");
-      const gateways = value.gateways.map(record);
+      const gateways = value2.gateways.map(record);
       if (new Set(gateways.map((item) => item.fingerprint)).size !== gateways.length) throw new Error("Duplicate gateway trust");
       return gateways;
     }
@@ -205,8 +205,8 @@
       if (!isHex(fingerprint, 64)) throw new Error("Invalid gateway fingerprint");
       return (_a = this.read().find((item) => item.fingerprint === fingerprint)) != null ? _a : null;
     }
-    save(value) {
-      const trusted = record(value), next = this.read().filter((item) => item.fingerprint !== trusted.fingerprint);
+    save(value2) {
+      const trusted = record(value2), next = this.read().filter((item) => item.fingerprint !== trusted.fingerprint);
       if (next.length >= 16) throw new Error("Gateway trust storage is full");
       next.push(trusted);
       this.storage.setItem(key2, JSON.stringify({ version: 1, gateways: next }));
@@ -599,11 +599,11 @@
       if (!count) return false;
       const mean = sum / count, variance = sumSq / count - mean * mean, deviation = Math.sqrt(Math.max(0, variance));
       if (!Number.isFinite(mean) || !Number.isFinite(deviation) || mean <= 0 || deviation > mean * 0.05) return false;
-      const hz = snapRefreshRate(1e3 / mean), value = Math.round(hz * 100);
-      if (value < MIN_X100 || value > MAX_X100) return false;
+      const hz = snapRefreshRate(1e3 / mean), value2 = Math.round(hz * 100);
+      if (value2 < MIN_X100 || value2 > MAX_X100) return false;
       this.rawHz = 1e3 / mean;
       this.deviationMs = deviation;
-      this.x100 = value;
+      this.x100 = value2;
       return true;
     }
     rateX100(fps) {
@@ -625,7 +625,7 @@
   function validMediaFacts(message) {
     return !!message && typeof message === "object" && !Array.isArray(message) && message.version === 1 && message.type === "media-facts" && typeof message.playoutDelayNegotiated === "boolean" && ["marked", "refused", "not-applied"].includes(message.networkPriority) && Object.keys(message).length === 4;
   }
-  var ms = (value) => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1e3;
+  var ms = (value2) => typeof value2 === "number" && Number.isFinite(value2) && value2 >= 0 && value2 <= 1e3;
   function validHostStats(message) {
     return !!message && typeof message === "object" && !Array.isArray(message) && message.version === 1 && message.type === "host-stats" && Number.isInteger(message.frames) && message.frames > 0 && message.frames <= 2e5 && ms(message.processingMeanMs) && ms(message.processingMaxMs) && message.processingMaxMs >= message.processingMeanMs && Object.keys(message).length === 5;
   }
@@ -662,6 +662,9 @@
       };
       this.onProgress = () => {
       };
+      this.onNotice = () => {
+      };
+      this.notices = /* @__PURE__ */ new Set();
       this.onError = () => {
       };
       this.onTerminated = () => {
@@ -730,6 +733,7 @@
       if (this.disposed) throw new Error("Session controller is disposed");
       if (this.state !== "idle") throw new Error("A stream is already starting or active");
       this.mediaFacts = null;
+      this.notices.clear();
       (_b = (_a = this.refresh) == null ? void 0 : _a.stop) == null ? void 0 : _b.call(_a);
       const rate = (_d = (_c = this.refresh) == null ? void 0 : _c.rateX100) == null ? void 0 : _d.call(_c, settings.fps);
       const measured = rate === void 0 ? settings : { ...settings, refreshRateX100: rate };
@@ -801,8 +805,13 @@
       }
       if (message.type === "session-status") {
         if (this.sessionId && message.sessionId && message.sessionId !== this.sessionId) return;
-        if (message.state === "starting" || message.state === "starting-webrtc" || message.state === "streaming")
+        if (message.state === "starting" || message.state === "starting-webrtc" || message.state === "streaming") {
+          if (typeof message.message === "string" && message.message.length > 0 && message.message.length <= 512 && this.notices.size < 8 && !this.notices.has(message.message)) {
+            this.notices.add(message.message);
+            this.onNotice(message.message);
+          }
           this.reportProgress(message.state);
+        }
         if (message.state === "error" || message.state === "idle") {
           if (this.ending) {
             this.transportLost();
@@ -969,12 +978,12 @@
   });
 
   // wasm/platform/webrtc/src/compatibility.mjs
-  function hasOwn(value, key4) {
-    return Object.prototype.hasOwnProperty.call(value, key4);
+  function hasOwn(value2, key4) {
+    return Object.prototype.hasOwnProperty.call(value2, key4);
   }
   function objectFromEntries(entries) {
     const result = {};
-    for (const [key4, value] of entries) Object.defineProperty(result, key4, { value, writable: true, enumerable: true, configurable: true });
+    for (const [key4, value2] of entries) Object.defineProperty(result, key4, { value: value2, writable: true, enumerable: true, configurable: true });
     return result;
   }
   function installGlobalThis(scope = typeof self !== "undefined" ? self : null) {
@@ -1161,35 +1170,35 @@
       if (event.type !== "message") return;
       try {
         if (typeof event.text !== "string" || event.text.length > 1024) throw new Error("Invalid pairing response");
-        const value = JSON.parse(event.text);
-        if (!value || Array.isArray(value) || value.version !== 1) throw new Error("Invalid pairing response");
-        if (value.type === "authentication-required" && !operation.sent) {
+        const value2 = JSON.parse(event.text);
+        if (!value2 || Array.isArray(value2) || value2.version !== 1) throw new Error("Invalid pairing response");
+        if (value2.type === "authentication-required" && !operation.sent) {
           operation.challenged = true;
           this.begin(operation);
           return;
         }
-        if (value.type === "pairing-error" && operation.sent && value.nonce === operation.nonce && (!operation.requestId || value.requestId === operation.requestId) && ["pairing-unavailable", "pairing-denied", "pairing-closed", "pairing-pc-storage", "pairing-pc-dialog"].includes(value.code))
-          throw new ConnectionError(value.code);
-        if (!operation.sent || !isHex(value.requestId, 32) || value.nonce !== operation.nonce)
+        if (value2.type === "pairing-error" && operation.sent && value2.nonce === operation.nonce && (!operation.requestId || value2.requestId === operation.requestId) && ["pairing-unavailable", "pairing-denied", "pairing-closed", "pairing-pc-storage", "pairing-pc-dialog"].includes(value2.code))
+          throw new ConnectionError(value2.code);
+        if (!operation.sent || !isHex(value2.requestId, 32) || value2.nonce !== operation.nonce)
           throw new Error("Unmatched pairing response");
-        if (value.type === "pairing-pending") {
-          if (operation.requestId || value.code !== value.requestId.slice(0, 4) + "-" + value.requestId.slice(4, 8) || !Number.isInteger(value.expiresInMs) || value.expiresInMs < 1 || value.expiresInMs > 9e5)
+        if (value2.type === "pairing-pending") {
+          if (operation.requestId || value2.code !== value2.requestId.slice(0, 4) + "-" + value2.requestId.slice(4, 8) || !Number.isInteger(value2.expiresInMs) || value2.expiresInMs < 1 || value2.expiresInMs > 9e5)
             throw new Error("Invalid pairing request");
-          operation.requestId = value.requestId;
+          operation.requestId = value2.requestId;
           this.clock.clearTimeout(operation.timer);
-          operation.timer = this.clock.setTimeout(() => this.fail(operation, new ConnectionError("pairing-approval-timeout")), value.expiresInMs + 2e3);
-          this.notify("authorize-on-pc", { fingerprint: operation.candidate.fingerprint, code: value.code });
+          operation.timer = this.clock.setTimeout(() => this.fail(operation, new ConnectionError("pairing-approval-timeout")), value2.expiresInMs + 2e3);
+          this.notify("authorize-on-pc", { fingerprint: operation.candidate.fingerprint, code: value2.code });
           return;
         }
-        if (value.type !== "pairing-approved" || value.requestId !== operation.requestId || !isHex(value.deviceId, 32) || !isHex(value.token, 64)) throw new Error("Invalid pairing approval");
+        if (value2.type !== "pairing-approved" || value2.requestId !== operation.requestId || !isHex(value2.deviceId, 32) || !isHex(value2.token, 64)) throw new Error("Invalid pairing approval");
         let trusted;
         try {
-          trusted = this.store.save({ ...operation.candidate, deviceId: value.deviceId, token: value.token });
+          trusted = this.store.save({ ...operation.candidate, deviceId: value2.deviceId, token: value2.token });
         } catch (_) {
           throw new ConnectionError("pairing-tv-storage");
         }
         this.clock.clearTimeout(operation.timer);
-        const receipt = this.network.request("send", { text: JSON.stringify({ version: 1, type: "pairing-received", requestId: value.requestId }) });
+        const receipt = this.network.request("send", { text: JSON.stringify({ version: 1, type: "pairing-received", requestId: value2.requestId }) });
         this.operation = null;
         ++this.generation;
         const completedGeneration = this.generation;
@@ -1218,8 +1227,8 @@
     NativeWebSocketNetwork: () => NativeWebSocketNetwork,
     lanWebSocketUrl: () => lanWebSocketUrl
   });
-  var hostKind = (value) => value === "android" ? "android" : "pc";
-  var hostName = (value) => typeof value === "string" && value.length > 0 && new TextEncoder().encode(value).length <= 96 && !/[\u0000-\u001f\u007f]/.test(value) ? value : null;
+  var hostKind = (value2) => value2 === "android" ? "android" : "pc";
+  var hostName = (value2) => typeof value2 === "string" && value2.length > 0 && new TextEncoder().encode(value2).length <= 96 && !/[\u0000-\u001f\u007f]/.test(value2) ? value2 : null;
   function lanWebSocketUrl(host, port = 8e3) {
     try {
       ({ host, port } = endpoint2(host, port));
@@ -1350,10 +1359,10 @@
   };
 
   // wasm/platform/webrtc/src/discovery-controller.mjs
-  function discoveryHosts(value) {
-    if (!value || !Array.isArray(value.hosts) || value.hosts.length > 16) throw new ConnectionError("discovery-response");
+  function discoveryHosts(value2) {
+    if (!value2 || !Array.isArray(value2.hosts) || value2.hosts.length > 16) throw new ConnectionError("discovery-response");
     const seen = /* @__PURE__ */ new Set(), hosts = [];
-    for (const item of value.hosts) {
+    for (const item of value2.hosts) {
       if (!item || typeof item.host !== "string" || typeof item.name !== "string" || !item.name.trim() || item.name.length > 96 || /[\u0000-\u001f\u007f]/.test(item.name))
         throw new ConnectionError("discovery-response");
       let target;
@@ -1378,8 +1387,8 @@
   }
   var DiscoveryController = class {
     constructor(network, networkInfo, canSearch, { crypto = globalThis.crypto, onState = () => {
-    } } = {}) {
-      Object.assign(this, { network, networkInfo, canSearch, crypto, onState });
+    }, now = () => Date.now() } = {}) {
+      Object.assign(this, { network, networkInfo, canSearch, crypto, onState, now });
       this.generation = 0;
       this.active = false;
     }
@@ -1389,13 +1398,15 @@
       this.network.close("Discovery cancelled");
     }
     async search() {
-      var _a, _b, _c;
+      var _a, _b, _c, _d;
       if (!this.canSearch()) return;
       this.cancel();
       const generation = this.generation;
       this.active = true;
       const current = () => generation === this.generation && this.canSearch();
-      this.onState({ state: "searching", hosts: [] });
+      const began = this.now(), hits = /* @__PURE__ */ new Map();
+      let phase = "fast";
+      this.onState({ state: "searching", phase, hosts: [] });
       try {
         const bytes = new Uint8Array(16);
         try {
@@ -1404,19 +1415,39 @@
           throw new ConnectionError("tv-randomness-unavailable");
         }
         const nonce = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-        let info = { ip: "", mask: "" };
+        let info;
         try {
           info = await this.networkInfo();
         } catch (_) {
+          throw new ConnectionError("discovery-network-info");
         }
         if (!current()) return;
-        const response = await this.network.request("discover", { nonce, ip: (_a = info.ip) != null ? _a : "", mask: (_b = info.mask) != null ? _b : "", ports: (_c = info.ports) != null ? _c : [8e3] }, 1e4);
+        const remaining = 16e3 - (this.now() - began);
+        if (remaining < 1) throw new ConnectionError("discovery-unavailable");
+        const progress = () => this.onState({ state: "searching", phase, hosts: [...hits.values()] });
+        const response = await this.network.request("discover", { nonce, ip: (_a = info.ip) != null ? _a : "", mask: (_b = info.mask) != null ? _b : "", ports: (_c = info.ports) != null ? _c : [8e3], known: (_d = info.known) != null ? _d : [] }, remaining, (item) => {
+          if (!current()) return;
+          try {
+            const [host] = discoveryHosts({ hosts: [item] });
+            const key4 = host.host + ":" + host.port;
+            if (!hits.has(key4) && hits.size < 16) {
+              hits.set(key4, host);
+              progress();
+            }
+          } catch (_) {
+          }
+        }, (next) => {
+          if (current()) {
+            phase = next;
+            progress();
+          }
+        });
         if (!current()) return;
         const hosts = discoveryHosts(response);
-        this.onState({ state: hosts.length ? "found" : response.complete === false ? "partial" : "empty", hosts });
+        this.onState({ state: hosts.length ? "found" : response.complete === false ? "partial" : "empty", hosts, complete: response.complete !== false });
         return hosts;
       } catch (error) {
-        if (current()) this.onState({ state: "failed", hosts: [], code: connectionFailure(error, "discovery-unavailable").code });
+        if (current()) this.onState({ state: "failed", hosts: [...hits.values()], complete: false, code: connectionFailure(error, "discovery-unavailable").code });
       } finally {
         if (generation === this.generation) {
           this.active = false;
@@ -1432,14 +1463,14 @@
     NativeGatewayDiscovery: () => NativeGatewayDiscovery,
     lanDiscoveryTargets: () => lanDiscoveryTargets
   });
-  function ipv4(value) {
-    if (typeof value !== "string") throw new ConnectionError("discovery-network-info");
-    const parts = value.split(".");
+  function ipv4(value2) {
+    if (typeof value2 !== "string") throw new ConnectionError("discovery-network-info");
+    const parts = value2.split(".");
     if (parts.length !== 4 || parts.some((v) => !/^(0|[1-9][0-9]{0,2})$/.test(v) || Number(v) > 255))
       throw new ConnectionError("discovery-network-info");
     return parts.reduce((n, v) => n * 256 + Number(v) >>> 0, 0);
   }
-  var address = (number) => [24, 16, 8, 0].map((shift) => number >>> shift & 255).join(".");
+  var address = (number2) => [24, 16, 8, 0].map((shift) => number2 >>> shift & 255).join(".");
   function lanDiscoveryTargets(ip, mask) {
     const own = ipv4(ip), bits = ipv4(mask), hostBits = ~bits >>> 0;
     try {
@@ -1470,13 +1501,15 @@
       this.current = null;
       this.scope = "";
       this.offset = 0;
+      this.slowOffset = 0;
     }
-    request(type, payload = {}, timeout = 1e4, onFound = () => {
+    request(type, payload = {}, timeout = 16e3, onFound = () => {
+    }, onPhase = () => {
     }) {
       var _a, _b;
       let targets, ports;
       try {
-        if (type !== "discover" || !isHex(payload.nonce, 32) || !Number.isInteger(timeout) || timeout < 1 || timeout > 12e3)
+        if (type !== "discover" || !isHex(payload.nonce, 32) || !Number.isInteger(timeout) || timeout < 1 || timeout > 16e3)
           throw new ConnectionError("invalid-network-request");
         targets = lanDiscoveryTargets(payload.ip, payload.mask);
         ports = (_b = payload.ports) != null ? _b : [(_a = payload.port) != null ? _a : 8e3];
@@ -1491,44 +1524,84 @@
       if (this.scope !== scope) {
         this.scope = scope;
         this.offset = 0;
+        this.slowOffset = 0;
       }
-      targets = ports.flatMap((port) => targets.map((host) => ({ host, port })));
+      const endpoints = [];
+      for (const port of ports) for (const host of targets) endpoints.push({ host, port });
+      targets = endpoints;
       const offset = targets.length ? this.offset % targets.length : 0;
       targets = targets.slice(offset).concat(targets.slice(0, offset));
+      const fastBudget = Math.min(timeout, 8e3), slowBudget = Math.min(timeout - fastBudget, 8e3);
+      const key4 = (target) => target.host + ":" + target.port;
+      const known = new Set(Array.isArray(payload.known) ? payload.known.map(key4) : []);
       return new Promise((resolve, reject) => {
-        const scan = { resolve, reject, active: /* @__PURE__ */ new Set(), hosts: /* @__PURE__ */ new Map(), next: 0, timer: null };
+        const scan = { resolve, reject, active: /* @__PURE__ */ new Map(), hosts: /* @__PURE__ */ new Map(), phase: null, timer: null, fastNext: 0 };
         this.current = scan;
+        const release = () => {
+          this.clock.clearTimeout(scan.timer);
+          for (const network of scan.active.keys()) network.close();
+          scan.active.clear();
+        };
         const finish = (complete) => {
           if (this.current !== scan) return;
           this.current = null;
-          this.clock.clearTimeout(scan.timer);
-          this.offset = complete || !targets.length ? 0 : (offset + scan.next) % targets.length;
-          for (const network of scan.active) network.close();
-          scan.active.clear();
+          release();
+          this.offset = complete || !targets.length ? 0 : (offset + scan.fastNext) % targets.length;
           resolve({ hosts: [...scan.hosts.values()].sort((a, b) => ipv4(a.host) - ipv4(b.host) || a.port - b.port), complete });
         };
-        scan.timer = this.clock.setTimeout(() => finish(false), Math.min(timeout, 8e3));
-        const worker = async () => {
-          while (this.current === scan && scan.next < targets.length && scan.hosts.size < 16) {
-            const { host, port } = targets[scan.next++];
-            let network;
-            try {
-              network = this.networkFactory();
-              scan.active.add(network);
-              const hello = await network.request("probe", { host, port }, Math.min(timeout, 400));
-              if (this.current === scan && scan.hosts.size < 16 && isHex(hello == null ? void 0 : hello.fingerprint, 64)) {
-                const entry = { host, port, name: hello.name || "PC " + host, deviceKind: hello.deviceKind === "android" ? "android" : "pc", fingerprint: hello.fingerprint };
-                scan.hosts.set(host + ":" + port, entry);
-                onFound(entry);
+        const phase = (queue, budget, probeMs, fast) => {
+          const pass = { next: 0, missed: [] };
+          scan.phase = pass;
+          const current = () => this.current === scan && scan.phase === pass;
+          const end = (complete) => {
+            if (!current()) return;
+            if (fast) scan.fastNext = pass.next;
+            else if (complete && pass.next === queue.length) this.slowOffset = 0;
+            else this.slowOffset += Math.max(1, queue.slice(0, pass.next).filter((target) => !known.has(key4(target))).length);
+            const remaining = queue.slice(pass.next);
+            const pending = [...remaining, ...pass.missed, ...scan.active.values()];
+            scan.phase = null;
+            release();
+            if (fast && slowBudget && pending.length && scan.hosts.size < 16) {
+              const unique = new Map(pending.map((target) => [key4(target), target]));
+              const retry = [...unique.values()].filter((target) => !scan.hosts.has(key4(target)));
+              const priority = retry.filter((target) => known.has(key4(target)));
+              const ordinary = retry.filter((target) => !known.has(key4(target)));
+              const start = ordinary.length ? this.slowOffset % ordinary.length : 0;
+              const ordered = priority.concat(ordinary.slice(start), ordinary.slice(0, start));
+              if (ordered.length) {
+                onPhase("fallback");
+                phase(ordered, slowBudget, 1600, false);
+                return;
               }
-            } catch (_) {
-            } finally {
-              network == null ? void 0 : network.close();
-              scan.active.delete(network);
             }
-          }
+            finish(complete && remaining.length === 0 && scan.hosts.size < 16);
+          };
+          scan.timer = this.clock.setTimeout(() => end(false), budget);
+          const worker = async () => {
+            while (current() && pass.next < queue.length && scan.hosts.size < 16) {
+              const target = queue[pass.next++], { host, port } = target;
+              let network;
+              try {
+                network = this.networkFactory();
+                scan.active.set(network, target);
+                const hello = await network.request("probe", target, Math.min(budget, probeMs));
+                if (current() && scan.hosts.size < 16 && isHex(hello == null ? void 0 : hello.fingerprint, 64) && !scan.hosts.has(key4(target))) {
+                  const entry = { host, port, name: hello.name || "PC " + host, deviceKind: hello.deviceKind === "android" ? "android" : "pc", fingerprint: hello.fingerprint };
+                  scan.hosts.set(key4(target), entry);
+                  onFound(entry);
+                }
+              } catch (error) {
+                if (current() && fast && (error == null ? void 0 : error.code) === "gateway-timeout") pass.missed.push(target);
+              } finally {
+                network == null ? void 0 : network.close();
+                scan.active.delete(network);
+              }
+            }
+          };
+          Promise.all(Array.from({ length: Math.min(16, queue.length) }, () => worker())).then(() => end(true)).catch(() => end(false));
         };
-        Promise.all(Array.from({ length: Math.min(16, targets.length) }, () => worker())).then(() => finish(scan.next === targets.length)).catch(() => finish(false));
+        phase(targets, fastBudget, 400, true);
       });
     }
     close() {
@@ -1536,7 +1609,7 @@
       this.current = null;
       if (!scan) return;
       this.clock.clearTimeout(scan.timer);
-      for (const network of scan.active) network.close();
+      for (const network of scan.active.keys()) network.close();
       scan.active.clear();
       scan.reject(new ConnectionError("network-cancelled"));
     }
@@ -1610,7 +1683,7 @@
         coupled_streams: String(high ? 0 : n === 6 ? 2 : 3),
         channel_mapping: n === 6 ? "0,1,2,3,4,5" : "0,1,2,3,4,5,6,7"
       };
-      for (const [key4, value] of Object.entries(values)) if (selected2.params.get(key4) !== value)
+      for (const [key4, value2] of Object.entries(values)) if (selected2.params.get(key4) !== value2)
         throw new Error("TV did not accept the selected surround layout");
     }
   }
@@ -1622,18 +1695,18 @@
     const remoteMid = (_a = incoming.lines.find((line) => line.startsWith("a=mid:"))) == null ? void 0 : _a.slice(6);
     if (!remoteMid || !/^[A-Za-z0-9_-]{1,32}$/.test(remoteMid)) throw new Error("Invalid audio track identity");
     let replaced = false;
-    answer = answer.replace(/(^|\r\n)(m=audio [\s\S]*?)(?=\r\nm=|$)/, (_, prefix, value) => {
-      const lines = value.split("\r\n").filter((line) => !/^a=(rtpmap:|fmtp:|rtcp-fb:|sendrecv$|sendonly$|recvonly$|inactive$)/.test(line));
+    answer = answer.replace(/(^|\r\n)(m=audio [\s\S]*?)(?=\r\nm=|$)/, (_, prefix, value2) => {
+      const lines = value2.split("\r\n").filter((line) => !/^a=(rtpmap:|fmtp:|rtcp-fb:|sendrecv$|sendonly$|recvonly$|inactive$)/.test(line));
       if (!lines.includes("a=mid:" + remoteMid)) throw new Error("Audio track identity changed");
       lines[0] = `m=audio 9 UDP/TLS/RTP/SAVPF ${selected.id}`;
       while (lines[lines.length - 1] === "") lines.pop();
       lines.push(
         "a=recvonly",
         `a=rtpmap:${selected.id} multiopus/48000/${settings.audioChannels}`,
-        `a=fmtp:${selected.id} ` + [...selected.params].map(([key4, value2]) => key4 + "=" + value2).join(";")
+        `a=fmtp:${selected.id} ` + [...selected.params].map(([key4, value3]) => key4 + "=" + value3).join(";")
       );
       replaced = true;
-      return prefix + lines.join("\r\n") + (value.endsWith("\r\n") ? "\r\n" : "");
+      return prefix + lines.join("\r\n") + (value2.endsWith("\r\n") ? "\r\n" : "");
     });
     if (!replaced) throw new Error("Missing audio answer");
     const group = /^a=group:BUNDLE([^\r\n]*)/m.exec(answer);
@@ -1690,15 +1763,15 @@
   function validMap(map) {
     return Array.isArray(map) && map.length === 17 && map[16] === 16 && new Set(map).size === 17 && map.every((target, source) => Number.isInteger(target) && target >= 0 && target < 17 && trigger(source) === trigger(target));
   }
-  function validMapping(value) {
-    return (value == null ? void 0 : value.version) === 2 && families.every((family) => {
+  function validMapping(value2) {
+    return (value2 == null ? void 0 : value2.version) === 2 && families.every((family) => {
       var _a, _b;
-      return validMap((_b = (_a = value.profiles) == null ? void 0 : _a[family]) == null ? void 0 : _b.map);
+      return validMap((_b = (_a = value2.profiles) == null ? void 0 : _a[family]) == null ? void 0 : _b.map);
     });
   }
-  function assignMapping(value, source, target, family = "xbox") {
-    if (!validMapping(value) || !families.includes(family) || !Number.isInteger(source) || !Number.isInteger(target) || source < 0 || source > 15 || target < 0 || target > 15 || trigger(source) !== trigger(target)) return false;
-    const map = value.profiles[family].map, other = map.indexOf(target), previous = map[source];
+  function assignMapping(value2, source, target, family = "xbox") {
+    if (!validMapping(value2) || !families.includes(family) || !Number.isInteger(source) || !Number.isInteger(target) || source < 0 || source > 15 || target < 0 || target > 15 || trigger(source) !== trigger(target)) return false;
+    const map = value2.profiles[family].map, other = map.indexOf(target), previous = map[source];
     map[source] = target;
     map[other] = previous;
     return true;
@@ -1724,31 +1797,31 @@
     }
     load() {
       try {
-        const value = JSON.parse(this.storage.getItem("vibelight.webrtc.controller-mapping.v2"));
-        if (validMapping(value)) return value;
+        const value2 = JSON.parse(this.storage.getItem("vibelight.webrtc.controller-mapping.v2"));
+        if (validMapping(value2)) return value2;
         const old = JSON.parse(this.storage.getItem(key3));
         if ((old == null ? void 0 : old.version) === 1 && typeof old.enabled === "boolean" && validMap(old.map)) {
-          const value2 = mappingDefaults();
-          if (old.enabled) for (const family of families) value2.profiles[family].map = [...old.map];
-          return value2;
+          const value3 = mappingDefaults();
+          if (old.enabled) for (const family of families) value3.profiles[family].map = [...old.map];
+          return value3;
         }
       } catch (_) {
       }
       return mappingDefaults();
     }
-    save(value) {
-      if (!this.canEdit() || !validMapping(value)) throw new Error("Mapping may only be saved in menus");
-      this.storage.setItem("vibelight.webrtc.controller-mapping.v2", JSON.stringify(value));
+    save(value2) {
+      if (!this.canEdit() || !validMapping(value2)) throw new Error("Mapping may only be saved in menus");
+      this.storage.setItem("vibelight.webrtc.controller-mapping.v2", JSON.stringify(value2));
     }
-    reset(value, family) {
-      if (!validMapping(value) || !families.includes(family)) return false;
-      value.profiles[family].map = identity();
+    reset(value2, family) {
+      if (!validMapping(value2) || !families.includes(family)) return false;
+      value2.profiles[family].map = identity();
       return true;
     }
     session() {
-      const value = this.load();
-      if (families.every((family) => value.profiles[family].map.every((target, source) => target === source))) return null;
-      return Object.freeze(objectFromEntries(families.map((family) => [family, Object.freeze([...value.profiles[family].map])])));
+      const value2 = this.load();
+      if (families.every((family) => value2.profiles[family].map.every((target, source) => target === source))) return null;
+      return Object.freeze(objectFromEntries(families.map((family) => [family, Object.freeze([...value2.profiles[family].map])])));
     }
   };
   var indices = [0, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16];
@@ -1759,7 +1832,7 @@
     });
     return sources;
   }
-  var clamp = (value, min, max) => Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : 0;
+  var clamp = (value2, min, max) => Number.isFinite(value2) ? Math.max(min, Math.min(max, value2)) : 0;
   function physicalButtons(pad) {
     var _a;
     let mask = 0;
@@ -1778,7 +1851,7 @@
       const destination = indices[bit], source = sources ? sources[destination] : destination;
       if (raw & 1 << source) buttons |= 1 << bit;
     }
-    const value = (target) => {
+    const value2 = (target) => {
       var _a, _b, _c;
       const source = sources ? sources[target] : target;
       return suppressed & 1 << source ? 0 : clamp((_c = (_a = pad.buttons[source]) == null ? void 0 : _a.value) != null ? _c : Number(!!((_b = pad.buttons[source]) == null ? void 0 : _b.pressed)), 0, 1);
@@ -1786,8 +1859,8 @@
     return {
       buttons,
       startHeld: !!(raw & 1 << 9),
-      leftTrigger: value(6),
-      rightTrigger: value(7),
+      leftTrigger: value2(6),
+      rightTrigger: value2(7),
       leftStickX: clamp(pad.axes[0], -1, 1),
       leftStickY: clamp(pad.axes[1], -1, 1),
       rightStickX: clamp(pad.axes[2], -1, 1),
@@ -1835,7 +1908,7 @@
       const state = this.pads.get(id);
       if (!state) return;
       const values = [message.strongMagnitude, message.weakMagnitude, message.leftTrigger, message.rightTrigger];
-      if (values.some((value) => !Number.isFinite(value) || value < 0 || value > 1)) return;
+      if (values.some((value2) => !Number.isFinite(value2) || value2 < 0 || value2 > 1)) return;
       state.wanted = state.trigger ? values : [values[0], values[1], 0, 0];
       this.tick();
     }
@@ -1952,9 +2025,9 @@
   function validProfile(p) {
     return p && typeof p.enabled === "boolean" && typeof p.swapSticks === "boolean" && Number.isFinite(p.deadzone) && p.deadzone >= 0 && p.deadzone <= 0.5 && Number.isFinite(p.curve) && p.curve >= 0.5 && p.curve <= 2 && Number.isFinite(p.triggerThreshold) && p.triggerThreshold >= 0 && p.triggerThreshold <= 0.5 && [p.invertLeft, p.invertRight].every((v) => Number.isInteger(v) && v >= 0 && v <= 3);
   }
-  var validTuning = (value) => (value == null ? void 0 : value.version) === 2 && families.every((f) => {
+  var validTuning = (value2) => (value2 == null ? void 0 : value2.version) === 2 && families.every((f) => {
     var _a;
-    return validProfile((_a = value.profiles) == null ? void 0 : _a[f]);
+    return validProfile((_a = value2.profiles) == null ? void 0 : _a[f]);
   });
   var ControllerTuning = class {
     constructor(storage, canEdit = () => true) {
@@ -1963,28 +2036,28 @@
     }
     load() {
       try {
-        const value = JSON.parse(this.storage.getItem("vibelight.webrtc.controller-tuning.v2"));
-        if (validTuning(value)) return value;
+        const value2 = JSON.parse(this.storage.getItem("vibelight.webrtc.controller-tuning.v2"));
+        if (validTuning(value2)) return value2;
         const old = JSON.parse(this.storage.getItem("vibelight.webrtc.controller-tuning.v1"));
         if ((old == null ? void 0 : old.version) === 1 && validProfile(old)) return { version: 2, profiles: objectFromEntries(families.map((f) => [f, { ...old }])) };
       } catch (_) {
       }
       return tuningDefaults();
     }
-    save(value) {
-      if (!this.canEdit() || !validTuning(value)) throw new Error("Tuning may only be saved in menus");
-      this.storage.setItem("vibelight.webrtc.controller-tuning.v2", JSON.stringify(value));
+    save(value2) {
+      if (!this.canEdit() || !validTuning(value2)) throw new Error("Tuning may only be saved in menus");
+      this.storage.setItem("vibelight.webrtc.controller-tuning.v2", JSON.stringify(value2));
     }
-    reset(value, family) {
-      if (!validTuning(value) || !families.includes(family)) return false;
-      value.profiles[family] = tuningProfileDefaults();
+    reset(value2, family) {
+      if (!validTuning(value2) || !families.includes(family)) return false;
+      value2.profiles[family] = tuningProfileDefaults();
       return true;
     }
     session() {
-      const value = this.load();
-      if (families.every((f) => !value.profiles[f].enabled)) return null;
+      const value2 = this.load();
+      if (families.every((f) => !value2.profiles[f].enabled)) return null;
       return Object.freeze(objectFromEntries(families.map((f) => {
-        const p = value.profiles[f];
+        const p = value2.profiles[f];
         return [f, p.enabled ? Object.freeze({
           enabled: true,
           deadzoneX1000: Math.round(p.deadzone * 1e3),
@@ -2050,9 +2123,9 @@
     const system = (_a = scope.tizen) == null ? void 0 : _a.systeminfo;
     if (typeof (system == null ? void 0 : system.getPropertyValue) !== "function") throw new Error("TV network API is unavailable");
     const lookup = (kind) => new Promise((resolve) => {
-      const done = (value) => {
+      const done = (value2) => {
         scope.clearTimeout(timer);
-        resolve(value);
+        resolve(value2);
       };
       const timer = scope.setTimeout(() => done(null), 1e3);
       try {
@@ -2157,6 +2230,7 @@
       this.shortcutKeys.clear();
       this.held = 0;
       this.suppressed = 0;
+      this.position = null;
       this.composing = false;
       this.wheelX = 0;
       this.wheelY = 0;
@@ -2186,11 +2260,11 @@
           }
           return;
         }
-        const value = (_b = virtualKey(event.code)) != null ? _b : Number.isInteger(event.keyCode) && event.keyCode > 0 && event.keyCode <= 255 ? event.keyCode : null;
-        if (!value) return;
+        const value2 = (_b = virtualKey(event.code)) != null ? _b : Number.isInteger(event.keyCode) && event.keyCode > 0 && event.keyCode <= 255 ? event.keyCode : null;
+        if (!value2) return;
         event.preventDefault();
         const pressed = event.type === "keydown";
-        const identity2 = event.code || String(value), wasHeld = this.keys.has(identity2);
+        const identity2 = event.code || String(value2), wasHeld = this.keys.has(identity2);
         if (this.shortcutKeys.has(identity2)) {
           if (!pressed) this.shortcutKeys.delete(identity2);
           return;
@@ -2204,12 +2278,12 @@
           }
           this.waitModifiers = true;
         }
-        if (pressed) this.keys.set(identity2, value);
+        if (pressed) this.keys.set(identity2, value2);
         else this.keys.delete(identity2);
-        if (!pressed && [...this.keys.values()].includes(value)) return;
+        if (!pressed && [...this.keys.values()].includes(value2)) return;
         this.transmit({
           type: "keyboard",
-          key: value,
+          key: value2,
           pressed,
           modifiers: Number(!!event.shiftKey) | Number(!!event.ctrlKey) << 1 | Number(!!event.altKey) << 2 | Number(!!event.metaKey) << 3,
           ...event.repeat ? { repeat: true } : {}
@@ -2236,28 +2310,37 @@
       listen(this.document, "pointerlockchange", () => {
         if (!this.locked()) this.release();
       });
+      listen(this.document, "pointerlockerror", () => {
+        this.pendingCapture = false;
+        this.pointerFallback = true;
+        this.release();
+      });
       listen(this.document, "visibilitychange", () => {
         if (this.document.hidden) this.unlock();
       });
       listen(this.document.defaultView, "blur", () => this.unlock());
       const pointer = (event) => {
         if (!this.running) return;
-        if (!this.locked()) {
+        if (typeof this.surface.requestPointerLock !== "function") this.pointerFallback = true;
+        if (!this.locked() && !this.pointerFallback) {
           if (event.type !== "mousedown" || this.pendingCapture) return;
           event.preventDefault();
           this.suppressed = event.buttons & 31;
           this.pendingCapture = true;
           try {
-            if (typeof this.surface.requestPointerLock !== "function") throw new Error("Pointer capture is unavailable");
             const result = this.surface.requestPointerLock();
             Promise.resolve(result).catch(() => {
-              if (this.running && epoch === this.epoch) this.onFailure("Pointer capture failed");
+              if (this.running && epoch === this.epoch) {
+                this.pointerFallback = true;
+                this.release();
+              }
             }).finally(() => {
               if (epoch === this.epoch) this.pendingCapture = false;
             });
           } catch (error) {
             this.pendingCapture = false;
-            this.onFailure(error.message);
+            this.pointerFallback = true;
+            this.release();
           }
           return;
         }
@@ -2265,20 +2348,28 @@
         const raw = event.buttons & 31;
         this.suppressed &= raw;
         const buttons = raw & ~this.suppressed;
-        const x = Math.max(-32767, Math.min(32767, Math.round(event.movementX || 0))), y = Math.max(-32767, Math.min(32767, Math.round(event.movementY || 0)));
+        if (this.pointerFallback && !this.locked() && event.type === "mouseup" && !this.held) return;
+        const previous = this.position;
+        const position = Number.isFinite(event.clientX) && Number.isFinite(event.clientY) ? { x: event.clientX, y: event.clientY } : null;
+        const relative = (axis, other) => Number.isFinite(event[axis]) ? event[axis] : previous && position ? position[other] - previous[other] : 0;
+        this.position = position;
+        const x = Math.max(-32767, Math.min(32767, Math.round(relative("movementX", "x")))), y = Math.max(-32767, Math.min(32767, Math.round(relative("movementY", "y"))));
         if (x || y || buttons !== this.held) this.transmit({ type: "pointer", x, y, buttons });
         this.held = buttons;
       };
       listen(this.surface, "mousemove", pointer);
       listen(this.surface, "mousedown", pointer);
       listen(this.document, "mouseup", pointer);
+      listen(this.surface, "mouseleave", () => {
+        if (!this.locked() && this.pointerFallback) this.release();
+      });
       listen(this.surface, "contextmenu", (event) => {
-        if (this.locked()) event.preventDefault();
+        if (this.locked() || this.pointerFallback) event.preventDefault();
       });
       listen(this.surface, "wheel", (event) => {
-        if (!this.locked() || !Number.isFinite(event.deltaX) || !Number.isFinite(event.deltaY)) return;
+        if (!this.locked() && !this.pointerFallback || !Number.isFinite(event.deltaX) || !Number.isFinite(event.deltaY)) return;
         event.preventDefault();
-        const round = (value) => Math.sign(value) * Math.round(Math.abs(value));
+        const round = (value2) => Math.sign(value2) * Math.round(Math.abs(value2));
         this.wheelX = (this.wheelX || 0) + round(event.deltaX * 1e3);
         this.wheelY = (this.wheelY || 0) - round(event.deltaY * 1e3);
         const x = Math.max(-32767, Math.min(32767, round(this.wheelX * 5 / 1e3))), y = Math.max(-32767, Math.min(32767, round(this.wheelY * 5 / 1e3)));
@@ -2429,13 +2520,16 @@
       }
     }
     suppress(on) {
+      var _a;
       const next = !!on;
       if (this.suppressed === next) return;
       if (next) {
         this.releaseHeld();
+        (_a = this.pointer) == null ? void 0 : _a.stop();
         this.suppressed = true;
       } else {
         this.suppressed = false;
+        this.waitForNeutral();
         for (const state of this.pads.values()) state.last = null;
       }
     }
@@ -2597,16 +2691,16 @@
               if (!this.running) return;
             } else (_k = this.overlay) == null ? void 0 : _k.toggleStatistics();
           } else if (!shortcut) state.shortcut = null;
-          const value = controllerState(pad, shortcut ? null : state.map, state.suppressed, shortcut ? null : state.sources);
-          if (!state.last || digitalKeys.some((key4) => value[key4] !== state.last[key4])) {
-            const event = { type: "gamepad-buttons", controllerId: state.id, seq: ++state.buttonSeq, buttons: value.buttons, startHeld: value.startHeld };
+          const value2 = controllerState(pad, shortcut ? null : state.map, state.suppressed, shortcut ? null : state.sources);
+          if (!state.last || digitalKeys.some((key4) => value2[key4] !== state.last[key4])) {
+            const event = { type: "gamepad-buttons", controllerId: state.id, seq: ++state.buttonSeq, buttons: value2.buttons, startHeld: value2.startHeld };
             if (state.ready) this.sendButtons(event);
             else {
               if (state.edges.length >= 128) throw new Error("Controller initialization queue is full");
               state.edges.push(event);
             }
           }
-          if (state.ready && (now - state.lastSent >= 50 || !state.last || analogKeys.some((key4) => value[key4] !== state.last[key4]))) {
+          if (state.ready && (now - state.lastSent >= 50 || !state.last || analogKeys.some((key4) => value2[key4] !== state.last[key4]))) {
             if (analog.bufferedAmount <= 16384) {
               analog.send(JSON.stringify({
                 v: 2,
@@ -2614,7 +2708,7 @@
                 controllerId: state.id,
                 seq: ++state.seq,
                 timestampMs: now,
-                ...value
+                ...value2
               }));
               state.lastSent = now;
               state.blocked = null;
@@ -2623,7 +2717,7 @@
               if (now - state.blocked >= 500) throw new Error("Controller connection is congested");
             }
           }
-          state.last = value;
+          state.last = value2;
         }
         for (const index of this.pads.keys()) if (!present.has(index)) this.remove(index);
         (_m = this.rumble) == null ? void 0 : _m.tick();
@@ -2683,16 +2777,16 @@
       this.max = 0;
       this.late = 0;
     }
-    add(value) {
-      if (!Number.isFinite(value) || value < 0) return;
+    add(value2) {
+      if (!Number.isFinite(value2) || value2 < 0) return;
       this.n++;
-      this.sum += value;
-      this.max = Math.max(this.max, value);
-      const change = value - this.mean;
+      this.sum += value2;
+      this.max = Math.max(this.max, value2);
+      const change = value2 - this.mean;
       this.mean += change / this.n;
-      this.m2 += change * (value - this.mean);
-      if (value > this.lateAbove) this.late++;
-      this.bins[Math.min(8191, Math.floor(value / this.step))]++;
+      this.m2 += change * (value2 - this.mean);
+      if (value2 > this.lateAbove) this.late++;
+      this.bins[Math.min(8191, Math.floor(value2 / this.step))]++;
     }
     take() {
       if (!this.n) return null;
@@ -2740,7 +2834,7 @@
       }
     }
     fields(unit) {
-      const field2 = (value, unit2, coverage = "observed windows") => ({ value, unit: unit2, coverage });
+      const field2 = (value2, unit2, coverage = "observed windows") => ({ value: value2, unit: unit2, coverage });
       return {
         mean: field2(this.n ? this.sum / this.n : null, unit),
         worstWindowP95: field2(this.overflow ? null : this.p95, unit),
@@ -3007,14 +3101,14 @@
       this.firstSeconds = 0;
       this.lastSeconds = 0;
     }
-    add(seconds, values) {
-      if (!Number.isFinite(seconds) || seconds <= 0 || !Object.values(values).some(Number.isFinite)) return;
+    add(seconds2, values) {
+      if (!Number.isFinite(seconds2) || seconds2 <= 0 || !Object.values(values).some(Number.isFinite)) return;
       if (this.firstSeconds < 10) {
-        const weight2 = Math.min(seconds, 10 - this.firstSeconds);
+        const weight2 = Math.min(seconds2, 10 - this.firstSeconds);
         this.first.push({ seconds: weight2, ...values });
         this.firstSeconds += weight2;
       }
-      const weight = Math.min(seconds, 10);
+      const weight = Math.min(seconds2, 10);
       this.last.push({ seconds: weight, ...values });
       this.lastSeconds += weight;
       while (this.last.length && this.lastSeconds > 10) {
@@ -3031,22 +3125,22 @@
       if (this.last.length > 128) this.merge(this.last);
     }
     merge(rows) {
-      const [a, b] = rows.splice(0, 2), seconds = a.seconds + b.seconds, values = { seconds };
+      const [a, b] = rows.splice(0, 2), seconds2 = a.seconds + b.seconds, values = { seconds: seconds2 };
       for (const key4 of ["decodedFps", "presentedFps", "bitrateMbps"])
-        values[key4] = Number.isFinite(a[key4]) && Number.isFinite(b[key4]) ? (a[key4] * a.seconds + b[key4] * b.seconds) / seconds : null;
+        values[key4] = Number.isFinite(a[key4]) && Number.isFinite(b[key4]) ? (a[key4] * a.seconds + b[key4] * b.seconds) / seconds2 : null;
       rows.unshift(values);
     }
     fields() {
       const fields = {};
       for (const [prefix, rows] of [["first", this.first], ["last", this.last]]) {
         for (const [key4, unit] of [["decodedFps", "fps"], ["presentedFps", "fps"], ["bitrateMbps", "Mbps"]]) {
-          let sum = 0, seconds = 0;
+          let sum = 0, seconds2 = 0;
           for (const row of rows) if (Number.isFinite(row[key4])) {
             sum += row[key4] * row.seconds;
-            seconds += row.seconds;
+            seconds2 += row.seconds;
           }
-          fields[prefix + key4[0].toUpperCase() + key4.slice(1)] = { value: seconds ? sum / seconds : null, unit, coverage: prefix + " 10 measured s" };
-          fields[prefix + key4[0].toUpperCase() + key4.slice(1) + "Seconds"] = { value: seconds, unit: "s", coverage: prefix + " 10 measured s" };
+          fields[prefix + key4[0].toUpperCase() + key4.slice(1)] = { value: seconds2 ? sum / seconds2 : null, unit, coverage: prefix + " 10 measured s" };
+          fields[prefix + key4[0].toUpperCase() + key4.slice(1) + "Seconds"] = { value: seconds2, unit: "s", coverage: prefix + " 10 measured s" };
         }
         fields[prefix + "CoverageSeconds"] = { value: rows.reduce((sum, row) => sum + row.seconds, 0), unit: "s", coverage: prefix + " 10 measured s" };
       }
@@ -3104,11 +3198,11 @@
     audio: { audioPacketsLost: "packetsLost" }
   };
   var COUNTER_NAMES = new Set(Object.values(LEGACY_COUNTERS).flatMap((names) => Object.keys(names)));
-  var finite = (value) => typeof value === "number" && Number.isFinite(value);
+  var finite = (value2) => typeof value2 === "number" && Number.isFinite(value2);
   var delta = (now, before, name) => finite(now == null ? void 0 : now[name]) && finite(before == null ? void 0 : before[name]) && now[name] >= before[name] ? now[name] - before[name] : null;
-  var field = (value, unit, coverage) => ({ value, unit, coverage });
-  var dimension = (value) => Number.isInteger(value) && value > 0 && value <= 16384;
-  var plain = (value) => typeof value === "string" ? value.replace(/[^A-Za-z0-9 _.\-\/()+:,]/g, "").trim().slice(0, 120) : "";
+  var field = (value2, unit, coverage) => ({ value: value2, unit, coverage });
+  var dimension = (value2) => Number.isInteger(value2) && value2 > 0 && value2 <= 16384;
+  var plain = (value2) => typeof value2 === "string" ? value2.replace(/[^A-Za-z0-9 _.\-\/()+:,]/g, "").trim().slice(0, 120) : "";
   var size = (w, h) => dimension(w) && dimension(h) ? `${w}×${h}` : "";
   function engineFactsText(e = {}) {
     const parts = [];
@@ -3297,12 +3391,12 @@
     readLegacy() {
       return new Promise((resolve) => {
         let settled = false, timer = null;
-        const finish = (value) => {
+        const finish = (value2) => {
           if (settled) return;
           settled = true;
           if (timer !== null) this.clock.clearTimeout(timer);
-          if (value === null) this.legacy.failed = true;
-          resolve(value);
+          if (value2 === null) this.legacy.failed = true;
+          resolve(value2);
         };
         try {
           this.getPeer().getStats((response) => {
@@ -3327,8 +3421,8 @@
         if (!fields || row.stat("googJitterBufferMs") === void 0) continue;
         const sources = { ...fields, ...LEGACY_RATES[kind], ...LEGACY_COUNTERS[kind] };
         for (const [name, source] of Object.entries(sources)) {
-          const raw = row.stat(source), value = raw === void 0 || raw === "" ? NaN : Number(raw);
-          if (Number.isFinite(value) && value >= 0) out[name] = value;
+          const raw = row.stat(source), value2 = raw === void 0 || raw === "" ? NaN : Number(raw);
+          if (Number.isFinite(value2) && value2 >= 0) out[name] = value2;
         }
       }
       return out;
@@ -3368,11 +3462,11 @@
       }
     }
     // A cumulative legacy counter contributes only its forward movement; a drop (peer replaced) rebases it.
-    legacyCounter(name, value) {
+    legacyCounter(name, value2) {
       var _a;
-      const counter = (_a = this.legacy.counters[name]) != null ? _a : this.legacy.counters[name] = { last: value, total: 0 };
-      if (value >= counter.last) counter.total += value - counter.last;
-      counter.last = value;
+      const counter = (_a = this.legacy.counters[name]) != null ? _a : this.legacy.counters[name] = { last: value2, total: 0 };
+      if (value2 >= counter.last) counter.total += value2 - counter.last;
+      counter.last = value2;
     }
     consume(stats, legacy = null) {
       var _a, _b, _c, _d, _e, _f, _g;
@@ -3391,9 +3485,9 @@
       const beforeVideo = videoStats ? this.previous.get(videoStats.id) : null;
       const beforeAudio = audioStats ? this.previous.get(audioStats.id) : null;
       const quality = this.quality();
-      const add = (name, value) => {
-        if (!finite(value)) return;
-        this.totals[name] += value;
+      const add = (name, value2) => {
+        if (!finite(value2)) return;
+        this.totals[name] += value2;
         this.present.add(name);
       };
       let elapsed = null;
@@ -3433,12 +3527,12 @@
       add("pli", delta(videoStats, beforeVideo, "pliCount"));
       add("inserted", delta(audioStats, beforeAudio, "insertedSamplesForDeceleration"));
       add("removed", delta(audioStats, beforeAudio, "removedSamplesForAcceleration"));
-      if (legacy) for (const [name, value] of Object.entries(legacy)) {
+      if (legacy) for (const [name, value2] of Object.entries(legacy)) {
         if (COUNTER_NAMES.has(name)) {
-          this.legacyCounter(name, value);
+          this.legacyCounter(name, value2);
           continue;
         }
-        this.legacy.sum[name] = ((_a = this.legacy.sum[name]) != null ? _a : 0) + value;
+        this.legacy.sum[name] = ((_a = this.legacy.sum[name]) != null ? _a : 0) + value2;
         this.legacy.count[name] = ((_b = this.legacy.count[name]) != null ? _b : 0) + 1;
       }
       const received = delta(videoStats, beforeVideo, "packetsReceived");
@@ -3541,8 +3635,8 @@
     readDimension(name) {
       var _a;
       try {
-        const value = (_a = this.video) == null ? void 0 : _a[name];
-        return dimension(value) ? value : null;
+        const value2 = (_a = this.video) == null ? void 0 : _a[name];
+        return dimension(value2) ? value2 : null;
       } catch (_) {
         return null;
       }
@@ -3603,16 +3697,16 @@
     quality() {
       var _a, _b;
       try {
-        const value = (_b = (_a = this.video) == null ? void 0 : _a.getVideoPlaybackQuality) == null ? void 0 : _b.call(_a);
-        if (!value) return null;
-        return { totalVideoFrames: value.totalVideoFrames, droppedVideoFrames: value.droppedVideoFrames };
+        const value2 = (_b = (_a = this.video) == null ? void 0 : _a.getVideoPlaybackQuality) == null ? void 0 : _b.call(_a);
+        if (!value2) return null;
+        return { totalVideoFrames: value2.totalVideoFrames, droppedVideoFrames: value2.droppedVideoFrames };
       } catch (_) {
         return null;
       }
     }
     groups() {
       var _a, _b, _c;
-      const totals = this.totals, has = (name) => this.present.has(name), seconds = (_a = totals == null ? void 0 : totals.duration) != null ? _a : 0;
+      const totals = this.totals, has = (name) => this.present.has(name), seconds2 = (_a = totals == null ? void 0 : totals.duration) != null ? _a : 0;
       return {
         Video: {
           decodedFps: field(this.rateSeconds.decoded > 0 ? totals.decoded / this.rateSeconds.decoded : null, "fps", "valid counter intervals"),
@@ -3673,7 +3767,7 @@
           processingMaxMs: field(((_c = this.host) == null ? void 0 : _c.frames) > 0 ? this.host.max : null, "ms", "PC encode time per frame (Sunshine)")
         },
         Coverage: {
-          durationMs: field(Math.round(seconds * 1e3), "ms", "session"),
+          durationMs: field(Math.round(seconds2 * 1e3), "ms", "session"),
           samples: field(this.samples, "count", "session"),
           decodedSeconds: field(this.rateSeconds.decoded, "s", "valid counter intervals"),
           bitrateSeconds: field(this.rateSeconds.bytes, "s", "valid counter intervals"),
@@ -3774,6 +3868,181 @@
       return summary;
     }
   };
+
+  // wasm/platform/webrtc/src/diagnostic-report.mjs
+  var diagnostic_report_exports = {};
+  __export(diagnostic_report_exports, {
+    FOOT: () => FOOT,
+    detailRows: () => detailRows,
+    liveSummary: () => liveSummary,
+    metricsFromGroups: () => metricsFromGroups,
+    reportFromRecord: () => reportFromRecord,
+    streamText: () => streamText,
+    summaryRows: () => summaryRows
+  });
+  var number = (value2) => typeof value2 === "number" && Number.isFinite(value2);
+  var fmt = (value2, digits = 1) => number(value2) ? value2.toFixed(digits) : "--";
+  var seconds = (ms2) => fmt(ms2 / 1e3, 0) + "s";
+  var value = (groups, group, name) => {
+    var _a, _b;
+    const v = (_b = (_a = groups == null ? void 0 : groups[group]) == null ? void 0 : _a[name]) == null ? void 0 : _b.value;
+    return number(v) ? v : null;
+  };
+  var CODECS = { h264: "H264", hevc: "HEVC", av1: "AV1" };
+  var FOOT = "Clock ≠ input latency. Browser observations ≠ physical panel measurement. Window p95 ≠ session p95. -- = no data.";
+  var AUDIO = { 2: "Stereo", 6: "51Surround", 8: "71Surround" };
+  function streamText(settings = {}) {
+    var _a;
+    const codec2 = (_a = CODECS[settings.codec]) != null ? _a : "";
+    return settings.width && settings.height && codec2 ? `${settings.width}×${settings.height} ${codec2}${settings.hdr ? "10" : ""} ${settings.fps}fps` : "";
+  }
+  function metricsFromGroups(groups, { notes = {} } = {}) {
+    var _a, _b;
+    const hostMean = value(groups, "HostRtp", "mean");
+    return {
+      fpsHost: hostMean > 0 ? 1e3 / hostMean : null,
+      fpsReceived: value(groups, "Video", "receivedFps"),
+      fpsSubmitted: value(groups, "Video", "decodedFps"),
+      fpsPresented: value(groups, "Video", "presentedFps"),
+      bitrate: value(groups, "Network", "bitrateMbps"),
+      presentP95: value(groups, "Composition", "worstWindowP95"),
+      presentMax: value(groups, "Composition", "max"),
+      rtt: value(groups, "Network", "rttMs"),
+      // The spread of the RTT samples of the session (largest minus smallest).
+      rttVariation: value(groups, "Network", "rttRangeMs"),
+      lossPercent: value(groups, "Network", "lossPercent"),
+      // Frames the engine dropped before showing them, the closest counter to the player's rejections.
+      clientRejects: value(groups, "Video", "engineDroppedFrames"),
+      browserDrops: value(groups, "Video", "droppedFrames"),
+      // The PC's encode time per frame, from the gateway's host-stats (0.1.2); absent on older records.
+      hostProcessing: value(groups, "Host", "processingMeanMs"),
+      hostProcessingMax: value(groups, "Host", "processingMaxMs"),
+      assembly: value(groups, "Video", "assemblyMsPerFrame"),
+      append: null,
+      // Audio concealment events are the engine's report of a buffer that ran dry.
+      audioQueue: value(groups, "Audio", "bufferMs"),
+      audioTarget: value(groups, "Audio", "targetMs"),
+      audioUnderruns: value(groups, "Audio", "concealmentEvents"),
+      audioOverruns: null,
+      recoveries: value(groups, "Network", "pliCount"),
+      waits: value(groups, "Video", "freezes"),
+      warnings: (_a = notes.warnings) != null ? _a : 0,
+      errors: (_b = notes.errors) != null ? _b : 0,
+      coalesced: value(groups, "Composition", "missedCallbacks")
+    };
+  }
+  function summaryRows(config, m, events = {}) {
+    var _a, _b, _c, _d, _e;
+    const f = fmt, has = number;
+    const rows = [];
+    rows.push(["Transmission", `${config.stream || "Waiting for stream"} · ${f(config.bitrate)}/${f(m.bitrate)} Mbps cfg/rx`]);
+    rows.push(["FPS", (has(m.fpsHost) ? "PC/Rx/Player/Browser " : "Rx/Player/Browser ") + [...has(m.fpsHost) ? [m.fpsHost] : [], m.fpsReceived, m.fpsSubmitted, m.fpsPresented].map((v) => f(v)).join("/")]);
+    rows.push(["Smoothness", `Browser interval p95/max (recorded) ${f(m.presentP95)}/${f(m.presentMax)} ms`]);
+    rows.push(["Network", `RTT ${f(m.rtt)} ms` + (has(m.rttVariation) ? ` · variation ${f(m.rttVariation)} ms` : "")]);
+    rows.push(["Frames", `gaps ${f(m.lossPercent, 2)}%` + (has(m.clientRejects) ? ` · reject ${f(m.clientRejects, 0)}` : "") + ` · browser drop ${f(m.browserDrops, 0)}`]);
+    if (has(m.hostProcessing)) rows.push(["PC", `processing mean/max ${f(m.hostProcessing)}/${f(m.hostProcessingMax)} ms`]);
+    if (has(m.assembly) || has(m.append)) {
+      rows.push(["TV work", (has(m.assembly) ? `assembly ${f(m.assembly, 2)} ms` : "") + (has(m.assembly) && has(m.append) ? " · " : "") + (has(m.append) ? `submit ${f(m.append, 2)} ms` : "")]);
+    }
+    if (has(m.audioQueue) || has(m.audioTarget) || has(m.audioUnderruns)) {
+      rows.push(["Audio", `buffer${has(m.audioTarget) ? "/target" : ""} ${f(m.audioQueue)}${has(m.audioTarget) ? "/" + f(m.audioTarget) : ""} ms` + (has(m.audioUnderruns) ? ` · underruns ${f(m.audioUnderruns, 0)}` : "")]);
+    }
+    rows.push(["Events", `recover ${f(m.recoveries, 0)} · waits ${(_a = events.waits) != null ? _a : f(m.waits, 0)} · warnings ${(_c = (_b = events.warnings) != null ? _b : m.warnings) != null ? _c : 0} · errors ${(_e = (_d = events.errors) != null ? _d : m.errors) != null ? _e : 0}`]);
+    return rows;
+  }
+  var trend = (groups, first, last, digits = 1) => fmt(value(groups, "Trend", first), digits) + "→" + fmt(value(groups, "Trend", last), digits);
+  function detailRows(groups, m) {
+    var _a, _b, _c, _d, _e, _f;
+    const g = (group, name) => value(groups, group, name);
+    const mem = groups == null ? void 0 : groups.Resources;
+    const any = (group, names) => names.some((name) => g(group, name) !== null);
+    const rows = [];
+    if (any("HostRtp", ["mean", "worstWindowP95", "windowDeviation", "latePercent"]))
+      rows.push(["Host cadence", `mean ${fmt(g("HostRtp", "mean"))} · worst window p95 ${fmt(g("HostRtp", "worstWindowP95"))} ms · window deviation mean ${fmt(g("HostRtp", "windowDeviation"))} ms · late ${fmt(g("HostRtp", "latePercent"))}%`]);
+    rows.push(["Player cadence", `p95 start→end ${fmt(g("Composition", "firstWindowP95"))}→${fmt(g("Composition", "lastWindowP95"))} ms · worst p95/max ${fmt(g("Composition", "worstWindowP95"))}/${fmt(g("Composition", "max"))} ms · window deviation mean ${fmt(g("Composition", "windowDeviation"))} ms · late ${fmt(g("Composition", "latePercent"))}%`]);
+    if (any("EncodedFrames", ["mean", "worstWindowP95", "max"]))
+      rows.push(["Frame load", `mean/worst p95/max ${fmt(g("EncodedFrames", "mean"))}/${fmt(g("EncodedFrames", "worstWindowP95"))}/${fmt(g("EncodedFrames", "max"))} KiB`]);
+    rows.push(["TV / JS", `TV CPU mean/max ${fmt((_a = mem == null ? void 0 : mem.cpuMean) == null ? void 0 : _a.value, 0)}/${fmt((_b = mem == null ? void 0 : mem.cpuMax) == null ? void 0 : _b.value, 0)}% · free ${fmt((_c = mem == null ? void 0 : mem.freeFirstMb) == null ? void 0 : _c.value, 0)}→${fmt((_d = mem == null ? void 0 : mem.freeLastMb) == null ? void 0 : _d.value, 0)} MB · JS delay max ${fmt(g("JavaScript", "timerDelayMaxMs"))} ms`]);
+    rows.push(["Observations", `audio WebRTC · coalesced ${(_e = m.coalesced) != null ? _e : 0} · counter resets 0 · callback max ${fmt(g("Composition", "max"))} ms · native coverage ${seconds((_f = g("Coverage", "durationMs")) != null ? _f : 0)}`]);
+    rows.push(["Trend", `Browser FPS start→end ${trend(groups, "firstPresentedFps", "lastPresentedFps")} · bitrate ${trend(groups, "firstBitrateMbps", "lastBitrateMbps")} Mbps`]);
+    return rows;
+  }
+  function reportFromRecord(record2, { tv = "TV", tizen = "", notes = {} } = {}) {
+    var _a, _b, _c;
+    const { context, groups } = record2, settings = (_a = context.settings) != null ? _a : {};
+    const m = metricsFromGroups(groups, { notes });
+    const config = {
+      version: context.version,
+      build: /^[a-f0-9]{7,40}$/.test(context.build) ? context.build : null,
+      variant: context.variant,
+      tv: String(tv).slice(0, 120),
+      tizen: String(tizen).slice(0, 40),
+      pacing: null,
+      hdr: settings.hdr === true,
+      gameMode: null,
+      rumble: settings.rumble !== false,
+      audio: (_b = AUDIO[settings.audioChannels]) != null ? _b : null,
+      audioLimitMs: null,
+      bitrate: number(settings.bitrateKbps) ? settings.bitrateKbps / 1e3 : null,
+      stream: streamText(settings)
+    };
+    const facts = typeof context.facts === "string" && context.facts.length <= 512 ? context.facts : null;
+    if (facts) config.facts = facts;
+    const engine = typeof context.engine === "string" && context.engine && context.engine.length <= 512 ? context.engine : null;
+    const decodeMs = value(groups, "Video", "decodeMsPerFrame");
+    const width = value(groups, "Video", "width"), height = value(groups, "Video", "height");
+    const decoded = width !== null && height !== null ? `decoded video ${width}×${height}` : null;
+    const engineText = [decoded, engine].filter(Boolean).join(" · ");
+    const engineRow = engineText ? [["Decoder and screen", engineText + (engine && decodeMs !== null ? ` · decode ${fmt(decodeMs, 2)} ms/frame` : "")]] : [];
+    const nativeMs = value(groups, "Coverage", "durationMs");
+    return {
+      version: 2,
+      id: record2.id,
+      createdAt: record2.savedAt,
+      durationMs: Math.max(context.durationMs, context.recordedMs),
+      recordedMs: context.recordedMs,
+      nativeMs: nativeMs != null ? nativeMs : context.recordedMs,
+      game: String((_c = context.title) != null ? _c : "").slice(0, 120),
+      title: `Diagnosis · ${context.version} ${context.variant}`,
+      config,
+      metrics: m,
+      device: `${config.tv} · Tizen ${config.tizen}` + (config.build ? ` · build ${config.build.slice(0, 12)}` : ""),
+      rows: summaryRows(config, m),
+      details: [...detailRows(groups, m), ...facts ? [["Playout and engine", facts]] : [], ...engineRow],
+      finding: "Stopped",
+      peak: "",
+      foot: FOOT
+    };
+  }
+  function liveSummary(snapshot, settings) {
+    var _a, _b, _c, _d, _e, _f, _g, _h;
+    const groups = snapshot == null ? void 0 : snapshot.groups, live = (_a = snapshot == null ? void 0 : snapshot.live) != null ? _a : {};
+    const m = metricsFromGroups(groups);
+    const host = value(groups, "HostRtp", "mean");
+    Object.assign(m, {
+      fpsHost: host > 0 ? 1e3 / host : null,
+      fpsReceived: (_b = live.receivedFps) != null ? _b : m.fpsReceived,
+      fpsSubmitted: (_c = live.decodedFps) != null ? _c : m.fpsSubmitted,
+      fpsPresented: (_d = live.presentedFps) != null ? _d : m.fpsPresented,
+      bitrate: (_e = live.bitrateMbps) != null ? _e : m.bitrate,
+      rtt: (_f = live.rttMs) != null ? _f : m.rtt,
+      lossPercent: (_g = live.lossPercent) != null ? _g : m.lossPercent,
+      audioQueue: (_h = live.audioBufferMs) != null ? _h : m.audioQueue
+    });
+    const config = { stream: streamText(settings), bitrate: number(settings == null ? void 0 : settings.bitrateKbps) ? settings.bitrateKbps / 1e3 : null };
+    return summaryRows(config, m);
+  }
+
+  // wasm/platform/webrtc/src/diagnostics-store.mjs
+  function diagnosticId(crypto = globalThis.crypto) {
+    const bytes = new Uint8Array(16);
+    if (crypto == null ? void 0 : crypto.getRandomValues) try {
+      crypto.getRandomValues(bytes);
+    } catch (_) {
+    }
+    for (let index = 0; index < bytes.length; index++) if (!bytes[index]) bytes[index] = Math.floor(Math.random() * 256) || 1;
+    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  }
 
   // wasm/platform/webrtc/src/webrtc-media.mjs
   var webrtc_media_exports = {};
@@ -3984,6 +4253,8 @@
     MediaNegotiation: media_negotiation_exports,
     GameplayInput: gameplay_input_exports,
     DiagnosticsSampler: diagnostics_sampler_exports,
+    DiagnosticReport: diagnostic_report_exports,
+    diagnosticId,
     WebRtcMedia: webrtc_media_exports,
     ConnectionErrors: connection_errors_exports,
     NativeWebSocket: native_websocket_exports,
