@@ -273,3 +273,31 @@ test('an explicit user action (menu shortcut or typed text) is sent while the me
   f.input.channels.get('control').readyState='closing';
   assert.throws(()=>f.input.sendUser({type:'text',text:'x'}),/not ready/,'a closed channel is reported to the caller');
 });
+
+test('opening the stream menu releases and detaches keyboard capture until gameplay resumes',()=>{
+  const f=setup(),document=new EventTarget(),surface=new EventTarget();f.ack(f.pads[0]);
+  f.input.attach(document,surface);f.clock.frame();
+  const emit=()=>{const event=new Event('keydown',{cancelable:true});Object.assign(event,{code:'KeyW'});document.dispatchEvent(event);return event;};
+  assert.equal(emit().defaultPrevented,true);
+  f.input.suppress(true);
+  assert.equal(emit().defaultPrevented,false,'a typed menu character must not be swallowed');
+  const released=f.control.sent.filter(m=>m.type==='keyboard'&&m.pressed===false);
+  assert.equal(released.length,1);
+  f.input.suppress(false);
+  f.clock.frame();assert.equal(emit().defaultPrevented,true);
+  f.input.stop();
+  assert.equal(emit().defaultPrevented,false);
+});
+
+test('a TV without pointer lock still forwards relative mouse movement inside the video surface',()=>{
+  const document=new EventTarget(),surface=new EventTarget(),sent=[],failures=[];
+  const keyboard=new PointerKeyboard(document,surface,m=>sent.push(m),m=>failures.push(m));
+  const emit=(target,type,properties)=>{const event=new Event(type,{cancelable:true});Object.assign(event,properties);target.dispatchEvent(event);};
+  keyboard.start();
+  emit(surface,'mousedown',{buttons:1,clientX:10,clientY:10});
+  emit(surface,'mousemove',{buttons:1,clientX:24,clientY:7});
+  emit(document,'mouseup',{buttons:0,clientX:24,clientY:7});
+  assert.deepEqual(failures,[]);
+  assert.deepEqual(sent,[{type:'pointer',x:0,y:0,buttons:1},{type:'pointer',x:14,y:-3,buttons:1},{type:'pointer',x:0,y:0,buttons:0}]);
+  keyboard.stop();
+});

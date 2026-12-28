@@ -71,8 +71,8 @@ export class GameplayInput {
   }
   suppress(on){
     const next=!!on;if(this.suppressed===next)return;
-    if(next){this.releaseHeld();this.suppressed=true;}
-    else{this.suppressed=false;for(const state of this.pads.values())state.last=null;}
+    if(next){this.releaseHeld();this.pointer?.stop();this.suppressed=true;}
+    else{this.suppressed=false;this.waitForNeutral();for(const state of this.pads.values())state.last=null;}
   }
   start(){if(this.running)return;this.running=true;this.started=this.now();this.schedule();}
   waitForNeutral(){this.awaitNeutral=true;}

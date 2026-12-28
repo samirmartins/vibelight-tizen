@@ -20,7 +20,7 @@ export class PointerKeyboard {
   release(){
     for(const key of new Set(this.keys.values()))try{this.send({type:'keyboard',key,pressed:false,modifiers:0});}catch(_){}
     if(this.held)try{this.send({type:'pointer',x:0,y:0,buttons:0});}catch(_){}
-    this.keys.clear();this.shortcutKeys.clear();this.held=0;this.suppressed=0;this.composing=false;this.wheelX=0;this.wheelY=0;
+    this.keys.clear();this.shortcutKeys.clear();this.held=0;this.suppressed=0;this.position=null;this.composing=false;this.wheelX=0;this.wheelY=0;
   }
   unlock(){this.release();if(this.locked())this.document.exitPointerLock?.();}
   start(){if(this.running)return;this.running=true;const epoch=++this.epoch;
@@ -58,27 +58,34 @@ export class PointerKeyboard {
       const text=event.data;if(typeof text==='string'&&text.length&&!text.includes('\0')&&new TextEncoder().encode(text).length<=4096)this.transmit({type:'text',text});
     });
     listen(this.document,'pointerlockchange',()=>{if(!this.locked())this.release();});
+    listen(this.document,'pointerlockerror',()=>{this.pendingCapture=false;this.pointerFallback=true;this.release();});
     listen(this.document,'visibilitychange',()=>{if(this.document.hidden)this.unlock();});
     listen(this.document.defaultView,'blur',()=>this.unlock());
     const pointer=event=>{
       if(!this.running)return;
-      if(!this.locked()){
+      if(typeof this.surface.requestPointerLock!=='function')this.pointerFallback=true;
+      if(!this.locked()&&!this.pointerFallback){
         if(event.type!=='mousedown'||this.pendingCapture)return;event.preventDefault();this.suppressed=event.buttons&31;this.pendingCapture=true;
         try{
-          if(typeof this.surface.requestPointerLock!=='function')throw new Error('Pointer capture is unavailable');
           const result=this.surface.requestPointerLock();
-          Promise.resolve(result).catch(()=>{if(this.running&&epoch===this.epoch)this.onFailure('Pointer capture failed');})
+          Promise.resolve(result).catch(()=>{if(this.running&&epoch===this.epoch){this.pointerFallback=true;this.release();}})
             .finally(()=>{if(epoch===this.epoch)this.pendingCapture=false;});
-        }catch(error){this.pendingCapture=false;this.onFailure(error.message);}return;
+        }catch(error){this.pendingCapture=false;this.pointerFallback=true;this.release();}return;
       }
       event.preventDefault();const raw=event.buttons&31;this.suppressed&=raw;const buttons=raw&~this.suppressed;
-      const x=Math.max(-32767,Math.min(32767,Math.round(event.movementX||0))),y=Math.max(-32767,Math.min(32767,Math.round(event.movementY||0)));
+      if(this.pointerFallback&&!this.locked()&&event.type==='mouseup'&&!this.held)return;
+      const previous=this.position;
+      const position=Number.isFinite(event.clientX)&&Number.isFinite(event.clientY)?{x:event.clientX,y:event.clientY}:null;
+      const relative=(axis,other)=>Number.isFinite(event[axis])?event[axis]:previous&&position?position[other]-previous[other]:0;
+      this.position=position;
+      const x=Math.max(-32767,Math.min(32767,Math.round(relative('movementX','x')))),y=Math.max(-32767,Math.min(32767,Math.round(relative('movementY','y'))));
       if(x||y||buttons!==this.held)this.transmit({type:'pointer',x,y,buttons});this.held=buttons;
     };
     listen(this.surface,'mousemove',pointer);listen(this.surface,'mousedown',pointer);listen(this.document,'mouseup',pointer);
-    listen(this.surface,'contextmenu',event=>{if(this.locked())event.preventDefault();});
+    listen(this.surface,'mouseleave',()=>{if(!this.locked()&&this.pointerFallback)this.release();});
+    listen(this.surface,'contextmenu',event=>{if(this.locked()||this.pointerFallback)event.preventDefault();});
     listen(this.surface,'wheel',event=>{
-      if(!this.locked()||!Number.isFinite(event.deltaX)||!Number.isFinite(event.deltaY))return;event.preventDefault();
+      if((!this.locked()&&!this.pointerFallback)||!Number.isFinite(event.deltaX)||!Number.isFinite(event.deltaY))return;event.preventDefault();
       const round=value=>Math.sign(value)*Math.round(Math.abs(value));
       this.wheelX=(this.wheelX||0)+round(event.deltaX*1000);this.wheelY=(this.wheelY||0)-round(event.deltaY*1000);
       const x=Math.max(-32767,Math.min(32767,round(this.wheelX*5/1000))),y=Math.max(-32767,Math.min(32767,round(this.wheelY*5/1000)));
