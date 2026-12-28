@@ -6,7 +6,7 @@ const assert = require('assert');
 const {fixture} = require('./fixtures/console-library.cjs');
 
 function withThumbnails(f, sizes, viewport = 1920, options = {}) {
-  const made = [], revoked = [], drawn = [];
+  const made = [], revoked = [], drawn = [], pendingBlobs = [];
   let serial = 0;
   f.c.innerWidth = viewport;
   f.c.Image = function() {
@@ -26,9 +26,12 @@ function withThumbnails(f, sizes, viewport = 1920, options = {}) {
   f.c.document.createElement = tag => tag !== 'canvas' ? create(tag) : {
     width: 0, height: 0,
     getContext() { const canvas = this; return {drawImage(image, x, y, w, h) { drawn.push({src: image._src, w, h, canvas: [canvas.width, canvas.height]}); }}; },
-    toBlob(done, type) { Promise.resolve().then(() => done(options.noBlob ? null : {type})); }
+    toBlob(done, type) {
+      const finish = () => done(options.noBlob ? null : {type, size: options.blobSize || 100});
+      if (options.delayBlob) pendingBlobs.push(finish); else Promise.resolve().then(finish);
+    }
   };
-  return {made, revoked, drawn};
+  return {made, revoked, drawn, pendingBlobs};
 }
 const img = (f, id) => f.card(id).querySelector('img').src;
 
@@ -69,5 +72,62 @@ const img = (f, id) => f.card(id).querySelector('img').src;
     assert(/^data:image\/png;base64,fixture-1-/.test(img(g, 1)), label + ': original shown');
     assert.strictEqual(tg.made.length, 0, label + ': no thumbnail kept');
   }
+  // A large library initially loads only the viewport and adjacent row; scrolling automatically loads the new cards.
+  const scrolling = fixture(100);
+  const st = withThumbnails(scrolling, () => [600, 900], 1920, {blobSize: 4 * 1024 * 1024});
+  let top = 0;
+  scrolling.c.innerHeight = 800;
+  const grid = scrolling.node('game-grid');
+  grid.getBoundingClientRect = () => ({left: 0, top: 0, right: 1920, bottom: 800, width: 1920, height: 800});
+  const make = scrolling.c.document.createElement;
+  scrolling.c.document.createElement = tag => {
+    const card = make(tag);
+    if (tag === 'button') card.getBoundingClientRect = () => {
+      const index = Number(card.dataset.appId) - 1, y = Math.floor(index / 4) * 400 - top;
+      return {left: (index % 4) * 400, top: y, right: (index % 4) * 400 + 400, bottom: y + 400, width: 400, height: 400};
+    };
+    return card;
+  };
+  const listeners = {};
+  scrolling.c.document.addEventListener = (kind, fn) => { listeners[kind] = fn; };
+  const stepTimers = async () => {
+    for (const [id, timer] of [...scrolling.timers]) {
+      if (timer.ms <= 100) { scrolling.timers.delete(id); timer.fn(); }
+    }
+    await scrolling.flush();
+  };
+  await scrolling.open(); await scrolling.flush();
+  assert.deepStrictEqual(scrolling.calls.slice(0, 2).map(c => c.appId), [1, 2], 'selected and visible art first');
+  assert(!scrolling.calls.some(c => c.appId > 16), 'far offscreen art is not fetched');
+  assert(st.made.filter(m => !st.revoked.includes(m.url)).reduce((n, m) => n + m.blob.size, 0) <= 32 * 1024 * 1024,
+    'retained thumbnail blobs never exceed 32 MiB');
+  top = 8000; listeners.scroll(); await stepTimers();
+  assert(scrolling.calls.some(c => c.appId === 81), 'scrolling alone loads the new viewport');
+  scrolling.c.ConsoleLibrary.select(81); await stepTimers();
+  assert(scrolling.calls.some(c => c.appId === 81), 'newly selected and scrolled art loads without manual refresh');
+  assert(/^blob:thumb-/.test(img(scrolling, 81)), 'selected cover becomes visible at the same resolution');
+  assert(st.made.filter(m => !st.revoked.includes(m.url)).reduce((n, m) => n + m.blob.size, 0) <= 32 * 1024 * 1024,
+    'budget holds after navigation');
+  assert(![...grid.children].some(card => st.revoked.includes(card.querySelector('img').src)), 'no card points at revoked URL');
+  top = 0; scrolling.c.ConsoleLibrary.select(1); listeners.scroll(); await stepTimers();
+  assert(/^blob:thumb-/.test(img(scrolling, 1)) || /^data:image/.test(img(scrolling, 1)), 'return automatically restores evicted cover');
+  scrolling.suspend();
+  assert.strictEqual(st.made.filter(m => !st.revoked.includes(m.url)).length, 0, 'all object URLs released for gameplay');
+  assert.strictEqual(scrolling.timers.size, 0, 'no cover timer while streaming');
+
+  // Full HD and 4K use the same pre-existing size rule, not a reduced-quality budget workaround.
+  const fourK = fixture(1), tk = withThumbnails(fourK, () => [1200, 1800], 3840);
+  await fourK.open(); await fourK.flush();
+  assert.deepStrictEqual(tk.drawn.map(d => d.canvas), [[768, 1152]]);
+  fourK.suspend();
+
+  // Pending image encodes may finish after a stream starts; they must not create object URLs then.
+  const late = fixture(3), tl = withThumbnails(late, () => [600, 900], 1920, {delayBlob: true});
+  await late.open(); await late.flush();
+  assert(tl.pendingBlobs.length > 0);
+  late.suspend(); tl.pendingBlobs.forEach(finish => finish()); await late.flush();
+  assert.strictEqual(tl.made.length, 0, 'late thumbnail encode after suspend is discarded');
+  assert.strictEqual(late.timers.size, 0);
+
   console.log('library_cover_thumbnail_test: covers drawn once at their biggest box, big cover keeps the original, thumbnails released, small/failed covers untouched PASS');
 })().catch(error => { console.error(error); process.exitCode = 1; });

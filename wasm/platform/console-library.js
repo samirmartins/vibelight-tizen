@@ -60,8 +60,7 @@ var ConsoleLibrary = (function() {
   function invalidateCovers(pc) {
     if (coverHost !== pc) return;
     // An old in-flight decode must not refill the explicitly cleared cache.
-    if (coverScope) coverScope.cancel();
-    coverScope = null;
+    stopCoverRun();
     coverCache.clear(); coverBytes = 0; renderedHost = null;
   }
   function prepareCovers() {
@@ -118,44 +117,79 @@ var ConsoleLibrary = (function() {
   // A cover larger than the biggest box any layout shows it in is drawn once at that size, so drawing it when it
   // enters the screen decodes far fewer pixels. Boxes (index CSS): Split card 20% of the viewport wide, Grid card up
   // to 16% of it (max 330 px) tall, Carousel 276 px square. The big cover keeps the original.
-  var thumbs = new Map();
+  var thumbs = new Map(), thumbBytes = 0, maxThumbBytes = 32 * 1024 * 1024;
+  var coverRun = null, coverTimer = 0, coverWanted = null;
+  var placeholderCover = 'static/res/placeholder_error.svg';
+  function clearCardCover(card) {
+    if (!card || !card._mlCoverTitle) return;
+    card.querySelector('img').src = placeholderCover;
+    card._mlFullCover = null;
+    card._mlCoverTitle = null;
+  }
   function coverThumbSize(width, height) {
     var viewport = typeof window !== 'undefined' && window && window.innerWidth > 0 ? window.innerWidth : 1920;
     var needW = Math.max(276, Math.ceil(viewport * 0.2)), needH = Math.max(276, Math.min(330, Math.ceil(viewport * 0.16)));
     var scale = Math.max(needW / width, needH / height);
     return scale > 0 && scale < 1 ? {width: Math.round(width * scale), height: Math.round(height * scale)} : null;
   }
-  function dropThumb(appId) {
+  function dropThumb(appId, clearCard) {
     var entry = thumbs.get(appId);
     thumbs.delete(appId);
-    if (entry && entry.url) { try { URL.revokeObjectURL(entry.url); } catch (e) {} }
+    // Replace a displayed URL before revoking it; an offscreen card can be loaded again on demand.
+    if (clearCard) clearCardCover(el('game-container-' + appId));
+    if (entry && entry.url) {
+      thumbBytes -= entry.bytes;
+      try { URL.revokeObjectURL(entry.url); } catch (e) {}
+    }
   }
-  function dropThumbs() { Array.from(thumbs.keys()).forEach(dropThumb); }
+  function makeThumbRoom(bytes, appId) {
+    if (bytes > maxThumbBytes) return false;
+    var rank = coverWanted && coverWanted.get(appId);
+    // Prefer releasing offscreen or prefetched artwork, never evict a visible cover for a prefetch.
+    while (thumbBytes + bytes > maxThumbBytes) {
+      var victim = null, worst = -1;
+      thumbs.forEach(function(entry, key) {
+        var priority = coverWanted && coverWanted.has(key) ? coverWanted.get(key) : 3;
+        if (key !== appId && entry.url && priority >= 2 && priority > worst) { victim = key; worst = priority; }
+      });
+      if (victim === null || worst < rank) return false;
+      dropThumb(victim, true);
+    }
+    return true;
+  }
+  function dropThumbs() { Array.from(thumbs.keys()).forEach(function(appId) { dropThumb(appId); }); }
   function showCover(card, image, app, url) {
     card._mlFullCover = url;
     var entry = thumbs.get(app.id);
     if (entry && entry.full === url) { if (entry.done) image.src = entry.url || url; return; }
+    // A replacement must never leave an image pointing at a revoked URL.
+    if (entry && entry.url && image.src === entry.url) image.src = url;
     dropThumb(app.id);
     if (typeof Image !== 'function' || typeof URL === 'undefined' || !URL || typeof URL.createObjectURL !== 'function') {
       image.src = url; return;
     }
-    entry = {full: url, url: null, done: false}; thumbs.set(app.id, entry);
-    var settle = function(thumbUrl) {
-      if (thumbs.get(app.id) !== entry) { if (thumbUrl) { try { URL.revokeObjectURL(thumbUrl); } catch (e) {} } return; }
-      entry.url = thumbUrl; entry.done = true;
+    entry = {full: url, url: null, bytes: 0, done: false}; thumbs.set(app.id, entry);
+    var settle = function(blob) {
+      if (thumbs.get(app.id) !== entry) return;
+      var bytes = blob && Number(blob.size);
+      if (bytes > 0 && makeThumbRoom(bytes, app.id)) {
+        try { entry.url = URL.createObjectURL(blob); entry.bytes = bytes; thumbBytes += bytes; } catch (e) {}
+      }
+      entry.done = true;
       var current = el('game-container-' + app.id), currentImage = current && current.querySelector('img');
-      if (currentImage && current._mlFullCover === url) currentImage.src = thumbUrl || url;
+      if (currentImage && current._mlFullCover === url) currentImage.src = entry.url || url;
     };
     var source = new Image();
     source.onerror = function() { settle(null); };
     source.onload = function() {
+      if (thumbs.get(app.id) !== entry) return;
       var size = coverThumbSize(source.naturalWidth, source.naturalHeight);
       if (!size) { settle(null); return; }
       try {
         var canvas = document.createElement('canvas'); canvas.width = size.width; canvas.height = size.height;
         var context = canvas.getContext('2d'); context.imageSmoothingQuality = 'high';
         context.drawImage(source, 0, 0, size.width, size.height);
-        canvas.toBlob(function(blob) { settle(blob ? URL.createObjectURL(blob) : null); }, 'image/png');
+        canvas.toBlob(settle, 'image/png');
       } catch (e) { settle(null); }
     };
     source.src = url;
@@ -190,9 +224,8 @@ var ConsoleLibrary = (function() {
     if (typeof LibraryNavigation !== 'undefined') LibraryNavigation.viewChanged();
     epoch++;
     if (scope) scope.cancel();
-    if (coverScope) coverScope.cancel();
+    stopCoverRun();
     scope = null;
-    coverScope = null;
     checking = false; busy = false;
     refreshPending = null; refreshCovers = false;
     if (wakeScope) wakeScope.cancel();
@@ -252,7 +285,7 @@ var ConsoleLibrary = (function() {
   var HERO_ART_REST_MS = 300;
   function cancelHeroArt() { clearTimeout(heroArtTimer); heroArtTimer = 0; heroArtToken++; }
   if (typeof window !== 'undefined' && window && typeof window.addEventListener === 'function') {
-    window.addEventListener('resize', function() { cachedColumns = null; });
+    window.addEventListener('resize', function() { cachedColumns = null; scheduleCovers(); });
   }
   function gridColumns(grid) {
     if (cachedColumns !== null) return cachedColumns;
@@ -288,6 +321,7 @@ var ConsoleLibrary = (function() {
     cachedColumns = null;
     syncGridDisplay(explicitMode);
     updateSelection();
+    scheduleCovers();
     syncHeroArtNow();
     var card = el('game-container-' + selected);
     if (card && card.parentNode === el('game-grid') && typeof card.scrollIntoView === 'function') {
@@ -556,6 +590,8 @@ var ConsoleLibrary = (function() {
   function select(appId, deferArt) {
     if (!active || isInGame || !id(appId) || id(appId) === selected) return;
     selected = id(appId); record().focus = selected; saveFocus(); updateSelection(!!deferArt);
+    // A loaded card needs no cover work on focus alone. Scrolling triggers its own coalesced update.
+    if (!selectedCard || !selectedCard._mlCoverTitle) scheduleCovers();
   }
   function list() {
     var r = record(), descending = el('sortAppsListSwitch').checked;
@@ -576,7 +612,7 @@ var ConsoleLibrary = (function() {
     var r = record(), items = list(), grid = el('game-grid'), token = epoch, fragment = document.createDocumentFragment();
     if (renderedHost !== host) dropThumbs(); // another PC: its covers never reuse this one's thumbnails
     prepareCovers();
-    var previous = new Map(), cards = [], queue = [];
+    var previous = new Map(), cards = [];
     if (renderedHost === host) {
       Array.from(grid.children).forEach(function(card) { previous.set(Number(card.dataset.appId), card); });
     }
@@ -604,12 +640,11 @@ var ConsoleLibrary = (function() {
       var badgeText = host.online && Number(host.currentGame) === app.id ? 'Resume' : r.favorites.indexOf(app.id) !== -1 ? '★' : '';
       if (badge.textContent !== badgeText) badge.textContent = badgeText;
       if (card._mlCoverTitle !== app.title) {
-        var url = cachedCover(app);
-        if (url) showCover(card, image, app, url);
-        else image.src = 'static/res/placeholder_error.svg';
-        card._mlCoverTitle = url ? app.title : null;
+        dropThumb(app.id);
+        card._mlFullCover = null;
+        card._mlCoverTitle = null;
+        image.src = placeholderCover;
       }
-      if (forceCovers === true || card._mlCoverTitle !== app.title) queue.push(app);
       cards.push(card);
     });
     // Status-only refreshes retain the exact cards/images and their decoding.
@@ -625,22 +660,100 @@ var ConsoleLibrary = (function() {
       el('library'+name).setAttribute('aria-pressed', filter === name.toLowerCase());
     });
     updateSelection();
-    // Two covers at a time; all requests belong to the current menu visit.
-    if (coverScope) coverScope.cancel();
+    // Two covers at a time, in viewport order. Subsequent scrolling reuses the same menu scope.
+    stopCoverRun(true);
     coverScope = createMenuRequestScope();
-    var currentScope = coverScope;
-    function next() {
-      if (!valid(token) || !currentScope || !currentScope.active || !queue.length) return Promise.resolve();
-      var app = queue.shift(), card = el('game-container-' + app.id);
-      return host.getBoxArt(app.id, currentScope, cacheOnly === true || !hostReady(), forceCovers === true).then(function(url) {
-        if (valid(token) && currentScope.active && card && card.isConnected) {
-          rememberCover(app, url);
+    coverRun = {scope: coverScope, token: token, items: items, cacheOnly: cacheOnly === true,
+      force: forceCovers === true, attempted: new Map(), inFlight: new Set(), pending: 0, queue: [], waiters: []};
+    return planCovers(true);
+  }
+  function stopCoverRun(keepDecodes) {
+    clearTimeout(coverTimer); coverTimer = 0;
+    if (coverScope) coverScope.cancel();
+    coverScope = null; coverRun = null; coverWanted = null;
+    // Do not allow late decodes to restore artwork after a refresh, a host change or gameplay.
+    if (!keepDecodes) thumbs.forEach(function(entry, key) { if (!entry.done) dropThumb(key, true); });
+  }
+  function coverPriorities(cards) {
+    var wanted = new Map(), grid = el('game-grid');
+    var geometry = typeof window !== 'undefined' && window.innerWidth > 0 && window.innerHeight > 0 &&
+      typeof grid.getBoundingClientRect === 'function';
+    var frame = geometry && grid.getBoundingClientRect();
+    var left = frame ? Math.max(0, frame.left) : 0, right = frame ? Math.min(window.innerWidth, frame.right) : 0;
+    var top = frame ? Math.max(0, frame.top) : 0, bottom = frame ? Math.min(window.innerHeight, frame.bottom) : 0;
+    cards.forEach(function(card) {
+      var appId = Number(card.dataset.appId);
+      if (appId === selected) { wanted.set(appId, 0); return; }
+      var r = geometry && card.getBoundingClientRect && card.getBoundingClientRect();
+      if (!r || !r.width || !r.height) { wanted.set(appId, 1); return; }
+      var dx = Math.max(left - r.right, r.left - right, 0);
+      var dy = Math.max(top - r.bottom, r.top - bottom, 0);
+      if (r.right > left && r.left < right && r.bottom > top && r.top < bottom) wanted.set(appId, 1);
+      else if (dx <= r.width && dy <= r.height) wanted.set(appId, 2);
+    });
+    return wanted;
+  }
+  function planCovers(waitForBatch) {
+    var run = coverRun;
+    if (!run || !valid(run.token) || !run.scope.active) return Promise.resolve();
+    var cards = Array.from(el('game-grid').children), wanted = coverPriorities(cards);
+    coverWanted = wanted;
+    // Avoid retaining original data URLs or decoded images for an unbounded offscreen library.
+    cards.forEach(function(card) {
+      var appId = Number(card.dataset.appId);
+      if (!wanted.has(appId)) { dropThumb(appId, true); run.attempted.delete(appId); }
+    });
+    thumbs.forEach(function(entry, appId) { if (!wanted.has(appId)) dropThumb(appId); });
+    var remaining = run.items.filter(function(app) { return wanted.has(app.id); });
+    remaining.sort(function(a, b) { return wanted.get(a.id) - wanted.get(b.id); });
+    run.queue = [];
+    remaining.forEach(function(app) {
+      var card = el('game-container-' + app.id);
+      if (!card || run.inFlight.has(app.id)) return;
+      // A prefetched card evicted for budget can become visible: retry at the higher priority.
+      if (run.attempted.has(app.id) && (card._mlCoverTitle === app.title || run.attempted.get(app.id) <= wanted.get(app.id))) return;
+      if (card._mlCoverTitle !== app.title) {
+        var url = cachedCover(app);
+        if (url) {
           showCover(card, card.querySelector('img'), app, url);
           card._mlCoverTitle = app.title;
         }
-      }, function() {}).then(next);
+      }
+      if (run.force || card._mlCoverTitle !== app.title) run.queue.push(app);
+    });
+    if (picked() && heroArtShown() && !lastHeroArtSrc) scheduleHeroArt();
+    var done = waitForBatch ? new Promise(function(resolve) { run.waiters.push(resolve); }) : null;
+    pumpCovers(run);
+    return done;
+  }
+  function pumpCovers(run) {
+    while (valid(run.token) && run.scope.active && run.pending < 2 && run.queue.length) {
+      loadCover(run, run.queue.shift());
     }
-    return Promise.all([next(), next()]);
+    if (!run.pending && (!run.scope.active || !valid(run.token) || !run.queue.length)) {
+      run.waiters.splice(0).forEach(function(resolve) { resolve(); });
+    }
+  }
+  function loadCover(run, app) {
+    run.attempted.set(app.id, coverWanted.get(app.id)); run.inFlight.add(app.id); run.pending++;
+    var card = el('game-container-' + app.id);
+    host.getBoxArt(app.id, run.scope, run.cacheOnly || !hostReady(), run.force).then(function(url) {
+      if (valid(run.token) && run.scope.active && card && card.isConnected && coverWanted && coverWanted.has(app.id)) {
+        rememberCover(app, url);
+        showCover(card, card.querySelector('img'), app, url);
+        card._mlCoverTitle = app.title;
+        if (app.id === selected) scheduleHeroArt();
+      }
+    }, function() {}).then(function() {
+      run.inFlight.delete(app.id); run.pending--; pumpCovers(run);
+    });
+  }
+  function scheduleCovers() {
+    if (!coverRun || !active || isInGame || document.hidden || coverTimer ||
+        typeof window === 'undefined' || !(window.innerHeight > 0) || typeof el('game-grid').getBoundingClientRect !== 'function') return;
+    coverTimer = setTimeout(function() {
+      coverTimer = 0; planCovers();
+    }, 50);
   }
   function connect(current, token) {
     return host.connect(current).then(function(address) {
@@ -976,7 +1089,10 @@ var ConsoleLibrary = (function() {
   }
   function bind() {
     if (bound) return; bound = true;
-    if (typeof document.addEventListener === 'function') document.addEventListener('focusin', followFocus);
+    if (typeof document.addEventListener === 'function') {
+      document.addEventListener('focusin', followFocus);
+      document.addEventListener('scroll', scheduleCovers, true);
+    }
     el('libraryPlay').onclick = function() { play(selected); };
     el('libraryWake').onclick = wake;
     el('libraryFavorite').onclick = favorite;
