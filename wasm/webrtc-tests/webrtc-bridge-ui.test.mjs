@@ -90,7 +90,7 @@ test('cards: a PC that also has WASM keeps its single WASM card; only its badge 
   const wasmCard=t.doc.page('div','host-container-uid1',t.doc.getElementById('host-grid'));wasmCard.className='host-container';
   const title=t.doc.createElement('div');title.className='host-title';wasmCard.appendChild(title);
   t.store.upsertWasm({serverUid:'uid1',hostname:'PC',address:'192.0.2.10',paired:true});
-  t.store.upsertWebRtc({fingerprint:FP1,hostname:'PC',address:'192.0.2.10',port:8000,deviceKind:'pc',paired:true});
+  t.store.upsertWebRtc({fingerprint:FP1,hostname:'PC',address:'192.0.2.10',port:8000,deviceKind:'pc',paired:true,wasmUid:'uid1'});
   t.bridge.renderStoredWebRtcHosts({hasCredential:()=>true});
   assert.equal(t.doc.getElementById('host-grid').querySelectorAll('.host-container').length,1);
   assert.deepEqual(title.querySelectorAll('.host-transport-label').map(label=>label.textContent),['WASM','WebRTC']);
@@ -113,7 +113,7 @@ test('forgetting a host also forgets its credential in the engine\'s trust store
   // and so for Remove WebRTC on a PC that also has WASM, and for Delete all hosts
   t.trust().save({host:'192.0.2.10',port:8000,fingerprint:FP1,deviceId:'e'.repeat(32),token:'f'.repeat(64)});
   t.store.upsertWasm({serverUid:'uid1',hostname:'PC',address:'192.0.2.10',paired:true});
-  t.store.upsertWebRtc({fingerprint:FP1,hostname:'PC',address:'192.0.2.10',port:8000,deviceKind:'pc',paired:true});
+  t.store.upsertWebRtc({fingerprint:FP1,hostname:'PC',address:'192.0.2.10',port:8000,deviceKind:'pc',paired:true,wasmUid:'uid1'});
   t.bridge.extraHostMenuActions({serverUid:'uid1',hostname:'PC',address:'192.0.2.10'})[1].action();
   assert.equal(t.trust().load(FP1),null);
   t.trust().save({host:'192.0.2.25',port:8000,fingerprint:FP2,deviceId:'e'.repeat(32),token:'f'.repeat(64)});
@@ -130,7 +130,7 @@ test('menus: a WebRTC-only host can be opened and forgotten; a PC with only WASM
   const wasm={serverUid:'uid1',hostname:'PC',address:'192.0.2.10'};
   assert.deepEqual(Array.from(t.bridge.extraHostMenuActions(wasm).map(a=>a.text)),['Add WebRTC sync']);
   t.store.upsertWasm({serverUid:'uid1',hostname:'PC',address:'192.0.2.10',paired:true});
-  t.store.upsertWebRtc({fingerprint:FP1,hostname:'PC',address:'192.0.2.10',port:8000,deviceKind:'pc',paired:true});
+  t.store.upsertWebRtc({fingerprint:FP1,hostname:'PC',address:'192.0.2.10',port:8000,deviceKind:'pc',paired:true,wasmUid:'uid1'});
   assert.deepEqual(Array.from(t.bridge.extraHostMenuActions(wasm).map(a=>a.text)),['Open via WebRTC','Remove WebRTC']);
 });
 
@@ -225,7 +225,7 @@ test('the badge of a PC with both protocols switches the Library to the other on
   t.context.showApps=host=>{opened.push(host.serverUid);return Promise.resolve();};
   t.context.ConsoleLibrary={open(host){opened.push(host.serverUid);return Promise.resolve();},visible:()=>false,suspend(){}};
   t.store.upsertWasm({serverUid:'uid1',hostname:'PC',address:'192.0.2.10',paired:true});
-  t.store.upsertWebRtc({fingerprint:FP1,hostname:'PC',address:'192.0.2.10',port:8000,deviceKind:'pc',paired:true});
+  t.store.upsertWebRtc({fingerprint:FP1,hostname:'PC',address:'192.0.2.10',port:8000,deviceKind:'pc',paired:true,wasmUid:'uid1'});
   const card=t.store.list()[0];
   t.bridge.renderStoredWebRtcHosts({hasCredential:()=>true});
   t.context.TransportRouter.setHost(card,'wasm');
@@ -368,7 +368,7 @@ test('declined on the host: the TV explains it in plain words and the dialog wai
   }finally{await host.stop();}
 });
 
-test('Add WebRTC sync on a WASM card finds the gateway on that PC and pairs',{skip},async()=>{
+test('Add WebRTC sync on a WASM card never merges a phone that answers at the same endpoint',{skip},async()=>{
   const host=await startHarness();
   try{
     await host.send('open-pairing');await host.send('auto approve');
@@ -376,8 +376,9 @@ test('Add WebRTC sync on a WASM card finds the gateway on that PC and pairs',{sk
     const action=t.bridge.extraHostMenuActions({serverUid:'uid1',hostname:'PC',address:'127.0.0.1',rtcPort:host.port})[0];
     action.action();
     await until(()=>t.button('Continue'),'the comparison screen');t.button('Continue').click();
-    await until(()=>t.store.list()[0].badge==='WASM · WebRTC','the dual badge');
-    assert.equal(t.store.list().length,1);
+    await until(()=>t.store.list().length===2,'the separate Android card');
+    assert.equal(t.store.list().find(x=>x.wasm).badge,'WASM');
+    assert.equal(t.store.list().find(x=>x.webrtc).badge,'Android · WebRTC');
   }finally{await host.stop();}
 });
 
@@ -415,4 +416,14 @@ test('the saved WebRTC library preference resolves only a paired current credent
   assert.equal(host.hostname,'Moved Phone');assert.equal(host.address,'192.0.2.26');assert.equal(host.port,8001);
   t.trust().forget(FP2);
   assert.equal(t.bridge.preferredHost(uid),null);
+});
+
+test('Both passes the confirmed WASM UID only for the PC gateway explicitly selected by the owner',async()=>{
+  const t=tv();let target=null;
+  t.bridge.__setFlowForTest({pair:async x=>{target=x;return {status:'paired',record:{}};},cancel(){}});
+  const rtc={address:'192.0.2.10',port:8000,fingerprint:FP1,deviceKind:'pc',name:'PC'};
+  const done=t.bridge.routeAddHost({address:rtc.address,wasmOk:true,rtc,startWasm:async()=>({serverUid:'uid1',address:rtc.address,paired:true})});
+  await until(()=>t.button('Both (WASM + WebRTC)'),'the selector');
+  t.button('Both (WASM + WebRTC)').click();await done;
+  assert.equal(target.wasmUid,'uid1');assert.equal(target.expectedFingerprint,FP1);
 });

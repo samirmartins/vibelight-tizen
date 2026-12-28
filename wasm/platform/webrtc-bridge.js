@@ -255,7 +255,7 @@ var WebRtcBridge = (function() {
       wasm: ctx.wasmOk ? { address: ctx.address } : null, webrtc: rtc
     };
     var kind = typeof DualPairing !== 'undefined' ? DualPairing.decideFlow(candidate) : (ctx.wasmOk ? 'direct-wasm' : 'none');
-    var target = rtc ? { address: rtc.address || ctx.address, port: rtc.port || 8000, name: rtc.name || null } : null;
+    var target = rtc ? { address: rtc.address || ctx.address, port: rtc.port || 8000, name: rtc.name || null, expectedFingerprint: rtc.fingerprint } : null;
     if (kind === 'direct-wasm') return Promise.resolve(ctx.startWasm()).then(function(host) { return { status: 'wasm', wasm: host }; });
     if (kind === 'direct-webrtc') return pairWebRtc(target).then(function(result) { return { status: result.status === 'paired' ? 'webrtc' : result.status, webrtc: result }; });
     if (kind === 'none') {
@@ -269,7 +269,9 @@ var WebRtcBridge = (function() {
         onBoth: function() {
           DualPairing.runDualPair({
             pairWasm: function() { return ctx.startWasm(); },
-            pairWebRtc: function() { return pairWebRtc(target); }
+            pairWebRtc: function(host) {
+              return pairWebRtc(Object.assign({}, target, { wasmUid: host.paired && rtc.deviceKind === 'pc' ? host.serverUid : null }));
+            }
           }).then(function(outcome) {
             if (outcome.status === 'wasm-only' && outcome.code !== undefined) say(outcomeMessage(outcome.code));
             resolve(outcome);
@@ -456,7 +458,8 @@ var WebRtcBridge = (function() {
       action: function() {
         probeForAddHost(wasmHost.address, wasmHost.rtcPort || 8000).then(function(found) {
           if (!found) { say(tr('No WebRTC gateway was found on this PC.')); return; }
-          pairWebRtc({ address: found.address, port: found.port, name: found.name });
+          pairWebRtc({ address: found.address, port: found.port, name: found.name, expectedFingerprint: found.fingerprint,
+            wasmUid: found.deviceKind === 'pc' && dual && dual.wasm.paired ? dual.wasm.serverUid : null });
         });
       }
     }];
@@ -504,7 +507,7 @@ var WebRtcBridge = (function() {
       card.appendChild(cell);
       card.appendChild(status);
       setBadge(card, host.deviceKind === 'android' ? 'Android · WebRTC' : 'WebRTC');
-      card.onclick = function() { pairWebRtc({ address: host.host, port: host.port, name: host.name }).then(function(result) {
+      card.onclick = function() { pairWebRtc({ address: host.host, port: host.port, name: host.name, expectedFingerprint: host.fingerprint }).then(function(result) {
         if (result && result.status === 'paired') { discovered = discovered.filter(function(item) { return item.fingerprint !== host.fingerprint; }); renderDiscovered(); }
       }); };
       grid.appendChild(card);

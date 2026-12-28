@@ -42,7 +42,7 @@ var DualPairing = (function() {
     }).then(function(wasmResult) {
       if (!wasmResult) return { status: 'wasm-failed', wasm: null, webrtc: null, code: 'wasm-failed' };
       return Promise.resolve().then(function() {
-        return hooks.pairWebRtc();
+        return hooks.pairWebRtc(wasmResult);
       }).then(function(webrtcResult) {
         if (webrtcResult && webrtcResult.status === 'paired') return { status: 'both', wasm: wasmResult, webrtc: webrtcResult };
         var cancelled = !webrtcResult || webrtcResult.status === 'cancelled';

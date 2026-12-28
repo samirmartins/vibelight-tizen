@@ -46,6 +46,10 @@ var WebRtcPairing = (function() {
 
       return pairing.probe(target.address, target.port || 8000).then(function(candidate) {
         if (op.cancelled) return { status: 'cancelled' };
+        if (target.expectedFingerprint && candidate.fingerprint !== target.expectedFingerprint) {
+          pairing.cancel();
+          return { status: 'failed', code: 'certificate-mismatch' };
+        }
         var info = { fingerprint: candidate.fingerprint, groups: groups(candidate.fingerprint), name: candidate.name || target.name || target.address,
                      deviceKind: candidate.deviceKind === 'android' ? 'android' : 'pc', address: target.address };
         return new Promise(function(resolve) {
@@ -57,7 +61,8 @@ var WebRtcPairing = (function() {
           return pairing.confirm().then(function(trusted) {
             var record = deps.store.upsertWebRtc({
               fingerprint: trusted.fingerprint, hostname: info.name, address: trusted.host, port: trusted.port,
-              deviceKind: info.deviceKind, paired: true
+              deviceKind: info.deviceKind, paired: true,
+              wasmUid: info.deviceKind === 'pc' && target.expectedFingerprint === trusted.fingerprint ? target.wasmUid : null
             });
             if (!record) return { status: 'failed', code: 'pairing-response' };
             ui.paired(record);
