@@ -4,18 +4,9 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-function loadEsbuild() {
-  const candidates = [
-    'esbuild',
-    path.resolve(__dirname, '../../..', 'moonlight_tizen_webrtc/local-data/node_modules/esbuild')
-  ];
-  for (const candidate of candidates) {
-    try { return require(candidate); } catch (e) {}
-  }
-  throw new Error('esbuild not found. Install esbuild or provide it in local-data/node_modules.');
-}
-
-const esbuild = loadEsbuild();
+const esbuild = require('esbuild');
+const expectedVersion = require('../package.json').devDependencies.esbuild;
+if (esbuild.version !== expectedVersion) throw new Error('Expected esbuild ' + expectedVersion + ', got ' + esbuild.version);
 const root = path.resolve(__dirname, '..');
 const entry = path.join(root, 'wasm/platform/webrtc/webrtc-adapter.mjs');
 const outFile = path.join(root, 'wasm/platform/webrtc/webrtc-runtime.bundle.js');
@@ -36,5 +27,9 @@ const result = esbuild.buildSync({
 
 const code = result.outputFiles[0].text;
 new vm.Script(code, { filename: 'webrtc-runtime.bundle.js' });
-fs.writeFileSync(outFile, code, 'utf8');
+if (process.argv.includes('--check')) {
+  if (fs.readFileSync(outFile, 'utf8') !== code) throw new Error('The WebRTC bundle is stale; run npm run bundle:webrtc');
+} else {
+  fs.writeFileSync(outFile, code, 'utf8');
+}
 console.log('Bundled WebRTC runtime -> ' + path.relative(root, outFile) + ' (' + code.length + ' bytes)');

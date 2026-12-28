@@ -1,0 +1,16 @@
+{
+  "name": "vibelight-tizen-build-tools",
+  "version": "5.0.2",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "bundle:webrtc": "node build-tools/bundle-webrtc.cjs",
+    "check:webrtc": "node build-tools/bundle-webrtc.cjs --check"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

@@ -77,3 +77,6 @@ android-host/core/.gradle/
 android-host/core/build/
 *.apk
 *.AppImage
+
+# Pinned JavaScript build tooling
+/node_modules/

@@ -977,6 +977,10 @@
     for (const [key4, value] of entries) Object.defineProperty(result, key4, { value, writable: true, enumerable: true, configurable: true });
     return result;
   }
+  function installGlobalThis(scope = typeof self !== "undefined" ? self : null) {
+    if (scope && typeof scope.globalThis === "undefined")
+      Object.defineProperty(scope, "globalThis", { value: scope, writable: true, configurable: true });
+  }
 
   // wasm/platform/webrtc/src/connection-errors.mjs
   var messages = Object.freeze({
@@ -3969,6 +3973,7 @@
   }
 
   // wasm/platform/webrtc/webrtc-adapter.mjs
+  installGlobalThis(typeof window !== "undefined" ? window : void 0);
   var api = {
     GatewayClient: gateway_client_exports,
     SessionController: session_controller_exports,

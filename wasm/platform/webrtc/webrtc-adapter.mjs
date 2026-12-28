@@ -15,6 +15,9 @@ import * as NativeWebSocket from './src/native-websocket.mjs';
 import * as ControllerMapping from './src/controller-mapping.mjs';
 import * as Preferences from './src/preferences.mjs';
 import { tvNetworkInfo } from './src/tv-platform.mjs';
+import { installGlobalThis } from './src/compatibility.mjs';
+
+installGlobalThis(typeof window !== 'undefined' ? window : undefined);
 
 const api = {
   GatewayClient,
