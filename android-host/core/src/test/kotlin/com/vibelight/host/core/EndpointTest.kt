@@ -39,9 +39,12 @@ class EndpointTest {
         val shown = java.util.concurrent.CopyOnWriteArrayList<String>()
         @Volatile var showPrompt = true
         @Volatile var streamingEnabled = true
+        @Volatile var launchAllowed = true
+        val launches = java.util.concurrent.CopyOnWriteArrayList<String>()
         @Volatile var lastDecision: ((Boolean) -> Unit)? = null
         val identity = HostIdentity.loadOrCreate(MemoryStore())
         val catalog = object : AppCatalog {
+            override fun launch(appId: String): Boolean { launches.add(appId); return launchAllowed }
             override fun sourceId() = "android-test"
             override fun apps() = listOf(AppEntry("1", "Android screen", false, false), AppEntry("com.game", "A Game", true, false))
             override fun artwork(appId: String) = if (appId == "com.game") "image/png" to ByteArray(120_000) { (it % 251).toByte() } else null
@@ -330,6 +333,35 @@ class EndpointTest {
         assertTrue(r.media.calls.toString(), "stop" in r.media.calls)
         // and the next TV can stream
         r.ready(credential).use { c -> c.send(start("1")); assertEquals("session-status", c.receiveJson()!!.getString("type")) }
+    }
+
+    @Test fun aFailedAppLaunchIsReportedAndAndroidScreenRemainsAnExplicitAlternative() {
+        val r = rig(); val credential = r.pairTv()
+        r.launchAllowed = false
+        r.ready(credential).use { c ->
+            c.send(start("com.game"))
+            val states = (1..3).map { c.receiveJson()!! }
+            assertEquals("error", states.last().optString("state"))
+            assertTrue(states.last().optString("message").contains("Android Screen"))
+            assertEquals(listOf("com.game"), r.launches.toList())
+            assertTrue(r.media.calls.isEmpty())
+            c.send(start("1"))
+            assertEquals("starting", c.receiveJson()!!.getString("state"))
+            repeat(3) { c.receiveJson() }
+            assertEquals(listOf("com.game"), r.launches.toList())
+            assertEquals(listOf("start:1:h264:20000"), r.media.calls.toList())
+        }
+    }
+
+    @Test fun aRequestedAppLaunchIsNotPresentedAsVerifiedForegroundContent() {
+        val r = rig(); val credential = r.pairTv()
+        r.ready(credential).use { c ->
+            c.send(start("com.game"))
+            val states = (1..4).map { c.receiveJson()!! }
+            assertTrue(states.any { it.optString("message").contains("current screen") })
+            assertEquals(listOf("com.game"), r.launches.toList())
+            assertEquals(listOf("start:com.game:h264:20000"), r.media.calls.toList())
+        }
     }
 
     @Test fun unknownAppsAreRefused() {

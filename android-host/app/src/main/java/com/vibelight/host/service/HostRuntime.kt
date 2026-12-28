@@ -7,7 +7,6 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import com.vibelight.host.R
-import com.vibelight.host.core.AppCatalogModel
 import com.vibelight.host.core.GatewayEndpoint
 import com.vibelight.host.core.HostIdentity
 import com.vibelight.host.core.MediaEngine
@@ -124,7 +123,6 @@ class HostRuntime private constructor(private val app: Context) {
                 override fun start(appId: String, settings: StreamSettings, sink: MediaSink) {
                     synchronized(this@HostRuntime) {
                         check(running) { app.getString(R.string.status_stopped) }
-                        if (appId != AppCatalogModel.SCREEN_ID) catalog.launch(appId)
                         engine.start(appId, settings, sink)
                     }
                 }

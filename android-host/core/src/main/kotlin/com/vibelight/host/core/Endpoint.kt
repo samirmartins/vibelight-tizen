@@ -19,6 +19,8 @@ fun interface PairingApprover {
 interface AppCatalog {
     fun sourceId(): String
     fun apps(): List<AppEntry>
+    /** Requests an app launch, not proof the app is foregrounded. */
+    fun launch(appId: String): Boolean
     /** The cover of an app: a mime type and bytes, or null. */
     fun artwork(appId: String): Pair<String, ByteArray>?
 }
@@ -270,7 +272,9 @@ class GatewayEndpoint(
             id = ++lastSessionId; sessionId = id; streamingClient = session.clientId; runningAppId = request.appId; sessionState = "starting"
         }
         val settings = AndroidProfile.effective(request.settings)
-        sendQuietly(session, Protocol.sessionStatus("starting", id)); sendQuietly(session, Protocol.sessionStatus("starting-webrtc", id))
+        val launchMessage = if (request.appId == AppCatalogModel.SCREEN_ID) null
+            else "Requesting the app on Android. Android may prevent background launches; the stream shows the current screen."
+        sendQuietly(session, Protocol.sessionStatus("starting", id, launchMessage)); sendQuietly(session, Protocol.sessionStatus("starting-webrtc", id))
         val sink = object : MediaSink {
             private fun current() = synchronized(lock) { sessionId == id && streamingClient == session.clientId }
             override fun offer(sdp: String) { if (current()) sendQuietly(session, Protocol.offer(id, sdp)) }
@@ -291,7 +295,12 @@ class GatewayEndpoint(
                 sendQuietly(session, Protocol.sessionStatus("error", id, reason)); onActivity()
             }
         }
-        try { media.start(request.appId, settings, sink) }
+        try {
+            if (request.appId != AppCatalogModel.SCREEN_ID) {
+                check(catalog.launch(request.appId)) { "Android could not open the selected app. Open Android Screen to stream what is visible." }
+            }
+            media.start(request.appId, settings, sink)
+        }
         catch (error: Exception) {
             synchronized(lock) { if (sessionId == id) clearSession() }
             sendQuietly(session, Protocol.sessionStatus("error", id, error.message ?: "Could not start the stream")); onActivity()

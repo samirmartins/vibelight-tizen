@@ -47,11 +47,13 @@ class AndroidAppCatalog(private val context: Context, private val prefs: Prefs, 
         return "image/png" to out.toByteArray()
     }
 
-    /** Opens the app on the phone before its stream starts. Android may refuse from the background; the screen stream still works. */
-    fun launch(packageName: String): Boolean {
-        val intent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return try { context.startActivity(intent); true } catch (_: Exception) { false }
+    /** Requests the app launch before streaming. Android may refuse a background launch without reporting it. */
+    override fun launch(appId: String): Boolean {
+        return try {
+            val intent = context.packageManager.getLaunchIntentForPackage(appId) ?: return false
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent); true
+        } catch (_: Exception) { false }
     }
 
     private companion object { const val SIZE = 256 }

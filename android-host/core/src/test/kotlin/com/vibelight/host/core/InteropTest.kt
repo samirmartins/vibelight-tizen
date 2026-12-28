@@ -33,6 +33,7 @@ class InteropTest {
         }
         val scheduler = Executors.newScheduledThreadPool(2)
         val catalog = object : AppCatalog {
+            override fun launch(appId: String) = true
             override fun sourceId() = "android-interop"
             override fun apps() = listOf(AppEntry("1", "Android screen", false, false), AppEntry("com.game", "A Game", true, false))
             override fun artwork(appId: String) = if (appId == "com.game") "image/png" to ByteArray(120_000) { (it % 251).toByte() } else null
