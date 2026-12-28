@@ -38,10 +38,10 @@ export class NativeGatewayDiscovery {
   constructor(networkFactory=()=>new NativeWebSocketNetwork(),clock=globalThis){
     this.networkFactory=networkFactory;this.clock=clock;this.current=null;this.scope='';this.offset=0;
   }
-  request(type,payload={},timeout=10000,onFound=()=>{}){
+  request(type,payload={},timeout=16000,onFound=()=>{},onPhase=()=>{}){
     let targets,ports;
     try{
-      if(type!=='discover'||!isHex(payload.nonce,32)||!Number.isInteger(timeout)||timeout<1||timeout>12000)
+      if(type!=='discover'||!isHex(payload.nonce,32)||!Number.isInteger(timeout)||timeout<1||timeout>16000)
         throw new ConnectionError('invalid-network-request');
       targets=lanDiscoveryTargets(payload.ip,payload.mask);
       ports=payload.ports??[payload.port??8000];
@@ -52,39 +52,67 @@ export class NativeGatewayDiscovery {
     this.close();
     const scope=payload.ip+'/'+payload.mask+'/'+ports.join(',');
     if(this.scope!==scope){this.scope=scope;this.offset=0;}
-    targets=ports.flatMap(port=>targets.map(host=>({host,port})));
+    const endpoints=[];
+    for(const port of ports)for(const host of targets)endpoints.push({host,port});
+    targets=endpoints;
     const offset=targets.length?this.offset%targets.length:0;
     targets=targets.slice(offset).concat(targets.slice(0,offset));
+    const fastBudget=Math.min(timeout,8000),slowBudget=Math.min(timeout-fastBudget,8000);
+    const key=target=>target.host+':'+target.port;
+    const known=new Set(Array.isArray(payload.known)?payload.known.map(key):[]);
     return new Promise((resolve,reject)=>{
-      const scan={resolve,reject,active:new Set(),hosts:new Map(),next:0,timer:null};this.current=scan;
+      const scan={resolve,reject,active:new Map(),hosts:new Map(),phase:null,timer:null,fastNext:0};this.current=scan;
+      const release=()=>{
+        this.clock.clearTimeout(scan.timer);
+        for(const network of scan.active.keys())network.close();scan.active.clear();
+      };
       const finish=complete=>{
-        if(this.current!==scan)return;this.current=null;this.clock.clearTimeout(scan.timer);
-        this.offset=complete||!targets.length?0:(offset+scan.next)%targets.length;
-        for(const network of scan.active)network.close();scan.active.clear();
+        if(this.current!==scan)return;this.current=null;release();
+        this.offset=complete||!targets.length?0:(offset+scan.fastNext)%targets.length;
         resolve({hosts:[...scan.hosts.values()].sort((a,b)=>ipv4(a.host)-ipv4(b.host)||a.port-b.port),complete});
       };
-      scan.timer=this.clock.setTimeout(()=>finish(false),Math.min(timeout,8000));
-      const worker=async()=>{
-        while(this.current===scan&&scan.next<targets.length&&scan.hosts.size<16){
-          const {host,port}=targets[scan.next++];let network;
-          try{
-            network=this.networkFactory();scan.active.add(network);
-            const hello=await network.request('probe',{host,port},Math.min(timeout,400));
-            if(this.current===scan&&scan.hosts.size<16&&isHex(hello?.fingerprint,64)){
-              const entry={host,port,name:hello.name||'PC '+host,deviceKind:hello.deviceKind==='android'?'android':'pc',fingerprint:hello.fingerprint};
-              scan.hosts.set(host+':'+port,entry);onFound(entry);
-            }
-          }catch(_){/* No response is not an offline-PC assertion; manual pairing stays available. */}
-          finally{network?.close();scan.active.delete(network);}
-        }
+      const phase=(queue,budget,probeMs,fast)=>{
+        const pass={next:0,missed:[]};scan.phase=pass;
+        const current=()=>this.current===scan&&scan.phase===pass;
+        const end=complete=>{
+          if(!current())return;
+          if(fast)scan.fastNext=pass.next;
+          const remaining=queue.slice(pass.next);
+          const pending=[...remaining,...pass.missed,...scan.active.values()];
+          scan.phase=null;release();
+          if(fast&&slowBudget&&pending.length&&scan.hosts.size<16){
+            const unique=new Map(pending.map(target=>[key(target),target]));
+            const retry=[...unique.values()].filter(target=>!scan.hosts.has(key(target)));
+            retry.sort((a,b)=>Number(known.has(key(b)))-Number(known.has(key(a))));
+            if(retry.length){onPhase('fallback');phase(retry,slowBudget,1600,false);return;}
+          }
+          finish(complete&&remaining.length===0&&scan.hosts.size<16);
+        };
+        scan.timer=this.clock.setTimeout(()=>end(false),budget);
+        const worker=async()=>{
+          while(current()&&pass.next<queue.length&&scan.hosts.size<16){
+            const target=queue[pass.next++],{host,port}=target;let network;
+            try{
+              network=this.networkFactory();scan.active.set(network,target);
+              const hello=await network.request('probe',target,Math.min(budget,probeMs));
+              if(current()&&scan.hosts.size<16&&isHex(hello?.fingerprint,64)&&!scan.hosts.has(key(target))){
+                const entry={host,port,name:hello.name||'PC '+host,deviceKind:hello.deviceKind==='android'?'android':'pc',fingerprint:hello.fingerprint};
+                scan.hosts.set(key(target),entry);onFound(entry);
+              }
+            }catch(error){
+              // A closed port is definitive for this pass. Only slow responses need a longer retry.
+              if(current()&&fast&&error?.code==='gateway-timeout')pass.missed.push(target);
+            }finally{network?.close();scan.active.delete(network);}
+          }
+        };
+        Promise.all(Array.from({length:Math.min(16,queue.length)},()=>worker())).then(()=>end(true)).catch(()=>end(false));
       };
-      Promise.all(Array.from({length:Math.min(16,targets.length)},()=>worker()))
-        .then(()=>finish(scan.next===targets.length)).catch(()=>finish(false));
+      phase(targets,fastBudget,400,true);
     });
   }
   close(){
     const scan=this.current;this.current=null;if(!scan)return;
-    this.clock.clearTimeout(scan.timer);for(const network of scan.active)network.close();scan.active.clear();
+    this.clock.clearTimeout(scan.timer);for(const network of scan.active.keys())network.close();scan.active.clear();
     scan.reject(new ConnectionError('network-cancelled'));
   }
 }

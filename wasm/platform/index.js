@@ -626,7 +626,17 @@ function searchForPcsCard() {
   card.setAttribute('aria-disabled', 'true');
   card.classList.add('host-cell-inactive');
   snackbarLog('Scanning the local network to discover new hosts...');
-  var gatewayScan = scanWebRtc ? WebRtcBridge.discoverGateways() : 0;
+  var gatewayScan = scanWebRtc ? WebRtcBridge.discoverGateways({ onProgress: function(progress) {
+    if (activePcCardSearch !== search || isInGame) return;
+    if (progress.complete !== undefined) search.gatewayComplete = progress.complete;
+    if (progress.phase === 'fallback' && search.phase !== 'fallback') {
+      snackbarLog('Continuing the search for slower gateways. You can select any host already found.');
+    } else if (progress.count > (search.count || 0)) {
+      snackbarLog(progress.count + ' gateway(s) found so far. Select one while the search continues.');
+    }
+    search.phase = progress.phase;
+    search.count = progress.count;
+  } }) : 0;
   Promise.all([pcScan, gatewayScan]).then(function(counts) {
     if (activePcCardSearch !== search) return;
     activePcCardSearch = null;
@@ -634,6 +644,11 @@ function searchForPcsCard() {
     card.classList.remove('host-cell-inactive');
     if (counts[0] === null || isInGame) return;
     var total = counts[0] + (counts[1] || 0);
+    if (search.gatewayComplete === false) {
+      snackbarLogLong(total > 0 ? total + ' new PC(s) found. Search incomplete; select one or search again.' :
+        'Search incomplete. Try again or use Add Host to enter the address.');
+      return;
+    }
     snackbarLogLong(total > 0 ? total + ' new PC(s) found. Select one to pair.' :
       'No new PC found. Check that the PC is on and on the same network, or use Add Host.');
   });

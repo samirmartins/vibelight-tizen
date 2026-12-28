@@ -469,6 +469,7 @@ var WebRtcBridge = (function() {
 
   var discovered = [];
   var activeDiscovery = null;
+  var discoveryNetwork = null;
 
   function cancelDiscovery() {
     if (!activeDiscovery) return;
@@ -521,30 +522,63 @@ var WebRtcBridge = (function() {
     var rt = runtime();
     if (!rt || typeof DualHostStore === 'undefined') return Promise.resolve(0);
     cancelDiscovery();
-    var controller = new rt.DiscoveryController.DiscoveryController((options && options.network) || new rt.LanDiscovery.NativeGatewayDiscovery(),
-      (options && options.networkInfo) || rt.tvNetworkInfo, function() { return !inGame(); }, {});
-    activeDiscovery = controller;
-    return Promise.resolve(controller.search()).then(function(hosts) {
-      if (activeDiscovery !== controller) return 0;
-      activeDiscovery = null;
-      hosts = hosts || [];
-      var fresh = [];
+    var network = options && options.network;
+    if (!network) {
+      if (!discoveryNetwork) discoveryNetwork = new rt.LanDiscovery.NativeGatewayDiscovery();
+      network = discoveryNetwork;
+    }
+    var networkInfo = (options && options.networkInfo) || rt.tvNetworkInfo;
+    var processed = {};
+    var fresh = {};
+    var controller = new rt.DiscoveryController.DiscoveryController(network, function() {
+      return Promise.resolve(networkInfo()).then(function(info) {
+        return Object.assign({}, info, { known: DualHostStore.list().filter(function(entry) { return !!entry.webrtc; })
+          .map(function(entry) { return { host: entry.webrtc.address, port: entry.webrtc.port }; }) });
+      });
+    }, function() { return !inGame() && !(document && document.hidden); }, {
+      onState: function(state) {
+        if (activeDiscovery !== controller) return;
+        update(state.hosts || []);
+        if (options && typeof options.onProgress === 'function') {
+          options.onProgress({ count: discovered.length, phase: state.phase, complete: state.complete });
+        }
+      }
+    });
+    function update(hosts) {
+      var changed = false;
       hosts.forEach(function(host) {
-        var known = host.fingerprint && DualHostStore.list().some(function(entry) { return entry.webrtc && entry.webrtc.fingerprint === host.fingerprint; });
+        if (!host.fingerprint) return;
+        // A fingerprint is the identity; repeated replies (including from a second stage) do not duplicate cards.
+        var key = host.fingerprint + ':' + host.host + ':' + host.port;
+        if (processed[key]) return;
+        processed[key] = true;
+        var known = DualHostStore.list().some(function(entry) { return entry.webrtc && entry.webrtc.fingerprint === host.fingerprint; });
         if (known) {
           DualHostStore.updateAddress(host.fingerprint, host.host, host.port);
           try {
             var saved = trust().load(host.fingerprint);
             if (saved && (saved.host !== host.host || saved.port !== host.port)) trust().save({ host: host.host, port: host.port, fingerprint: saved.fingerprint, deviceId: saved.deviceId, token: saved.token });
           } catch (e) {}
-        } else if (host.fingerprint) {
-          fresh.push(host);
+          delete fresh[host.fingerprint];
+        } else {
+          fresh[host.fingerprint] = host;
         }
+        changed = true;
       });
-      discovered = fresh;
+      if (!changed) return;
+      discovered = Object.keys(fresh).map(function(fingerprint) { return fresh[fingerprint]; })
+        .filter(function(host) { return !DualHostStore.list().some(function(entry) { return entry.webrtc && entry.webrtc.fingerprint === host.fingerprint; }); });
       renderDiscovered();
       renderStoredWebRtcHosts();
-      return fresh.length;
+    }
+    activeDiscovery = controller;
+    discovered = [];
+    renderDiscovered();
+    return Promise.resolve(controller.search()).then(function(hosts) {
+      if (activeDiscovery !== controller) return 0;
+      update(hosts || []);
+      activeDiscovery = null;
+      return discovered.length;
     }, function() {
       if (activeDiscovery === controller) activeDiscovery = null;
       return 0;
@@ -557,10 +591,15 @@ var WebRtcBridge = (function() {
   // host object follow it; `done` runs when its address changed so the Library asks again.
   function followMovedHost(host, done) {
     var before = host.address;
-    return discoverGateways().then(function() {
+    var reported = false;
+    function report() {
       var entry = DualHostStore.get(host.dualId);
-      if (entry && entry.webrtc && entry.webrtc.address !== before && typeof done === 'function') done();
-    });
+      if (!reported && entry && entry.webrtc && entry.webrtc.address !== before && typeof done === 'function') {
+        reported = true;
+        done();
+      }
+    }
+    return discoverGateways({ onProgress: report }).then(report);
   }
 
   // Settings that only the WASM path honours (frame pacing, game mode, audio jitter) are marked while a WebRTC host is open.

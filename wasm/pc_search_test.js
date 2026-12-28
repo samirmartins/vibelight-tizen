@@ -88,6 +88,19 @@ function world(options = {}) {
     assert.strictEqual(scans, 1, 'WebRTC can discover hosts independently of the WASM scan');
     assert.strictEqual(w.snack[1], '1 new PC(s) found. Select one to pair.');
   }
+  // Fast gateway results become actionable while the slower search continues; incomplete is never "none".
+  {
+    const w = world();w.c.webapis.network.getIp=()=> '';
+    let progress,finish;
+    w.c.WebRtcBridge = {enabled:()=>true,discoverGateways(options){progress=options.onProgress;return new Promise(r=>{finish=r;});},cancelDiscovery(){}};
+    w.c.searchForPcsCard();await w.advance(25);
+    assert.equal(typeof progress,'function');
+    progress({count:1,phase:'fast'});assert.ok(w.snack.at(-1).includes('1')&&w.snack.at(-1).includes('search'));
+    progress({count:1,phase:'fallback'});assert.ok(w.snack.at(-1).includes('search'));
+    progress({count:1,complete:false});finish(1);await w.advance(16000);
+    assert.ok(w.snack.at(-1).toLowerCase().includes('incomplete'));
+    assert.equal(w.nodes.scanHostsContainer.getAttribute('aria-disabled'),'false');
+  }
   // Two new WASM PCs are counted.
   {
     const w = world({network: {[SECOND]: 'answer'}});

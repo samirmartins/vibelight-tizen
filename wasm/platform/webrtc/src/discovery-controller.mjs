@@ -19,25 +19,38 @@ export function discoveryHosts(value){
 
 // A short-lived menu adapter; never shares a game's signaling channel.
 export class DiscoveryController {
-  constructor(network,networkInfo,canSearch,{crypto=globalThis.crypto,onState=()=>{}}={}){
-    Object.assign(this,{network,networkInfo,canSearch,crypto,onState});this.generation=0;this.active=false;
+  constructor(network,networkInfo,canSearch,{crypto=globalThis.crypto,onState=()=>{},now=()=>Date.now()}={}){
+    Object.assign(this,{network,networkInfo,canSearch,crypto,onState,now});this.generation=0;this.active=false;
   }
   cancel(){++this.generation;this.active=false;this.network.close('Discovery cancelled');}
   async search(){
     if(!this.canSearch())return;
     this.cancel();const generation=this.generation;this.active=true;
     const current=()=>generation===this.generation&&this.canSearch();
-    this.onState({state:'searching',hosts:[]});
+    const began=this.now(),hits=new Map();
+    let phase='fast';
+    this.onState({state:'searching',phase,hosts:[]});
     try{
       const bytes=new Uint8Array(16);
       try{this.crypto.getRandomValues(bytes);}catch(_){throw new ConnectionError('tv-randomness-unavailable');}
       const nonce=Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join('');
       // The adapter validates real subnet information; never guess a mask.
-      let info={ip:'',mask:''};try{info=await this.networkInfo();}catch(_){/* Manual pairing stays available. */}
+      let info;try{info=await this.networkInfo();}catch(_){throw new ConnectionError('discovery-network-info');}
       if(!current())return;
-      const response=await this.network.request('discover',{nonce,ip:info.ip??'',mask:info.mask??'',ports:info.ports??[8000]},10000);
+      const remaining=16000-(this.now()-began);
+      if(remaining<1)throw new ConnectionError('discovery-unavailable');
+      const progress=()=>this.onState({state:'searching',phase,hosts:[...hits.values()]});
+      const response=await this.network.request('discover',{nonce,ip:info.ip??'',mask:info.mask??'',ports:info.ports??[8000],known:info.known??[]},remaining,item=>{
+        if(!current())return;
+        try{
+          const [host]=discoveryHosts({hosts:[item]});
+          const key=host.host+':'+host.port;
+          if(!hits.has(key)&&hits.size<16){hits.set(key,host);progress();}
+        }catch(_){/* Invalid individual replies never become cards. */}
+      },next=>{if(current()){phase=next;progress();}});
+
       if(!current())return;
-      const hosts=discoveryHosts(response);this.onState({state:hosts.length?'found':response.complete===false?'partial':'empty',hosts});return hosts;
+      const hosts=discoveryHosts(response);this.onState({state:hosts.length?'found':response.complete===false?'partial':'empty',hosts,complete:response.complete!==false});return hosts;
     }catch(error){if(current())this.onState({state:'failed',hosts:[],code:connectionFailure(error,'discovery-unavailable').code});}
     finally{if(generation===this.generation){this.active=false;this.network.close('Discovery finished');}}
   }
