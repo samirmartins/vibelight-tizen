@@ -54,11 +54,15 @@ var StreamText = (function() {
     return out;
   }
 
-  function send(text) {
+  function send(text, sender) {
     var points = clean(text);
     if (!points.length) return {ok: false, reason: 'empty'};
     if (points.length > MAX_CHARACTERS) return {ok: false, reason: 'too-long'};
     if (typeof isInGame === 'undefined' || !isInGame) return {ok: false, reason: 'no-stream'};
+    if (typeof sender === 'function') {
+      try { sender(sanitize(text)); return {ok:true, blocks:1}; }
+      catch (e) { return {ok:false, reason:'failed', sent:0}; }
+    }
     if (typeof Module === 'undefined' || !Module || typeof Module._utf8TextBuffer !== 'function' ||
         typeof Module._sendUtf8Text !== 'function' || !Module.HEAP32) return {ok: false, reason: 'unavailable'};
     var parts = blocks(text), sent = 0;

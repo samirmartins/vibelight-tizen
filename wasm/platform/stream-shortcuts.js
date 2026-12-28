@@ -34,25 +34,28 @@ var StreamShortcuts = (function() {
   // Releases in reverse order; every key is attempted even if one call fails.
   function releaseAll() {
     if (!pending) return;
-    var held = pending.held.slice();
+    var held = pending.held.slice(), sender = pending.sender;
     pending = null;
     while (held.length) {
       var code = held.pop();
-      try { Module.sendKeyboardEvent(code, KEY_UP, flags(held)); } catch (e) {}
+      try { sender(code, KEY_UP, flags(held)); } catch (e) {}
     }
   }
   function finish() { timer = 0; releaseAll(); }
 
-  function send(id) {
+  function send(id, sender) {
     var shortcut = typeof id === 'string' ? find(id) : null;
     if (!shortcut || pending) return false;
     if (typeof isInGame === 'undefined' || !isInGame) return false;
-    if (typeof Module === 'undefined' || !Module || typeof Module.sendKeyboardEvent !== 'function') return false;
-    pending = {held: []};
+    if (typeof sender !== 'function') {
+      if (typeof Module === 'undefined' || !Module || typeof Module.sendKeyboardEvent !== 'function') return false;
+      sender = function(code, action, mods) { Module.sendKeyboardEvent(code, action, mods); };
+    }
+    pending = {held: [], sender: sender};
     for (var i = 0; i < shortcut.keys.length; i++) {
       pending.held.push(shortcut.keys[i]);
       try {
-        Module.sendKeyboardEvent(shortcut.keys[i], KEY_DOWN, flags(pending.held));
+        sender(shortcut.keys[i], KEY_DOWN, flags(pending.held));
       } catch (e) {
         pending.held.pop();           // this key never went down
         releaseAll();

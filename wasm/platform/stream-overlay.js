@@ -40,12 +40,32 @@ var StreamOverlay = (function() {
     return node;
   }
 
+  function webRtc() {
+    return typeof WebRtcBridge !== 'undefined' && WebRtcBridge.streamActive() ? WebRtcBridge : null;
+  }
+  function disconnect() {
+    var rtc = webRtc();
+    return rtc ? rtc.stopWebRtcStream() : typeof StreamSession !== 'undefined' && StreamSession.disconnect();
+  }
+  function endHostGame() {
+    var rtc = webRtc();
+    return rtc ? rtc.endWebRtcHostGame() : typeof StreamSession !== 'undefined' && StreamSession.endHostGame();
+  }
+  function sendShortcut(id) {
+    var rtc = webRtc();
+    return rtc ? StreamShortcuts.send(id, function(code, action, modifiers) {
+      rtc.sendStreamInput({type:'keyboard', key:code, pressed:action === 0x03, modifiers:modifiers});
+    }) : StreamShortcuts.send(id);
+  }
+
   function setSuppressed(value) {
     var next = value ? 1 : 0;
     if (maskState === next) return;
     maskState = next;
     try {
-      if (typeof Module !== 'undefined' && typeof Module._setInputSuppressed === 'function') {
+      var rtc = webRtc();
+      if (rtc) rtc.suppressStreamInput(!!next);
+      else if (typeof Module !== 'undefined' && typeof Module._setInputSuppressed === 'function') {
         Module._setInputSuppressed(next);
       }
     } catch (e) { /* The native session start clears suppression too. */ }
@@ -109,11 +129,14 @@ var StreamOverlay = (function() {
   }
 
   function statsOn() {
-    return typeof SessionDiagnostics !== 'undefined' && SessionDiagnostics.isVisible();
+    var rtc = webRtc();
+    return rtc ? rtc.streamStatsVisible() : typeof SessionDiagnostics !== 'undefined' && SessionDiagnostics.isVisible();
   }
 
   function statsLabel() {
-    return translate(statsOn() ? 'Statistics: On' : typeof SessionDiagnostics !== 'undefined' && SessionDiagnostics.isRecording() ? 'Statistics: hidden · recording' : 'Statistics: Off');
+    var rtc = webRtc();
+    var recording = rtc ? rtc.streamStatsRecording() : typeof SessionDiagnostics !== 'undefined' && SessionDiagnostics.isRecording();
+    return translate(statsOn() ? 'Statistics: On' : recording ? 'Statistics: hidden · recording' : 'Statistics: Off');
   }
 
   function adjustVolume(delta) {
@@ -153,7 +176,9 @@ var StreamOverlay = (function() {
 
   function toggleStats() {
     try {
-      if (typeof Module !== 'undefined' && typeof Module.toggleStats === 'function') Module.toggleStats();
+      var rtc = webRtc();
+      if (rtc) rtc.toggleStreamStats();
+      else if (typeof Module !== 'undefined' && typeof Module.toggleStats === 'function') Module.toggleStats();
     } catch (e) {}
     refresh();
   }
@@ -175,7 +200,7 @@ var StreamOverlay = (function() {
       {id: 'disconnect', icon: 'link_off', label: function() { return translate('Disconnect'); },
        meta: busy ? 'Closing on the PC may continue.' : 'Keeps the game on the PC',
        run: function() {
-         if (typeof StreamSession === 'undefined' || !StreamSession.disconnect()) {
+         if (!disconnect()) {
            failed('Could not stop the stream.');
          }
        }},
@@ -205,6 +230,18 @@ var StreamOverlay = (function() {
     var defs = actions();
     for (var i = 0; i < defs.length; i++) if (defs[i].id === id) return i;
     return 0;
+  }
+
+  function bindClick(node, index, mode) {
+    node.onclick = function() {
+      // Preserve the native route's established controls. During WebRTC the browser
+      // owns pointer/touch events (including DualSense touch on older Samsung TVs).
+      if (!webRtc() || !open || (busy && mode !== 'actions')) return;
+      if (mode === 'actions' && (confirm || shortcutsOpen || textOpen)) return;
+      if (mode === 'confirm' && !confirm || mode === 'shortcuts' && !shortcutsOpen || mode === 'text' && !textOpen) return;
+      if (busy) { if (index === actionIndex('disconnect')) disconnect(); return; }
+      if (FocusManager.select(index)) accept();
+    };
   }
 
   function build() {
@@ -255,6 +292,7 @@ var StreamOverlay = (function() {
       button.appendChild(iconWrap);
       button.appendChild(copy);
       list.appendChild(button);
+      bindClick(button, i, 'actions');
       actionButtons.push(button);
       actionLabels.push(label);
       actionMetas.push(meta);
@@ -270,6 +308,7 @@ var StreamOverlay = (function() {
       button.setAttribute('type', 'button');
       button.textContent = label;
       confirmActions.appendChild(button);
+      bindClick(button, confirmButtons.length, 'confirm');
       confirmButtons.push(button);
     });
     confirmBox.appendChild(confirmText);
@@ -285,11 +324,13 @@ var StreamOverlay = (function() {
         button.setAttribute('type', 'button');
         button.setAttribute('data-shortcut', item.id);
         shortcutGrid.appendChild(button);
+        bindClick(button, shortcutButtons.length, 'shortcuts');
         shortcutButtons.push(button);
       });
     }
     shortcutBack = create('button', 'streamOverlayShortcutBack', 'console-button streamOverlayShortcutButton streamOverlayShortcutBack');
     shortcutBack.setAttribute('type', 'button');
+    bindClick(shortcutBack, shortcutButtons.length, 'shortcuts');
     shortcutBox.appendChild(shortcutTitle);
     shortcutBox.appendChild(shortcutGrid);
     shortcutBox.appendChild(shortcutBack);
@@ -308,6 +349,8 @@ var StreamOverlay = (function() {
     textBack = create('button', 'streamOverlayTextBack', 'console-button streamOverlayTextButton');
     textSend.setAttribute('type', 'button');
     textBack.setAttribute('type', 'button');
+    bindClick(textSend, 1, 'text');
+    bindClick(textBack, 2, 'text');
     textActions.appendChild(textSend);
     textActions.appendChild(textBack);
     textBox.appendChild(textTitle);
@@ -368,7 +411,7 @@ var StreamOverlay = (function() {
 
   function focusCanvas() {
     if (typeof isInGame !== 'undefined' && !isInGame) return;
-    var canvas = document.getElementById('wasm_module');
+    var canvas = document.getElementById(webRtc() ? 'webrtcVideo' : 'wasm_module');
     if (canvas && typeof canvas.focus === 'function') {
       try { canvas.focus(); } catch (e) {}
     }
@@ -393,8 +436,10 @@ var StreamOverlay = (function() {
     if (open || closing) return false;
     if (typeof isInGame !== 'undefined' && !isInGame) return false;
     if (typeof document !== 'undefined' && document.hidden) return false;
-    if (typeof StreamSession !== 'undefined' && StreamSession.isPending() &&
-        !StreamSession.isEndingHostGame()) return false;
+    var rtc = webRtc();
+    var pending = rtc ? rtc.streamPending() : typeof StreamSession !== 'undefined' && StreamSession.isPending();
+    var ending = rtc ? rtc.streamEnding() : typeof StreamSession !== 'undefined' && StreamSession.isEndingHostGame();
+    if (pending && !ending) return false;
     config = loadConfig();
     build();
     muteState = null;
@@ -409,7 +454,7 @@ var StreamOverlay = (function() {
     setSuppressed(1);
     refresh();
     FocusManager.open(actionButtons, 0);
-    if (typeof StreamSession !== 'undefined' && StreamSession.isEndingHostGame()) busyState(true);
+    if (ending) busyState(true);
     nextRefresh = 0;
     startFrames();
     return true;
@@ -548,7 +593,8 @@ var StreamOverlay = (function() {
   }
 
   function sendText() {
-    var result = StreamText.send(textInput.value);
+    var rtc = webRtc();
+    var result = rtc ? StreamText.send(textInput.value, function(text) { rtc.sendStreamInput({type:'text', text:text}); }) : StreamText.send(textInput.value);
     if (result.ok) {
       textInput.value = '';
       close();         // back to the game; the text is on its way
@@ -561,7 +607,7 @@ var StreamOverlay = (function() {
 
   function accept() {
     if (busy) {
-      if (typeof StreamSession !== 'undefined') StreamSession.disconnect();
+      disconnect();
       return;
     }
     if (textOpen) {
@@ -577,7 +623,7 @@ var StreamOverlay = (function() {
     if (shortcutsOpen) {
       var picked = FocusManager.index();
       if (picked >= shortcutButtons.length) { closeShortcuts(); return; }
-      if (StreamShortcuts.send(shortcutButtons[picked].getAttribute('data-shortcut'))) {
+      if (sendShortcut(shortcutButtons[picked].getAttribute('data-shortcut'))) {
         close();       // back to the game so the shortcut is seen at once
       } else {
         closeShortcuts();
@@ -591,7 +637,7 @@ var StreamOverlay = (function() {
       if (chosen === 0) {
         busy = true;
         refresh();
-        if (typeof StreamSession === 'undefined' || !StreamSession.endHostGame()) {
+        if (!endHostGame()) {
           busy = false;
           failed('Could not close the game on the PC.');
         }
@@ -663,6 +709,20 @@ var StreamOverlay = (function() {
       }
     }
     FocusManager.move(direction === 'up' || direction === 'left' ? -1 : 1);
+  }
+
+  function handleKey(event) {
+    if (!webRtc() || !open || event.isComposing) return false;
+    var code = event.keyCode;
+    if (code === 27 || code === 10009) { back(); return true; }
+    if (textOpen && document.activeElement === textInput && code !== 38 && code !== 40) return false;
+    if (code === 37) step('left');
+    else if (code === 38) step('up');
+    else if (code === 39) step('right');
+    else if (code === 40) step('down');
+    else if (code === 13) { if (!event.repeat) accept(); }
+    else return false;
+    return true;
   }
 
   function buttonPressed(pad, index) {
@@ -785,6 +845,7 @@ var StreamOverlay = (function() {
     refresh: refresh,
     release: function() { setSuppressed(0); },
     isOpen: function() { return open; },
+    handleKey: handleKey,
     config: function() { return config; },
     configure: configure
   };
