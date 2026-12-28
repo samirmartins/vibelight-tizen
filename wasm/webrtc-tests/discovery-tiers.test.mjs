@@ -76,3 +76,15 @@ test('controller publishes cumulative validated hits and ignores cancelled callb
   controller.cancel();const count=states.length;cb({...found,host:'192.168.50.4'});complete({hosts:[found]});await pending;
   assert.equal(states.length,count);
 });
+
+test('an incomplete slow sweep rotates on an explicit repeated search',async()=>{
+  const f=fixture();
+  const first=f.scanner.request('discover',f.payload,16000);
+  await f.clock.advance(16000);assert.equal((await first).complete,false);
+  const slowFirst=f.attempts.filter(a=>a.timeout>400).map(a=>a.host);
+  const before=f.attempts.length;
+  const second=f.scanner.request('discover',f.payload,16000);
+  await f.clock.advance(16000);await second;
+  const slowSecond=f.attempts.slice(before).filter(a=>a.timeout>400).map(a=>a.host);
+  assert.ok(slowSecond.some(host=>!slowFirst.includes(host)),'retrying reaches additional slow targets rather than repeating the first batch');
+});

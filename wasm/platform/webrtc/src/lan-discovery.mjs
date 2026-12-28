@@ -36,7 +36,7 @@ export function lanDiscoveryTargets(ip,mask){
 
 export class NativeGatewayDiscovery {
   constructor(networkFactory=()=>new NativeWebSocketNetwork(),clock=globalThis){
-    this.networkFactory=networkFactory;this.clock=clock;this.current=null;this.scope='';this.offset=0;
+    this.networkFactory=networkFactory;this.clock=clock;this.current=null;this.scope='';this.offset=0;this.slowOffset=0;
   }
   request(type,payload={},timeout=16000,onFound=()=>{},onPhase=()=>{}){
     let targets,ports;
@@ -51,7 +51,7 @@ export class NativeGatewayDiscovery {
     }catch(error){return Promise.reject(error);}
     this.close();
     const scope=payload.ip+'/'+payload.mask+'/'+ports.join(',');
-    if(this.scope!==scope){this.scope=scope;this.offset=0;}
+    if(this.scope!==scope){this.scope=scope;this.offset=0;this.slowOffset=0;}
     const endpoints=[];
     for(const port of ports)for(const host of targets)endpoints.push({host,port});
     targets=endpoints;
@@ -77,14 +77,19 @@ export class NativeGatewayDiscovery {
         const end=complete=>{
           if(!current())return;
           if(fast)scan.fastNext=pass.next;
+          else if(complete&&pass.next===queue.length)this.slowOffset=0;
+          else this.slowOffset+=Math.max(1,queue.slice(0,pass.next).filter(target=>!known.has(key(target))).length);
           const remaining=queue.slice(pass.next);
           const pending=[...remaining,...pass.missed,...scan.active.values()];
           scan.phase=null;release();
           if(fast&&slowBudget&&pending.length&&scan.hosts.size<16){
             const unique=new Map(pending.map(target=>[key(target),target]));
             const retry=[...unique.values()].filter(target=>!scan.hosts.has(key(target)));
-            retry.sort((a,b)=>Number(known.has(key(b)))-Number(known.has(key(a))));
-            if(retry.length){onPhase('fallback');phase(retry,slowBudget,1600,false);return;}
+            const priority=retry.filter(target=>known.has(key(target)));
+            const ordinary=retry.filter(target=>!known.has(key(target)));
+            const start=ordinary.length?this.slowOffset%ordinary.length:0;
+            const ordered=priority.concat(ordinary.slice(start),ordinary.slice(0,start));
+            if(ordered.length){onPhase('fallback');phase(ordered,slowBudget,1600,false);return;}
           }
           finish(complete&&remaining.length===0&&scan.hosts.size<16);
         };
