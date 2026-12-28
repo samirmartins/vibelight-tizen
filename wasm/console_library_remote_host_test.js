@@ -8,8 +8,10 @@ const { fixture } = require('./fixtures/console-library.cjs');
 (async () => {
   const f = fixture(); await f.flush();
   const played = [], started = [], followed = [];
+  let closed = 0;
   const remote = {
     external: true, serverUid: 'rtc-0123456789abcdef', hostname: 'Pixel 8', online: true, paired: true, currentGame: 0, ppkstr: '', _authenticatedOnline: true,
+    close() { closed++; },
     connect() { return remote.reachable === false ? Promise.reject(Object.assign(new Error('gone'), { unreachable: true })) : Promise.resolve('192.0.2.25'); },
     getAppListWithCacheFlush() { return Promise.resolve([{ id: 1, title: 'Android Screen' }, { id: 2, title: 'A Game' }]); },
     getBoxArt() { return Promise.resolve('data:image/png;base64,AAAA'); },
@@ -27,11 +29,13 @@ const { fixture } = require('./fixtures/console-library.cjs');
   assert.strictEqual(f.node('libraryStatus').textContent.includes('2 games'), true, f.node('libraryStatus').textContent);
 
   f.c.ConsoleLibrary.settings();
+  assert.equal(closed, 1, 'Settings releases the external gateway');
   assert.strictEqual(f.c.ConsoleLibrary.back(), true);
   await f.flush();
   assert.ok(f.card(2), 'Settings returns to the WebRTC host, not the single WASM host');
   f.c.showApps = pc => f.c.ConsoleLibrary.open(pc);
   f.c.ConsoleLibrary.hide();
+  assert.equal(closed, 2, 'leaving the Library releases the gateway');
   f.c.ConsoleLibrary.showHomeButton();
   assert.strictEqual(f.node('libraryHomeBtn').style.display, 'inline-flex');
   f.node('libraryHomeBtn').click();
@@ -45,7 +49,7 @@ const { fixture } = require('./fixtures/console-library.cjs');
   assert.strictEqual(started.length, 0, 'the WASM launcher is not used for it');
 
   // A host that cannot be reached is looked for through its own search, not the WASM one
-  f.suspend(); remote.reachable = false; f.c.isInGame = false;
+  f.suspend(); assert.equal(closed, 2, 'launch preserves the connection for the stream'); remote.reachable = false; f.c.isInGame = false;
   await f.c.ConsoleLibrary.open(remote); await f.flush();
   assert.strictEqual(movedSearches, 0, 'the WASM subnet search is not used');
   assert.deepStrictEqual(followed, ['Pixel 8'], 'its own search is');

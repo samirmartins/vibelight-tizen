@@ -203,7 +203,9 @@ var ConsoleLibrary = (function() {
   function hide(preserveLaunch) {
     dropPendingPlay(); // leaving the library: a Play still waiting for the check starts nothing
     if (!preserveLaunch && typeof startGame === 'function' && startGame.pending) startGame.pending.cancel();
-    cancel(); active = false;
+    cancel();
+    if (active && !preserveLaunch && host && host.external && host.close) host.close();
+    active = false;
     clearTimeout(launchTimer); launchTimer = 0; launchPending = false;
     cancelHeroArt();
     document.body.classList.remove('console-library');
@@ -221,6 +223,7 @@ var ConsoleLibrary = (function() {
   }
   function pause() {
     cancel();
+    if (active && !isInGame && host && host.external && host.close) host.close();
     clearTimeout(launchTimer); launchTimer = 0; launchPending = false;
     cancelHeroArt();
   }
@@ -1010,7 +1013,9 @@ var ConsoleLibrary = (function() {
   }
   function open(pc) {
     if (!pc || isDialogOpen || document.hidden) return Promise.resolve();
-    cancel(); stopPollingHosts(); stopSubnetScanner();
+    cancel();
+    if (active && host && host !== pc && host.external && host.close) host.close();
+    stopPollingHosts(); stopSubnetScanner();
     clearTimeout(launchTimer); launchTimer = 0; launchPending = false;
     cancelHeroArt();
     host = pc; api = pc; active = true; busy = checking = false;

@@ -103,3 +103,29 @@ test('the Library can quit the running game on a WebRTC host, asking it the thre
   await host.refreshServerInfo();assert.equal(host.currentGame,0);assert.equal(await host.getAppById(999),null);
   host.close();
 });
+
+test('stale connect, list, artwork and close cannot affect the new gateway session',async()=>{
+  const {context}=loadTv({scripts:SCRIPTS,storage:new MemoryStorage()});
+  const clients=[];
+  function deferred(){let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};}
+  class Client {
+    constructor(){ clients.push(this);this.ready=deferred();this.apps=deferred();this.cover=deferred();this.closed=0; }
+    connect(){return this.ready.promise;} close(){this.closed++;}
+    listApps(){return this.apps.promise;} artwork(){return this.cover.promise;}
+  }
+  const host=context.WebRtcHost.create({
+    runtime:{GatewayClient:{GatewayClient:Client},NativeWebSocket:{NativeWebSocketNetwork:class{}}},
+    trust:{load:()=>({host:'192.0.2.10',port:8000})},store:context.DualHostStore,storage:context.localStorage,
+    entry:{id:'x',hostname:'PC',deviceKind:'pc',webrtc:{fingerprint:'a'.repeat(64),address:'192.0.2.10',port:8000}}});
+  const p1=host.connect(); const rejected1=assert.rejects(p1);
+  const p2=host.connect();clients[1].ready.resolve();await p2;
+  clients[0].ready.reject(Error('closed'));await rejected1;assert.equal(host.online,true);
+  assert.equal(clients[0].closed,1);
+  const list=host.getAppListWithCacheFlush();clients[1].apps.resolve({apps:[{id:'old',title:'Game'}]});const [game]=await list;
+  const cover=assert.rejects(host.getBoxArt(game.id,{active:true},false));
+  clients[1].apps=deferred();const staleList=assert.rejects(host.getAppListWithCacheFlush());
+  host.close();assert.equal(host.online,false);
+  clients[1].apps.resolve({apps:[{id:'new',title:'Stale',running:true}]});
+  clients[1].cover.resolve({available:true,mimeType:'image/png',data:'AAAA'});
+  await Promise.all([cover,staleList]);assert.equal(host._memCachedApplist[0].title,'Game');assert.equal(host.currentGame,0);
+});

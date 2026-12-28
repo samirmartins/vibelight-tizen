@@ -52,8 +52,10 @@ var WebRtcHost = (function() {
     }
 
     function dropClient() {
-      if (client) { try { client.close(); } catch (e) {} }
+      var previous = client;
       client = null;
+      host.online = false;
+      if (previous) { try { previous.close(); } catch (e) {} }
     }
 
     var host = {
@@ -85,12 +87,12 @@ var WebRtcHost = (function() {
         host.address = credential.host;
         host.port = credential.port;
         return current.connect(credential).then(function() {
-          if (scope && scope.active === false) { current.close(); if (client === current) client = null; throw new Error('Menu request cancelled'); }
+          if (client !== current) throw new Error('Menu request cancelled');
+          if (scope && scope.active === false) { dropClient(); throw new Error('Menu request cancelled'); }
           host.online = true;
           return credential.host;
         }, function(error) {
-          host.online = false;
-          if (client === current) client = null;
+          if (client === current) dropClient();
           var failure = new Error(error && error.message ? error.message : 'Gateway connection failed.');
           failure.code = error && error.code;
           failure.unreachable = !!(error && (error.code === 'gateway-unreachable' || error.code === 'gateway-timeout'));
@@ -98,9 +100,11 @@ var WebRtcHost = (function() {
         });
       },
 
-      getAppListWithCacheFlush: function() {
+      getAppListWithCacheFlush: function(scope) {
         if (!client) return Promise.reject(new Error('Not connected to this host.'));
-        return client.listApps().then(function(message) {
+        var current = client;
+        return current.listApps().then(function(message) {
+          if (current !== client || (scope && scope.active === false)) throw new Error('Menu request cancelled');
           sourceId = message.sourceId || null;
           var list = [];
           host.currentGame = 0;
@@ -127,14 +131,17 @@ var WebRtcHost = (function() {
 
       quitApp: function() {
         if (!client) return Promise.reject(new Error('Not connected to this host.'));
-        return client.endHostGame().then(function() { host.currentGame = 0; });
+        var current = client;
+        return current.endHostGame().then(function() { if (current === client) host.currentGame = 0; });
       },
 
       // Covers need the network: a "cache only" request has nothing to give.
       getBoxArt: function(number, scope, cacheOnly) {
         var stringId = stringIdFor(Number(number));
         if (cacheOnly === true || !client || stringId === null) return Promise.reject(new Error('No cover available.'));
-        return client.artwork(stringId, sourceId || undefined).then(function(cover) {
+        var current = client;
+        return current.artwork(stringId, sourceId || undefined).then(function(cover) {
+          if (current !== client || (scope && scope.active === false)) throw new Error('Menu request cancelled');
           if (!cover || !cover.available || typeof cover.data !== 'string') throw new Error('No cover available.');
           return 'data:' + cover.mimeType + ';base64,' + cover.data;
         });

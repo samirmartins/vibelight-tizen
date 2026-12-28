@@ -46,6 +46,10 @@ var WebRtcBridge = (function() {
     DualHostStore.onForgetWebRtc = function(fingerprint) {
       var t = trust();
       if (t) t.forget(fingerprint);
+      if (hostsByFingerprint[fingerprint]) {
+        hostsByFingerprint[fingerprint].close();
+        delete hostsByFingerprint[fingerprint];
+      }
     };
   }
 
