@@ -111,6 +111,43 @@ class WebSocketServerTest {
         a.close(); b.close()
     }
 
+    @Test fun reservesCapacityBeforeTheUpgradeAndClosesPendingSocketsOnStop() {
+        val port = start(maxConnections = 1)
+        TestClient(port).use { pending ->
+            pending.socket.getOutputStream().write("GET ".toByteArray())
+            pending.socket.getOutputStream().flush()
+            TestClient(port).use { next ->
+                try { next.handshake() } catch (_: java.io.IOException) { }
+                assertFalse("an unfinished handshake consumes a connection slot", next.handshakeStatus.contains("101"))
+            }
+            server!!.stop()
+            assertTrue("stopping closes even an unfinished handshake", pending.closedWithin(1000))
+            assertEquals(1, opened.count.toInt())
+            assertEquals(0, closeCount.get())
+        }
+        val restartedPort = server!!.start()
+        TestClient(restartedPort).use { c -> c.handshake(); assertTrue(c.handshakeStatus.contains("101")) }
+    }
+
+    @Test fun theHandshakeHasAnAbsoluteDeadlineEvenWithActivity() {
+        val port = start()
+        TestClient(port).use { pending ->
+            val sender = Thread {
+                try {
+                    repeat(16) {
+                        pending.socket.getOutputStream().write('G'.code)
+                        pending.socket.getOutputStream().flush()
+                        Thread.sleep(1000)
+                    }
+                } catch (_: Exception) { }
+            }.also { it.isDaemon = true; it.start() }
+            try {
+                assertTrue("a slow sender cannot extend the ten-second handshake deadline", pending.closedWithin(12_000))
+                assertEquals(1, opened.count.toInt())
+            } finally { sender.interrupt() }
+        }
+    }
+
     @Test fun reportsABusyPortInsteadOfHidingIt() {
         ServerSocket(0).use { busy ->
             val second = WebSocketServer(busy.localPort, object : WebSocketServer.Listener {

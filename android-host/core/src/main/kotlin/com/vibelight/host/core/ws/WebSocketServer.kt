@@ -88,17 +88,19 @@ class WebSocketServer(
     private var acceptThread: Thread? = null
     private var liveness: java.util.concurrent.ScheduledExecutorService? = null
     private val nextId = AtomicLong(1)
-    private val open = java.util.concurrent.ConcurrentHashMap.newKeySet<Connection>()
+    private val connectionLock = Any()
+    private val reserved = HashSet<Connection>()
+    private val open = HashSet<Connection>()
 
     /** The port really bound (0 asks for a free one). Throws [IOException] when it cannot be bound, so the caller can say so. */
-    fun start(): Int {
+    @Synchronized fun start(): Int {
         check(running.compareAndSet(false, true)) { "Already started" }
         val socket = ServerSocket()
         try {
             socket.reuseAddress = true
             socket.bind(if (bindAddress == null) InetSocketAddress(port) else InetSocketAddress(bindAddress, port), 16)
         } catch (error: IOException) { running.set(false); try { socket.close() } catch (_: Exception) { }; throw error }
-        server = socket
+        synchronized(connectionLock) { server = socket }
         acceptThread = Thread({ acceptLoop(socket) }, "vibelight-ws-accept").also { it.isDaemon = true; it.start() }
         // A TV that vanishes (Wi-Fi lost, powered off) leaves no close frame: pings find it, so its stream does not hold the phone.
         liveness = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { Thread(it, "vibelight-ws-liveness").also { t -> t.isDaemon = true } }.also {
@@ -115,28 +117,40 @@ class WebSocketServer(
         }
     }
 
-    fun stop() {
+    @Synchronized fun stop() {
         if (!running.compareAndSet(true, false)) return
         liveness?.shutdownNow(); liveness = null
-        try { server?.close() } catch (_: Exception) { }
-        for (connection in snapshot()) connection.close(1001)
+        val connections = synchronized(connectionLock) {
+            try { server?.close() } catch (_: Exception) { }
+            server = null
+            reserved.toList().also { reserved.clear(); open.clear() }
+        }
+        // Closing the transport also interrupts a partial HTTP upgrade or a blocked frame write.
+        connections.forEach { it.markClosed() }
         acceptThread?.join(1000)
     }
 
     fun connections(): List<Connection> = snapshot()
 
-    private fun snapshot(): List<Connection> { val copy = ArrayList<Connection>(); for (connection in open) copy.add(connection); return copy }
+    private fun snapshot(): List<Connection> = synchronized(connectionLock) { open.toList() }
 
     private fun acceptLoop(socket: ServerSocket) {
         while (running.get()) {
             val client = try { socket.accept() } catch (_: SocketException) { break } catch (_: IOException) { continue }
-            if (open.size >= maxConnections) { try { client.close() } catch (_: Exception) { }; continue }
-            Thread({ serve(client) }, "vibelight-ws-client").also { it.isDaemon = true; it.start() }
+            val connection = Connection(client, nextId.getAndIncrement())
+            val accepted = synchronized(connectionLock) {
+                running.get() && server === socket && reserved.size < maxConnections && reserved.add(connection)
+            }
+            if (!accepted) { connection.markClosed(); continue }
+            try { Thread({ serve(socket, client, connection) }, "vibelight-ws-client").also { it.isDaemon = true; it.start() } }
+            catch (_: Exception) {
+                connection.markClosed()
+                synchronized(connectionLock) { reserved.remove(connection) }
+            }
         }
     }
 
-    private fun serve(socket: Socket) {
-        val connection = Connection(socket, nextId.getAndIncrement())
+    private fun serve(owner: ServerSocket, socket: Socket, connection: Connection) {
         var announced = false
         try {
             socket.tcpNoDelay = true; socket.keepAlive = true
@@ -144,13 +158,18 @@ class WebSocketServer(
             val input = socket.getInputStream().buffered()
             if (!handshake(input, socket)) return
             socket.soTimeout = 0 // A TV may sit in its menu; liveness is TCP keep-alive's and the endpoint's business.
-            open.add(connection); announced = true
+            announced = synchronized(connectionLock) {
+                running.get() && server === owner && connection.isOpen && open.add(connection)
+            }
+            if (!announced) return
+            connection.lastReceiveMs = System.nanoTime() / 1_000_000
             listener.onOpen(connection)
             readFrames(input, connection)
         } catch (_: Exception) {
         } finally {
             connection.markClosed()
-            if (announced) { open.remove(connection); try { listener.onClose(connection) } catch (_: Exception) { } }
+            synchronized(connectionLock) { reserved.remove(connection); open.remove(connection) }
+            if (announced) { try { listener.onClose(connection) } catch (_: Exception) { } }
         }
     }
 
@@ -161,7 +180,11 @@ class WebSocketServer(
 
     private fun handshake(input: InputStream, socket: Socket): Boolean {
         val head = StringBuilder()
+        val deadline = System.nanoTime() / 1_000_000 + HANDSHAKE_TIMEOUT_MS
         while (!head.endsWith("\r\n\r\n")) {
+            val remaining = deadline - System.nanoTime() / 1_000_000
+            if (remaining <= 0) return false
+            socket.soTimeout = remaining.toInt()
             val b = input.read()
             if (b < 0 || head.length > 8192) return false
             head.append(b.toChar())
