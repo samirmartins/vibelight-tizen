@@ -2492,71 +2492,8 @@ function standardBitratePresets() {
   var res = $('#selectResolution').data('value');
   var frameRate = $('#selectFramerate').data('value').toString();
 
-  // Set the bitrate based on the selected resolution and frame rate
-  if (res === '854:480') { // 480p
-    if (frameRate === '30') { // 30 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('4');
-    } else if (frameRate === '60') { // 60 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('6');
-    } else if (frameRate === '90') { // 90 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('5');
-    } else if (frameRate === '120') { // 120 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('6');
-    } else if (frameRate === '144') { // 144 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('8');
-    }
-  } else if (res === '1280:720') { // 720p
-    if (frameRate === '30') { // 30 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('10');
-    } else if (frameRate === '60') { // 60 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('15');
-    } else if (frameRate === '90') { // 90 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('12');
-    } else if (frameRate === '120') { // 120 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('15');
-    } else if (frameRate === '144') { // 144 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('18');
-    }
-  } else if (res === '1920:1080') { // 1080p
-    if (frameRate === '30') { // 30 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('20');
-    } else if (frameRate === '60') { // 60 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('30');
-    } else if (frameRate === '90') { // 90 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('25');
-    } else if (frameRate === '120') { // 120 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('30');
-    } else if (frameRate === '144') { // 144 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('35');
-    }
-  } else if (res === '2560:1440') { // 1440p
-    if (frameRate === '30') { // 30 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('40');
-    } else if (frameRate === '60') { // 60 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('50');
-    } else if (frameRate === '90') { // 90 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('50');
-    } else if (frameRate === '120') { // 120 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('60');
-    } else if (frameRate === '144') { // 144 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('70');
-    }
-  } else if (res === '3840:2160') { // 2160p
-    if (frameRate === '30') { // 30 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('60');
-    } else if (frameRate === '60') { // 60 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('80');
-    } else if (frameRate === '90') { // 90 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('100');
-    } else if (frameRate === '120') { // 120 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('120');
-    } else if (frameRate === '144') { // 144 FPS
-      $('#bitrateSlider')[0].MaterialSlider.change('140');
-    }
-  } else {
-    // Unrecognized option! In case someone screws with the JS to add custom resolutions.
-    $('#bitrateSlider')[0].MaterialSlider.change('10');
-  }
+  var bitrate = BitratePresets(res, frameRate);
+  if (bitrate !== null) $('#bitrateSlider')[0].MaterialSlider.change(String(bitrate));
 
   // Update the bitrate value
   saveBitrate();

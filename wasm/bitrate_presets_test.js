@@ -4,6 +4,9 @@
 const assert = require('assert'), fs = require('fs'), vm = require('vm'), cp = require('child_process');
 const index = fs.readFileSync('wasm/platform/index.js', 'utf8');
 const html = fs.readFileSync('wasm/index.html', 'utf8');
+const common = 'wasm/platform/bitrate-presets.js';
+assert(fs.existsSync(common), 'the two transports must share a bitrate preset source');
+assert(html.indexOf('platform/bitrate-presets.js') < html.indexOf('platform/index.js'), 'the canonical presets load before the native menu');
 const sliceFunction = (text, name) => {
   const a = text.indexOf('function ' + name + '(');
   assert(a >= 0, 'missing ' + name);
@@ -17,6 +20,7 @@ function presetFor(source, resolution, frameRate) {
       : selector === '#selectFramerate' ? {data: () => frameRate}
       : {0: {MaterialSlider: {change: value => applied.push(value)}}},
     saveBitrate() { saved++; }});
+  vm.runInContext(fs.readFileSync(common,'utf8'),context);
   vm.runInContext(sliceFunction(source, 'standardBitratePresets'), context);
   context.standardBitratePresets();
   assert.strictEqual(saved, 1, 'the new value is saved once');
@@ -39,6 +43,7 @@ for (const resolution of [...Object.keys(TABLE), '1024:768']) {
     assert.deepStrictEqual(presetFor(index, resolution, rate), presetFor(released, resolution, rate), resolution + ' @' + rate);
   }
 }
+for (const resolution of Object.keys(TABLE)) assert.deepStrictEqual(presetFor(index,resolution,'15'),presetFor(released,resolution,'15'),'unlisted rate remains unchanged');
 assert.strictEqual(presetFor(index, '1024:768', '60'), presetFor(released, '1024:768', '60'), 'unknown resolutions keep the fallback');
 
 // The first-run default, the Restore defaults value and the slider markup are the 1080p60 value.

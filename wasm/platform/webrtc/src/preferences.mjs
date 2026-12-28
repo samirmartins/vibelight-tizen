@@ -1,4 +1,4 @@
-import {presetBitrate} from './bitrate-presets.mjs';
+import presetBitrate from '../../bitrate-presets.js';
 // HEVC is the default since 0.1.2 (user decision 26/11/2026; WASM keeps H.264): better picture for the same bits, and
 // Samsung documents it for WebRTC game streaming. Saved preferences keep their codec.
 export const defaults = Object.freeze({width:1920,height:1080,fps:60,codec:'hevc',
