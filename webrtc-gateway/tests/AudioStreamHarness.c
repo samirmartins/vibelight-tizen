@@ -47,4 +47,10 @@ void audioHarnessDirect(int value) {
     PQUEUED_AUDIO_PACKET packet=makePacket(value,0,0);
     if (packet) {decodeInputData(packet);free(packet);}
 }
-void audioHarnessDestroy(void) {destroyAudioStream();lossObserver=NULL;}
+void audioHarnessDestroy(void) {
+    // The harness has no receive/decoder threads, but must honor the same queue
+    // shutdown contract as stopAudioStream() before destroying a queued stream.
+    if ((AudioCallbacks.capabilities & CAPABILITY_DIRECT_SUBMIT) == 0)
+        LbqSignalQueueShutdown(&packetQueue);
+    destroyAudioStream();lossObserver=NULL;
+}
