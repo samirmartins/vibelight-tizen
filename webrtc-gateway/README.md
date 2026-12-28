@@ -1,7 +1,7 @@
 # VibeLight gateway core
 
 Moonlight sessions, enrollment, signaling, compressed media, input and Windows tray/service sources, taken from the frozen
-`26fbbbe` prototype (hashes in `core-import.json`). No old executable, DLL, private
+`26fbbbe` prototype (see `UPSTREAM.json` and `DEPENDENCIES.json`). No old executable, DLL, private
 state or signing input is reused.
 
 - **Configuration:** real resolution, FPS, bitrate, range, host audio and SOPS; absent fields keep defaults, unknown or
@@ -13,8 +13,9 @@ state or signing input is reused.
 - **Host data:** Moonlight supplies `connection-status`, NVHTTP serverinfo supplies `gateway-status.hostMac`; the TV sends
   Wake-on-LAN itself. LAN WebSocket enrollment is separate from the pinned HTTPS link to VibeShine.
 
-Checks: `python3 tools/verify_gateway_import.py` and `python3 tools/run_gateway_checks.py` (Linux UBSan runner; never builds
-the Windows product); build guidance in `BUILD.md`. The EXE has been cross-compiled and linked, but service,
+Checks: `python3 -B tools/windows/verify_sources.py --vendored-only` and the standalone Linux CMake/CTest suite.
+See [BUILD.md](BUILD.md) for verified offline Windows builds, Linux packaging and regression commands. The Windows EXE can
+be cross-compiled and linked, but service,
 DPAPI/ACL, HTTPS pinning, pairing and media still need Windows and TV acceptance.
 
 `Dependencies` · `Upstream` · `Notices`
