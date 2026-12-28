@@ -9,6 +9,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -20,13 +21,23 @@ class EndpointTest {
         @Volatile var sink: MediaSink? = null
         val calls = java.util.concurrent.CopyOnWriteArrayList<String>()
         @Volatile var failStart: String? = null
+        val startEntered = CountDownLatch(1)
+        val stopEntered = CountDownLatch(1)
+        @Volatile var holdStart: CountDownLatch? = null
+        @Volatile var holdStop: CountDownLatch? = null
         override fun start(appId: String, settings: StreamSettings, sink: MediaSink) {
             calls.add("start:$appId:${settings.codec}:${settings.bitrateKbps}"); failStart?.let { throw IllegalStateException(it) }
+            startEntered.countDown()
+            holdStart?.await(5, TimeUnit.SECONDS)
             this.sink = sink; sink.offer("v=0 offer"); sink.candidate("candidate:1", "0")
         }
         override fun applyAnswer(sdp: String) { calls.add("answer:$sdp"); sink?.streaming() }
         override fun addCandidate(candidate: String, mid: String) { calls.add("candidate:$candidate:$mid") }
-        override fun stop() { calls.add("stop") }
+        override fun stop() {
+            calls.add("stop")
+            stopEntered.countDown()
+            holdStop?.await(5, TimeUnit.SECONDS)
+        }
     }
 
     private class Rig(val approve: Boolean? = true) {
@@ -333,6 +344,51 @@ class EndpointTest {
                     assertEquals(listOf("start:1:h264:20000"), r.media.calls.toList())
                 }
             }
+        }
+    }
+
+    @Test fun aNewSessionCannotStartWhileTheOldMediaIsStillStopping() {
+        val r = rig()
+        val credential = r.pairTv()
+        val release = CountDownLatch(1)
+        r.media.holdStop = release
+        r.ready(credential).use { first ->
+            r.ready(credential).use { second ->
+                first.send(start("1")); repeat(4) { first.receiveJson() }
+                val oldSink = r.media.sink!!
+                first.send("""{"version":1,"type":"stop-session"}""")
+                assertTrue(r.media.stopEntered.await(2, TimeUnit.SECONDS))
+                try {
+                    second.send(start("1"))
+                    assertNull("no new media start before teardown returns", second.receiveJson(600))
+                    assertEquals(listOf("start:1:h264:20000", "stop"), r.media.calls.toList())
+                } finally { release.countDown() }
+                assertEquals("idle", first.receiveJson()!!.getString("state"))
+                val newStates = (1..4).map { second.receiveJson()!! }
+                assertEquals("starting", newStates[0].getString("state"))
+                oldSink.failed("old failure")
+                assertEquals("starting", r.endpoint.state())
+                assertEquals(listOf("start:1:h264:20000", "stop", "start:1:h264:20000"), r.media.calls.toList())
+            }
+        }
+    }
+
+    @Test fun stoppingDuringMediaStartWaitsForTheStartToReturn() {
+        val r = rig(); val credential = r.pairTv()
+        val release = CountDownLatch(1)
+        val stopped = CountDownLatch(1)
+        r.media.holdStart = release
+        r.ready(credential).use { c ->
+            c.send(start("1"))
+            assertTrue(r.media.startEntered.await(2, TimeUnit.SECONDS))
+            val stopper = Thread { r.endpoint.stopActiveStream(); stopped.countDown() }.also { it.isDaemon = true; it.start() }
+            try {
+                assertFalse("stop must not finish while start still owns the engine", stopped.await(600, TimeUnit.MILLISECONDS))
+                assertEquals(listOf("start:1:h264:20000"), r.media.calls.toList())
+            } finally { release.countDown(); stopper.join(3000) }
+            assertTrue(stopped.await(1, TimeUnit.SECONDS))
+            assertEquals("idle", r.endpoint.state())
+            assertEquals(listOf("start:1:h264:20000", "stop"), r.media.calls.toList())
         }
     }
 

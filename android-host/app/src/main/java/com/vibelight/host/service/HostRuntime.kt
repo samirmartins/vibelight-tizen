@@ -10,14 +10,12 @@ import com.vibelight.host.R
 import com.vibelight.host.core.GatewayEndpoint
 import com.vibelight.host.core.HostIdentity
 import com.vibelight.host.core.MediaEngine
-import com.vibelight.host.core.MediaSink
 import com.vibelight.host.core.PairingApprover
 import com.vibelight.host.core.PairingOutcome
 import com.vibelight.host.core.PairingScreen
 import com.vibelight.host.core.ProjectionGate
 import com.vibelight.host.core.StartTrace
 import com.vibelight.host.core.StoreException
-import com.vibelight.host.core.StreamSettings
 import com.vibelight.host.core.TvPairing
 import com.vibelight.host.core.TvRegistry
 import com.vibelight.host.core.ws.WebSocketServer
@@ -73,8 +71,10 @@ class HostRuntime private constructor(private val app: Context) {
 
     fun trace(step: String) { prefs.startTrace = StartTrace.add(prefs.startTrace, step) }
 
-    /** What the media engine says during a stream: kept for the screen (the last lines) and written to the system log. */
-    @Synchronized fun recordStream(line: String) {
+    private val streamLogLock = Any()
+
+    /** What the media engine says during a stream: an independent lock also permits logging during service teardown. */
+    fun recordStream(line: String) = synchronized(streamLogLock) {
         android.util.Log.i("VibeLight", line)
         prefs.streamLog = StartTrace.add(prefs.streamLog, line)
     }
@@ -119,15 +119,8 @@ class HostRuntime private constructor(private val app: Context) {
         }
         identity?.let { id ->
             val engine = AndroidMediaEngine(app, captureSource, gate) { line -> recordStream(line) }
-            val launching = object : MediaEngine by engine {
-                override fun start(appId: String, settings: StreamSettings, sink: MediaSink) {
-                    synchronized(this@HostRuntime) {
-                        check(running) { app.getString(R.string.status_stopped) }
-                        engine.start(appId, settings, sink)
-                    }
-                }
-            }
-            mediaEngine = launching
+            // GatewayEndpoint serializes engine start/stop; no service monitor may be taken inside that operation.
+            mediaEngine = engine
             val approver = PairingApprover { code, valid, shown, decide ->
                 // The answer writes to the TV's socket, which Android forbids on the screen's thread: it closed the app.
                 pairingOutcome = PairingOutcome.NONE
@@ -143,7 +136,7 @@ class HostRuntime private constructor(private val app: Context) {
                 }
                 notifier.pairingRequest(); changed(); shown(); true
             }
-            endpoint = GatewayEndpoint(id, registry, pairing, approver, ::hostName, catalog, launching, scheduler,
+            endpoint = GatewayEndpoint(id, registry, pairing, approver, ::hostName, catalog, engine, scheduler,
                 canStream = { running }).also { it.onActivity = { changed() } }
         }
     }

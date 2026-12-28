@@ -75,6 +75,8 @@ class GatewayEndpoint(
 
     private val nextClient = AtomicLong(1)
     private val lock = Any()
+    // A single engine owns start, stop and negotiation. Never expose it to a new generation until teardown returns.
+    private val mediaLock = Any()
     private val sessions = HashMap<Long, Session>()
     private var streamingClient = 0L
     private var sessionId = 0L
@@ -110,7 +112,7 @@ class GatewayEndpoint(
         }, authenticationTimeoutMs, TimeUnit.MILLISECONDS)
     }
 
-    override fun onClose(connection: WebSocketServer.Connection) {
+    override fun onClose(connection: WebSocketServer.Connection): Unit = synchronized(mediaLock) {
         val session = session(connection) ?: return
         pairing.cancel(session.clientId)
         val ended = synchronized(lock) {
@@ -252,7 +254,8 @@ class GatewayEndpoint(
 
     private fun activeStream(): Boolean = synchronized(lock) { sessionId != 0L }
 
-    private fun start(session: Session, request: ClientMessage.Start) {
+    private fun start(session: Session, request: ClientMessage.Start): Unit = synchronized(mediaLock) {
+        if (!session.connection.isOpen) return
         if (request.type == "resume-session") { sendQuietly(session, Protocol.error(request.type, "unsupported-message", "Resume is not supported by this host")); return }
         val id: Long
         synchronized(lock) {
@@ -281,18 +284,22 @@ class GatewayEndpoint(
             override fun offer(sdp: String) { if (current()) sendQuietly(session, Protocol.offer(id, sdp)) }
             override fun candidate(candidate: String, mid: String) { if (current()) sendQuietly(session, Protocol.candidate(id, candidate, mid)) }
             override fun streaming() {
-                if (!current()) return
-                synchronized(lock) { sessionState = "streaming" }
+                synchronized(lock) {
+                    if (sessionId != id || streamingClient != session.clientId) return
+                    sessionState = "streaming"
+                }
                 sendQuietly(session, Protocol.sessionStatus("streaming", id)); onActivity()
             }
             override fun hostStats(frames: Int, meanMs: Double, maxMs: Double) {
                 if (current() && frames > 0) sendQuietly(session, Protocol.hostStats(frames, meanMs, maxMs))
             }
             override fun connection(poor: Boolean) { if (current()) sendQuietly(session, Protocol.connectionStatus(poor)) }
-            override fun failed(reason: String) {
-                if (!current()) return
-                synchronized(lock) { clearSession() }
-                try { media.stop() } catch (_: Exception) { }
+            override fun failed(reason: String): Unit = synchronized(mediaLock) {
+                synchronized(lock) {
+                    if (sessionId != id || streamingClient != session.clientId) return
+                    clearSession()
+                }
+                endMedia()
                 sendQuietly(session, Protocol.sessionStatus("error", id, reason)); onActivity()
             }
         }
@@ -309,7 +316,7 @@ class GatewayEndpoint(
         onActivity()
     }
 
-    private fun stopStream(session: Session, finalState: String?, reply: Boolean) {
+    private fun stopStream(session: Session, finalState: String?, reply: Boolean): Unit = synchronized(mediaLock) {
         val had = synchronized(lock) {
             if (sessionId == 0L || streamingClient != session.clientId) false
             else { clearSession(); true }
@@ -321,7 +328,7 @@ class GatewayEndpoint(
 
     private fun endMedia() { try { media.stop() } catch (error: Exception) { log("Media stop failed: ${error.javaClass.simpleName}") } }
 
-    private fun answer(session: Session, message: ClientMessage.Answer) {
+    private fun answer(session: Session, message: ClientMessage.Answer): Unit = synchronized(mediaLock) {
         if (!isCurrent(session, message.sessionId)) { log("Ignored an answer for an inactive session"); return }
         try { media.applyAnswer(message.sdp) } catch (error: Exception) {
             stopStream(session, null, false); sendQuietly(session, Protocol.sessionStatus("error", message.sessionId, "The TV's answer was not accepted")); return
@@ -330,7 +337,7 @@ class GatewayEndpoint(
         sendQuietly(session, Protocol.mediaFacts(SdpMunger.playoutDelayNegotiated(message.sdp), "not-applied"))
     }
 
-    private fun candidate(session: Session, message: ClientMessage.Candidate) {
+    private fun candidate(session: Session, message: ClientMessage.Candidate): Unit = synchronized(mediaLock) {
         if (!isCurrent(session, message.sessionId)) return
         try { media.addCandidate(message.candidate, message.mid) } catch (_: Exception) { /* One bad candidate does not end a stream. */ }
     }
@@ -340,13 +347,13 @@ class GatewayEndpoint(
     // ---- for the screen ------------------------------------------------------------------------------------------
 
     /** Stops capture without closing the library or any ongoing pairing request. */
-    fun stopActiveStream() {
+    fun stopActiveStream(): Unit = synchronized(mediaLock) {
         val owner = synchronized(lock) { sessions[streamingClient] } ?: return
         stopStream(owner, "idle", true)
     }
 
     /** Closes every connection (the service is stopping). */
-    fun closeAll() {
+    fun closeAll(): Unit = synchronized(mediaLock) {
         val all = synchronized(lock) { sessions.values.toList() }
         all.forEach { it.connection.close(1001) }
         val had = synchronized(lock) { val h = sessionId != 0L; clearSession(); h }
