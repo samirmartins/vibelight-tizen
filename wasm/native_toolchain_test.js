@@ -37,6 +37,19 @@ try {
     '-O1|-fsanitize=address,undefined|a.cpp|-static-libasan|');
   assert.strictEqual(run('gcc', ['-fsanitize=thread', 'a.c']), '-fsanitize=thread|a.c|');
   assert.strictEqual(run('gcc', ['-std=c99', 'a.c', '-o', 'a out']), '-std=c99|a.c|-o|a out|');
+  // A fallback with the default compiler's own basename must not recursively
+  // exec itself after the wrapper directory is added to PATH.
+  const nativeDir=path.join(dir,'native');fs.mkdirSync(nativeDir);
+  for(const name of ['gcc','g++'])fs.copyFileSync(fake,path.join(nativeDir,name));
+  const oldPath=process.env.PATH;process.env.PATH=nativeDir+':'+oldPath;
+  const nonPieBin=path.join(dir,'non-pie');
+  try {
+    toolchain.materialize(nonPieBin,{cc:'gcc',cxx:'g++',extra:['-no-pie']});
+    const result=cp.spawnSync(path.join(nonPieBin,'g++'),['-fsanitize=address,undefined','a.cpp'],{
+      encoding:'utf8',timeout:1000,env:{...process.env,PATH:nonPieBin+':'+process.env.PATH}});
+    assert.equal(result.status,0,'wrapper invokes the original compiler without recursion');
+    assert.equal(result.stdout,'-fsanitize=address,undefined|a.cpp|-no-pie|');
+  } finally {process.env.PATH=oldPath;}
   // The default compiler never gets a wrapper.
   const untouched = path.join(dir, 'untouched');
   assert.strictEqual(toolchain.materialize(untouched, toolchain.CANDIDATES[0]), null);

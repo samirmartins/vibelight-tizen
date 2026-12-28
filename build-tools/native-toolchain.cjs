@@ -64,7 +64,17 @@ function materialize(dir, candidate) {
   fs.mkdirSync(dir, {recursive: true});
   const quote = value => "'" + String(value).replace(/'/g, "'\\''") + "'";
   const extra = candidate.extra.map(quote).join(' ');
-  for (const [name, real] of [['gcc', candidate.cc], ['g++', candidate.cxx]]) {
+  function resolveCompiler(compiler) {
+    if (path.isAbsolute(compiler)) return compiler;
+    for (const folder of String(process.env.PATH || '').split(path.delimiter)) {
+      const candidatePath=path.resolve(folder,compiler);
+      try { fs.accessSync(candidatePath,fs.constants.X_OK); return candidatePath; } catch (_) {}
+    }
+    throw Error('Cannot locate compiler '+compiler);
+  }
+  for (const [name, compiler] of [['gcc', candidate.cc], ['g++', candidate.cxx]]) {
+    // Resolve before our own wrapper directory is prepended to PATH.
+    const real=resolveCompiler(compiler);
     const script = '#!/bin/sh\n' +
       'case " $* " in *" -fsanitize="*address*) exec ' + quote(real) + ' "$@" ' + extra + ' ;; esac\n' +
       'exec ' + quote(real) + ' "$@"\n';
