@@ -13,7 +13,6 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "VibeLightAndroidHost"
-include(":app")
+include(":app", ":core")
 
-// The platform-free core (protocol, pairing, discovery) is its own build so its tests run without the Android SDK.
-includeBuild("core")
+// The core is also a standalone Gradle build for SDK-free tests.

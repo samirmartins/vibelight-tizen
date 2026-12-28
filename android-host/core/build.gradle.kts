@@ -1,7 +1,7 @@
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 
 plugins {
-    kotlin("jvm") version "1.9.25"
+    kotlin("jvm")
     `java-library`
 }
 
@@ -20,7 +20,7 @@ dependencies {
 tasks.test {
     useJUnit()
     // The interoperability tests run the TV's real client code with Node, in this repository's checkout.
-    systemProperty("vibelight.repoRoot", rootDir.resolve("../..").canonicalPath)
+    systemProperty("vibelight.repoRoot", projectDir.resolve("../..").canonicalPath)
     testLogging { exceptionFormat = TestExceptionFormat.FULL; showStandardStreams = false }
 }
 
