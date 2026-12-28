@@ -2907,15 +2907,6 @@ function loadSystemInfo() {
   }
 }
 
-function getAppVariant() {
-  try {
-    var metadata = tizen.application.getAppMetaData(appInfo.id);
-    return metadata.some(function(m) {
-      return m.key === 'http://samsung.com/tv/metadata/use.game.mode' && m.value === 'true';
-    }) ? 'ForceGM' : 'Normal';
-  } catch (e) { return 'variant unavailable'; }
-}
-
 function loadUserData() {
   console.log('%c[index.js, loadUserData]', 'color: gray;', 'Operation recorded; private details omitted.');
   loadUserDataCb();
