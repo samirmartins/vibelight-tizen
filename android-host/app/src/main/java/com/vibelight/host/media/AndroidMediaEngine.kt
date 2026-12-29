@@ -113,6 +113,7 @@ class AndroidMediaEngine(
             .setAudioBufferCallback { buffer, audioFormat, channelCount, sampleRate, bytesRead, captureTimeNs -> fillFromPlayback(ring, buffer, audioFormat, channelCount, sampleRate, bytesRead); captureTimeNs }
             .createAudioDeviceModule()
         val factory = PeerConnectionFactory.builder().setAudioDeviceModule(audioModule)
+            .setFieldTrials("WebRTC-ForceSendPlayoutDelay/min_ms:0,max_ms:50/")
             .setVideoEncoderFactory(DefaultVideoEncoderFactory(egl.eglBaseContext, true, true)).setVideoDecoderFactory(DefaultVideoDecoderFactory(egl.eglBaseContext))
             .createPeerConnectionFactory()
         val config = PeerConnection.RTCConfiguration(emptyList()).apply {

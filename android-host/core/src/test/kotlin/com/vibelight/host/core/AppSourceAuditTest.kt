@@ -10,6 +10,10 @@ import java.io.File
  * and the resources it names are there. Not a compiler, but it catches the slips that would cost a long build to find.
  */
 class AppSourceAuditTest {
+    @Test fun factoryRequestsImmediateVideoWithBoundedPlayout() {
+        val engine = appSources.single { it.name == "AndroidMediaEngine.kt" }.readText()
+        assertTrue(engine.substringBefore(".createPeerConnectionFactory()").contains(".setFieldTrials(\"WebRTC-ForceSendPlayoutDelay/min_ms:0,max_ms:50/\")"))
+    }
     @Test fun senderReportsRefusedLimits() {
         val engine = appSources.single { it.name == "AndroidMediaEngine.kt" }.readText()
         assertTrue(engine.contains("if (!state.peer.setBitrate("))
