@@ -450,3 +450,25 @@ test('gateway cards become visible during a search, and cancellation ignores lat
   assert.equal(await pending,0);
   assert.equal(progress.length,count);assert.equal(grid.querySelectorAll('.webrtc-found-card').length,1);
 });
+
+test('a discovered Android card can be paired again immediately after denial without reloading the TV',{skip},async()=>{
+  const host=await startHarness();
+  try{
+    await host.send('open-pairing');await host.send('auto decline');
+    const t=tv(),address='127.0.0.1',grid=t.doc.getElementById('host-grid');
+    const hello=await t.bridge.probeForAddHost(address,host.port);
+    assert.equal(hello.deviceKind,'android');
+    const network={request:async()=>({hosts:[{...hello,host:address}],complete:true}),close(){}};
+    assert.equal(await t.bridge.discoverGateways({network,networkInfo:async()=>({ip:address,mask:'255.255.255.0'})}),1);
+    const card=grid.querySelector('.webrtc-found-card');
+    card.click();await until(()=>t.button('Continue'),'first comparison');t.button('Continue').click();
+    await until(()=>t.button('OK'),'denial');t.button('OK').click();
+    assert.equal(t.store.list().length,0);
+    await host.send('open-pairing');await host.send('auto approve');
+    card.click();await until(()=>t.button('Continue'),'second comparison');t.button('Continue').click();
+    await until(()=>t.store.list().length===1,'paired card');
+    assert.equal(grid.querySelectorAll('.webrtc-found-card').length,0);
+    assert.equal(t.trust().load(hello.fingerprint).host,address);
+    assert.equal(t.page.dialog.open,false);
+  }finally{await host.stop();}
+});
