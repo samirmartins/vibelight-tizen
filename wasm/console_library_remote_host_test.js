@@ -48,11 +48,37 @@ const { fixture } = require('./fixtures/console-library.cjs');
   assert.deepStrictEqual(played, [2], 'Play reaches the host with the Library\'s numeric id');
   assert.strictEqual(started.length, 0, 'the WASM launcher is not used for it');
 
+  // A disconnect during gateway authentication may arrive without an error code.
+  remote.webrtcOnly = true;
+  f.c.prepareStreamAudio = () => {};
+  const connect = remote.connect;
+  for (const failure of [Error('Gateway connection closed'), Object.assign(Error('timeout'), {unreachable:true})]) {
+    f.suspend(); f.c.isInGame = false;
+    remote.online = false;
+    remote.connect = () => Promise.reject(failure);
+    await f.c.ConsoleLibrary.open(remote); await f.flush();
+    const retries = [...f.timers].filter(([,timer]) => timer.ms === 4000);
+    assert.strictEqual(retries.length, 1, failure.message);
+    assert.strictEqual(f.node('libraryStatus').textContent, 'Checking PC...');
+    remote.connect = () => { remote.online = true; return connect(); };
+    const previous = played.length;
+    f.node('libraryPlay').click(); await f.flush();
+    assert.strictEqual(played.length, previous, 'no launch through a closed socket during the retry');
+    f.timers.delete(retries[0][0]); retries[0][1].fn(); await f.flush();
+    assert.strictEqual(played.length, previous + 1, 'one launch after reconnect');
+  }
+  remote.connect = connect;
+
   // A host that cannot be reached is looked for through its own search, not the WASM one
   f.suspend(); assert.equal(closed, 2, 'launch preserves the connection for the stream'); remote.reachable = false; f.c.isInGame = false;
   await f.c.ConsoleLibrary.open(remote); await f.flush();
   assert.strictEqual(movedSearches, 0, 'the WASM subnet search is not used');
+  const retry = [...f.timers].find(([,timer]) => timer.ms === 4000);
+  const beforeFailure = played.length; f.node('libraryPlay').click(); await f.flush();
+  assert(retry); f.timers.delete(retry[0]); retry[1].fn(); await f.flush();
+  assert.strictEqual(played.length, beforeFailure, 'a failed retry must release pending Play');
   assert.deepStrictEqual(followed, ['Pixel 8'], 'its own search is');
+  assert(![...f.timers.values()].some(t => t.ms === 4000), 'no endless retry');
 
   // The WASM PC of the fixture still works as before: it is in the list and Play reaches startGame
   f.suspend(); f.c.isInGame = false;

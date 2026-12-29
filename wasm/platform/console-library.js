@@ -784,7 +784,7 @@ var ConsoleLibrary = (function() {
         reached = true; reachState = 'online'; afterStream = false;
         if (!hostReady()) throw new Error('Sunshine is still starting.');
         if (!host.paired) throw new Error('Pair this PC from PCs to access its library.');
-        checking = false;
+        checking = host.webrtcOnly === true;
         status('PC online · Loading games...'); updateSelection();
         return host.getAppListWithCacheFlush(current);
     }).then(function(value) {
@@ -805,7 +805,7 @@ var ConsoleLibrary = (function() {
       // No response cannot distinguish a powered-off PC from a slow Sunshine,
       // firewall or network failure. Do not claim to have measured its power.
       // A gateway can still be releasing media when authentication or the first list request runs.
-      var retryGateway = returningGateway && (reached || (error && error.unreachable));
+      var retryGateway = returningGateway && (reached || !error || !error.code || error.unreachable || error.code === 'gateway-websocket');
       if (!closing && (retryGateway || (!reached && afterStream && !(error && error.unreachable)))) {
         afterStream = false;
         if (retryGateway) {
@@ -818,7 +818,8 @@ var ConsoleLibrary = (function() {
         return cached;
       }
       status(closing ? 'Previous stream is still closing. Retry shortly.' : !reached ? 'PC unavailable. Turn it on or use Wake PC, then use Refresh PC and library.' : !host.paired ? 'Pairing required · Open PCs.' : 'Games unavailable · Use Refresh PC and library.');
-      resumePendingPlay();
+      if (host.webrtcOnly) dropPendingPlay();
+      else resumePendingPlay();
       // The PC may have a new IP from the router: search the local network, then check it again.
       if (!reached && !closing && host.external === true) {
         // A gateway is found again by its own identity, not by the WASM subnet search.
@@ -930,7 +931,7 @@ var ConsoleLibrary = (function() {
     appId = id(appId); select(appId);
     if (!host.paired) { snackbarLog('Pair this PC from PCs before playing.'); return; }
     if (wakePlay || pendingPlay) return;
-    if (checking && refreshPending) {
+    if ((checking && refreshPending) || (host.webrtcOnly && retryTimer)) {
       // A check is running: wait for its answer. This click is the gesture that lets the audio start.
       prepareStreamAudio();
       pendingPlay = { appId: appId };
