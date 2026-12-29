@@ -46,3 +46,16 @@ for (const button of ['continueAddHost', 'cancelAddHost']) {
   assert.strictEqual(d.current(), 'ipAddressTextInput');
 }
 console.log('navigation_addhost_test: Down on Add PC buttons stays put in both address modes PASS');
+
+{
+  const d = dialog(true);
+  d.at('ipAddressField1');
+  for (let i = 1; i <= 4; i++) {
+    const field = d.f.el('ipAddressField' + i);
+    field.value = '42';
+    field.click = () => assert.fail('OK must not open a native selector');
+    d.view.accept();
+    assert.strictEqual(field.value, '42');
+    assert.strictEqual(d.current(), i === 4 ? 'continueAddHost' : 'ipAddressField' + (i + 1));
+  }
+}

@@ -594,6 +594,10 @@ const Views = {
     },
     accept: function() {
       const currentItem = elementId(this.view.current());
+      if (/^ipAddressField[1-4]$/.test(currentItem)) {
+        this.right();
+        return;
+      }
       // Check if the current item is the IP address text input field
       if (currentItem === 'ipAddressTextInput') {
         // Enable the text input field and set focus to it to open the virtual keyboard
