@@ -14,9 +14,10 @@ var WebRtcSession = (function() {
   ];
 
   // current: the values of the Settings screen (resolution "W:H", frame rate, bitrate in Mbps, codec, HDR, audio name).
-  function settingsFrom(current, defaults) {
+  function settingsFrom(current, defaults, deviceKind, caps) {
     var size = String(current.resolution || '').split(':');
     var options = {};
+    if (deviceKind === "android" && caps && caps.captureBounds === true) options.captureBounds = true;
     ['rumble', 'mouseByStart', 'fullRange', 'playHostAudio', 'optimizeGames', 'disableWarnings', 'sortAppsDescending', 'ipAddressFieldMode'].forEach(function(key) {
       if (typeof current[key] === 'boolean') options[key] = current[key];
     });
@@ -184,7 +185,7 @@ var WebRtcSession = (function() {
         if (typeof deps.onError === 'function') deps.onError('Not connected to this host.', null);
         return Promise.resolve({ status: 'failed', problem: null });
       }
-      var settings = settingsFrom(current, rt.Preferences.defaults);
+      var settings = settingsFrom(current, rt.Preferences.defaults, host.deviceKind, gateway.capabilities);
       // The common DOM overlay owns navigation while open. The WebRTC input
       // loop only opens/toggles it, and sends no controller input while masked.
       var overlay = {

@@ -88,7 +88,7 @@
     frameDetails: false
   });
   var key = "vibelight.webrtc.preferences.v1";
-  var supportedKeys = [...Object.keys(defaults), "refreshRateX100"];
+  var supportedKeys = [...Object.keys(defaults), "refreshRateX100", "captureBounds"];
   var supported = (value2) => value2 && Object.keys(value2).every((name) => supportedKeys.includes(name));
   function valid(value2) {
     return value2 && [[854, 480], [1280, 720], [1920, 1080], [2560, 1440], [3840, 2160]].some(([w, h]) => value2.width === w && value2.height === h) && [30, 60].includes(value2.fps) && ["h264", "hevc", "av1"].includes(value2.codec) && Number.isInteger(value2.bitrateKbps) && value2.bitrateKbps >= 500 && value2.bitrateKbps <= 2e5 && [2, 6, 8].includes(value2.audioChannels) && [
@@ -158,6 +158,7 @@
       video: {
         width: value2.width,
         height: value2.height,
+        ...value2.captureBounds === true ? { captureBounds: true } : {},
         fps: value2.fps,
         codec: value2.codec,
         bitrateKbps: value2.bitrateKbps,
@@ -1690,8 +1691,11 @@
     }
     if (offer) {
       const { width: w, height: h, fps } = settings;
-      const image = `a=imageattr:${selected.id} send [x=[${w}:${w}],y=[${h}:${h}],fps=[${fps}:${fps}]]`;
-      if (video.lines.filter((line) => line === image).length !== 1) throw new Error("Missing Samsung video mode definition");
+      const images = video.lines.filter((line) => line.startsWith("a=imageattr:"));
+      const range = images.length === 1 && /^a=imageattr:(\d+) send \[x=\[(\d+):(\d+)\],y=\[(\d+):(\d+)\],fps=\[(\d+):(\d+)\]\]$/.exec(images[0]);
+      const validMin = (min, max) => +min === max || settings.captureBounds === true && +min > 0 && +min < max;
+      if (!range || range[1] !== selected.id || !validMin(range[2], w) || +range[3] !== w || !validMin(range[4], h) || +range[5] !== h || +range[6] !== fps || +range[7] !== fps)
+        throw new Error("Missing Samsung video mode definition");
     }
     if (settings.audioChannels === 2) {
       const selected2 = codec(audio, "opus/48000/2");

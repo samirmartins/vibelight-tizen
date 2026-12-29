@@ -6,7 +6,7 @@ export const defaults = Object.freeze({width:1920,height:1080,fps:60,codec:'hevc
   fullRange:false,playHostAudio:false,optimizeGames:true,
   ipAddressFieldMode:false,sortAppsDescending:false,disableWarnings:false,frameDetails:false});
 const key = 'vibelight.webrtc.preferences.v1';
-const supportedKeys=[...Object.keys(defaults),'refreshRateX100'];
+const supportedKeys=[...Object.keys(defaults),'refreshRateX100','captureBounds'];
 const supported=value=>value&&Object.keys(value).every(name=>supportedKeys.includes(name));
 function valid(value) {
   return value && [[854,480],[1280,720],[1920,1080],[2560,1440],[3840,2160]]
@@ -52,6 +52,7 @@ export function streamRequest(appId,value) {
   if(rate!==undefined&&(!Number.isInteger(rate)||rate<2000||rate>24000))throw new Error('Invalid stream request');
   return {version:1,type:'start-session',appId,optimizeGames:value.optimizeGames,
     video:{width:value.width,height:value.height,
+    ...(value.captureBounds===true?{captureBounds:true}:{}),
     fps:value.fps,codec:value.codec,bitrateKbps:value.bitrateKbps,hdr:value.hdr,fullRange:value.fullRange,
     ...(rate===undefined?{}:{refreshRateX100:rate})},
     audio:{channels:value.audioChannels,playHostAudio:value.playHostAudio}};

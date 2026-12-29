@@ -38,8 +38,12 @@ export function verifyMediaSdp(sdp,settings,{offer=false}={}) {
   }
   if(offer) {
     const {width:w,height:h,fps}=settings;
-    const image=`a=imageattr:${selected.id} send [x=[${w}:${w}],y=[${h}:${h}],fps=[${fps}:${fps}]]`;
-    if(video.lines.filter(line=>line===image).length!==1)throw new Error('Missing Samsung video mode definition');
+    const images=video.lines.filter(line=>line.startsWith('a=imageattr:'));
+    const range=images.length===1&&/^a=imageattr:(\d+) send \[x=\[(\d+):(\d+)\],y=\[(\d+):(\d+)\],fps=\[(\d+):(\d+)\]\]$/.exec(images[0]);
+    const validMin=(min,max)=>+min===max||(settings.captureBounds===true&&+min>0&&+min<max);
+    if(!range||range[1]!==selected.id||!validMin(range[2],w)||+range[3]!==w||
+        !validMin(range[4],h)||+range[5]!==h||+range[6]!==fps||+range[7]!==fps)
+      throw new Error('Missing Samsung video mode definition');
   }
   if(settings.audioChannels===2) {
     const selected=codec(audio,'opus/48000/2');

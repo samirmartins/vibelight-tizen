@@ -308,3 +308,19 @@ test('a PC check can limit only the time to reach the gateway (WASM 4.0.8: 3 s)'
   other.connect(fixture).catch(()=>{});
   assert.equal('reachMs' in plain.calls[0].payload,false,'an ordinary connect has no reach limit');
 });
+
+test('only negotiated Android offers accept capture ranges within the selected mode',async()=>{
+  const ranged=offer.sdp.replace('1920:1920','480:1920').replace('1080:1080','864:1080');
+  const attempt=async(sdp,enabled)=>{
+    const {result}=media();
+    result.prepare({...defaults,codec:'h264',captureBounds:enabled});
+    await result.offer({...offer,sdp});
+  };
+  await assert.rejects(attempt(ranged,false),/Samsung/);
+  await attempt(ranged,true);
+  await attempt(offer.sdp,true);
+  for(const invalid of ['0:1920','1921:1920','480:1921'])await assert.rejects(attempt(ranged.replace('480:1920',invalid),true),/Samsung/);
+  for(const invalid of [ranged.replace('60:60','30:60'),ranged.replace('imageattr:96','imageattr:97'),
+    ranged.replace('m=audio','a=imageattr:96 send [x=[480:1920],y=[864:1080],fps=[60:60]]\r\nm=audio')])
+    await assert.rejects(attempt(invalid,true),/Samsung/);
+});

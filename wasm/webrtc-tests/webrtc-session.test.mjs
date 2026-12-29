@@ -199,3 +199,11 @@ test('Android capabilities reject out-of-profile quality settings and disclose t
   assert.match(S.androidPlan({...current,hdr:true},caps,defaults).problem,/HDR/);
   assert.match(S.androidPlan({...current,codec:'AV1'},caps,defaults).problem,/codec/i);
 });
+
+test('only a capable Android host receives the capture bounds flag',()=>{
+  const {context}=loadTv({scripts:SCRIPTS}),rt=context.VibeLightWebRtc;
+  for(const [kind,cap,expected] of [['pc',true,undefined],['android',undefined,undefined],['android',true,true]]){
+    const settings=context.WebRtcSession.settingsFrom(UI,rt.Preferences.defaults,kind,{captureBounds:cap});
+    assert.equal(rt.Preferences.streamRequest('7',settings).video.captureBounds,expected);
+  }
+});
