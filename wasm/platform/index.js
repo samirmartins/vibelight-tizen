@@ -703,6 +703,25 @@ function cancelPcSearchCard() {
   return true;
 }
 
+// Keep the original 1.5 s dual-mode detection window for a responding Sunshine PC.
+// Without a WASM response, let the gateway use its full connection timeout.
+async function probeAddHostGateway(address, port, wasmAttempt, attempt) {
+  if (typeof WebRtcBridge === 'undefined' || !WebRtcBridge.enabled()) return null;
+  var gateway = WebRtcBridge.probeForAddHost(address, port, attempt);
+  var timer;
+  var grace = new Promise(function(resolve) { timer = setTimeout(resolve, 1500); });
+  var fallback = Promise.all([wasmAttempt, grace]).then(function(results) {
+    return results[0] ? null : gateway;
+  });
+  try {
+    var result = await Promise.race([gateway, fallback]);
+    if (!result && attempt.cancel) attempt.cancel();
+    return result;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // If the `Add Host +` is selected on the host grid, then show the 
 // Add Host dialog to enter the connection details for the host PC
 function addHostDialog() {
@@ -728,7 +747,7 @@ function addHostDialog() {
   $('#cancelAddHost').on('click', function() {
     if (closed) return;
     closed = true;
-    if (attempt.cancel) attempt.cancel();
+    if (attempt.cancel) { attempt.cancel(); attempt.cancel = null; }
     console.log('%c[index.js, addHostDialog]', 'color: green;', 'Closing app dialog and returning.');
     addHostOverlay.style.display = 'none';
     addHostDialog.close();
@@ -824,8 +843,7 @@ function addHostDialog() {
       };
       var wasmAttempt = _nvhttpHost.refreshServerInfoAtAddress(parsedHostInput.addr).then(function() { return true; }, function() { return false; });
       var rtcPort = parsedHostInput.port && parsedHostInput.port !== 47989 ? parsedHostInput.port : 8000;
-      var rtc = typeof WebRtcBridge !== 'undefined' && WebRtcBridge.enabled()
-        ? await WebRtcBridge.probeForAddHost(parsedHostInput.addr, rtcPort, attempt) : null;
+      var rtc = await probeAddHostGateway(parsedHostInput.addr, rtcPort, wasmAttempt, attempt);
       // A phone cannot offer a Sunshine library. Do not wait for its HTTP timeout.
       var wasmOk = rtc && rtc.deviceKind === 'android' ? false : await wasmAttempt;
       if (closed) return;

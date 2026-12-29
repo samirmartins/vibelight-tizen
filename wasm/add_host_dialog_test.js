@@ -36,9 +36,9 @@ for (const field of Object.values(fields)) {
   assert.strictEqual(field.options.filter(o => o.selected).length, 1);
 }
 
-async function retryPairing() {
-  let stopped=0;
-  const handlers = {}, pending = [], routes = [];
+function hostFixture() {
+  const handlers = {}, pending = [], routes = [], timers = new Map();
+  let stopped=0, timerId=0;
   const button = {off() {}, on(_, cb) { handlers[this.id] = cb; },
     prop(name) { return name === 'checked' ? true : this; },
     addClass() { return this; }, removeClass() { return this; }, val() { return ['192','0','2','10'][Number(this.id.slice(-1)) - 1]; }};
@@ -46,10 +46,12 @@ async function retryPairing() {
   const context = load({
     document: {querySelector: () => modal, activeElement: {blur() {}}},
     Navigation: {push() {}, pop() {}}, Views: {}, myUniqueid: 'tv',
-    $: id => ({...button, id}), setTimeout() {}, snackbarLogLong() {},
+    $: id => ({...button, id}), snackbarLogLong() {}, snackbarLog() {},
+    setTimeout(fn,ms){timers.set(++timerId,{fn,ms});return timerId;},
+    clearTimeout(id){timers.delete(id);},
     updateIpAddressInputValidationState() {}, initIpAddressFields() {},
     NvHTTP: function() { this.refreshServerInfoAtAddress = () => Promise.reject(new Error('offline')); },
-    stopSubnetScanner(){stopped++;}, clearTimeout(){},
+    stopSubnetScanner(){stopped++;},
     WebRtcBridge: {
       enabled: () => true,
       probeForAddHost: () => new Promise(resolve => pending.push(resolve)),
@@ -60,6 +62,11 @@ async function retryPairing() {
   const flush = () => new Promise(resolve => setImmediate(resolve));
   context.addHostDialog();
   assert.equal(stopped,1);
+  return {context,submit,flush,timers,pending,routes,handlers};
+}
+
+async function retryPairing() {
+  const {context,submit,flush,pending,routes,handlers}=hostFixture();
   const probe=context.WebRtcBridge.probeForAddHost;
   context.WebRtcBridge.probeForAddHost=()=>{throw Error('failed initialization');};
   submit(); await flush();
@@ -74,4 +81,38 @@ async function retryPairing() {
   submit(); pending.shift()({}); await flush();
   assert.deepStrictEqual(routes, ['192.0.2.10']);
 }
-retryPairing().then(() => console.log('add_host_dialog_test: defaults, octets, cancellation and retry PASS')).catch(error => { console.error(error); process.exitCode = 1; });
+async function pairingDeadlines() {
+  for (const mode of ['wasm','slow-wasm','dual','android','cancel']) {
+    const {context,submit,flush,timers,handlers}=hostFixture();
+    const routes=[];
+    let reply,wasm,cancelled=0;
+    context.NvHTTP=function(){this.refreshServerInfoAtAddress=()=>new Promise(resolve=>{wasm=resolve;});};
+    context.pairingDialog=()=>routes.push('wasm');
+    context.WebRtcBridge.probeForAddHost=(_,port,attempt)=>new Promise(resolve=>{
+      assert.equal(port,8000);
+      reply=resolve;
+      attempt.cancel=()=>{cancelled++;resolve(null);};
+    });
+    context.WebRtcBridge.routeAddHost=async opts=>routes.push(opts.wasmOk?'dual':opts.rtc.deviceKind);
+    submit();
+    if(mode!=='slow-wasm' && mode!=='android') wasm();
+    await flush();
+    if(mode==='dual') reply({deviceKind:'pc'});
+    else if(mode==='cancel') handlers['#cancelAddHost']();
+    else {
+      assert.deepStrictEqual(routes,[]);
+      for(const [id,timer] of timers)if(timer.ms===1500){timers.delete(id);timer.fn();}
+      await flush();
+      if(mode==='slow-wasm'){assert.equal(cancelled,0);wasm();}
+      if(mode==='android'){assert.equal(cancelled,0);reply({deviceKind:'android'});}
+    }
+    await flush();
+    assert.deepStrictEqual(routes,mode==='cancel'?[]:[mode==='slow-wasm'?'wasm':mode],mode);
+    assert.equal(cancelled,['wasm','slow-wasm','cancel'].includes(mode)?1:0);
+    assert(![...timers.values()].some(t=>t.ms===1500),'release the optional WebRTC deadline');
+    reply({deviceKind:'pc'});
+    await flush();
+    assert.equal(routes.length,mode==='cancel'?0:1,'ignore late responses');
+  }
+}
+retryPairing().then(pairingDeadlines).then(() => console.log('add_host_dialog_test: defaults, octets, cancellation and retry PASS')).catch(error => { console.error(error); process.exitCode = 1; });
