@@ -9,7 +9,6 @@ import android.provider.Settings
 import com.vibelight.host.R
 import com.vibelight.host.core.GatewayEndpoint
 import com.vibelight.host.core.HostIdentity
-import com.vibelight.host.core.MediaEngine
 import com.vibelight.host.core.PairingApprover
 import com.vibelight.host.core.PairingOutcome
 import com.vibelight.host.core.PairingScreen
@@ -92,7 +91,10 @@ class HostRuntime private constructor(private val app: Context) {
 
     lateinit var catalog: AndroidAppCatalog; private set
     private var endpoint: GatewayEndpoint? = null
-    private var mediaEngine: MediaEngine? = null
+    private var mediaEngine: AndroidMediaEngine? = null
+    var timingEnabled: Boolean
+        get() = mediaEngine?.timingEnabled == true
+        set(value) { mediaEngine?.timingEnabled = value }
     private var server: WebSocketServer? = null
     private var screenVisible = false
     private var pairingExpiry: ScheduledFuture<*>? = null

@@ -68,4 +68,16 @@ class StreamHealthTest {
     }
 
     @Test fun anUnknownRoundTripIsNotPoor() { val r = Rig(); r.second(); repeat(6) { r.second(rtt = null) }; assertTrue(r.quality.isEmpty()) }
+
+    @Test fun localSenderTimingSkipsMissingIdleAndResetIntervals() {
+        val timing = SenderTiming()
+        assertEquals(null, timing.sample(10, 0.1))
+        assertEquals(3.0, timing.sample(20, 0.13)!!, 0.001)
+        assertEquals(null, timing.sample(20, 0.13))
+        assertEquals(null, timing.sample(1, 0.001))
+        assertEquals(null, timing.sample(4, null))
+        assertEquals(null, timing.sample(5, 0.02))
+        assertEquals(null, timing.sample(7, 0.01))
+        assertEquals(0.0, timing.sample(9, 0.01)!!, 0.001)
+    }
 }

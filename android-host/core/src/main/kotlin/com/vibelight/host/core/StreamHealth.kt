@@ -55,3 +55,19 @@ class StreamHealth(
         const val RTT_POOR_MS = 150.0
     }
 }
+
+/** Per-session local diagnostic. A missing counter breaks the interval, not the stream. */
+class SenderTiming {
+    private var lastPackets = 0L
+    private var lastDelay: Double? = null
+
+    fun sample(packets: Long, delaySeconds: Double?): Double? {
+        val previous = lastDelay
+        val count = packets - lastPackets
+        lastPackets = packets
+        lastDelay = delaySeconds?.takeIf { it.isFinite() && it >= 0 }
+        val current = lastDelay ?: return null
+        if (previous == null || count <= 0 || current < previous) return null
+        return (current - previous) * 1000 / count
+    }
+}

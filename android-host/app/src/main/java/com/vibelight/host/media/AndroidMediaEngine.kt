@@ -16,6 +16,7 @@ import com.vibelight.host.core.PcmRing
 import com.vibelight.host.core.ProjectionGate
 import com.vibelight.host.core.SdpException
 import com.vibelight.host.core.SdpMunger
+import com.vibelight.host.core.SenderTiming
 import com.vibelight.host.core.StreamHealth
 import com.vibelight.host.core.StreamSettings
 import com.vibelight.host.core.VideoWatchdog
@@ -78,6 +79,7 @@ class AndroidMediaEngine(
         @Volatile var captureStarted = false
         @Volatile var nudging = false
         @Volatile var released = false
+        @Volatile var timing: SenderTiming? = null
         var polls = 0
         var controlChannel: DataChannel? = null
         var gamepadChannel: DataChannel? = null
@@ -228,17 +230,28 @@ class AndroidMediaEngine(
         }
     }
 
+    var timingEnabled: Boolean
+        get() = synchronized(lock) { running?.timing != null }
+        set(value) = synchronized(lock) { running?.timing = if (value) SenderTiming() else null }
+
     private fun poll(state: Running) {
         val health = state.health ?: return
         val sink = state.sink ?: return
         try {
             state.peer.getStats { report ->
+                val timing = state.timing
+                var sendDelay: Double? = null
+                var framesSent: Long? = null
                 var frames = 0L; var encodeSeconds = 0.0; var sent = 0L; var lost = 0L; var roundTripMs: Double? = null
                 var captured = 0L; var bytes = 0L; var pli = 0L; var width = 0; var height = 0; var encoder: String? = null
                 for (stat in report.statsMap.values) {
                     val members = stat.members
                     val video = members["kind"] == "video" || members["mediaType"] == "video"
                     if (stat.type == "outbound-rtp" && video) {
+                        if (timing != null) {
+                            sendDelay = (members["totalPacketSendDelay"] as? Number)?.toDouble()
+                            framesSent = (members["framesSent"] as? Number)?.toLong()
+                        }
                         frames = (members["framesEncoded"] as? Number)?.toLong() ?: 0; encodeSeconds = (members["totalEncodeTime"] as? Number)?.toDouble() ?: 0.0
                         sent = (members["packetsSent"] as? Number)?.toLong() ?: 0
                         bytes = (members["bytesSent"] as? Number)?.toLong() ?: 0; pli = (members["pliCount"] as? Number)?.toLong() ?: 0
@@ -253,7 +266,14 @@ class AndroidMediaEngine(
                 health.sample(StreamHealth.Sample(frames, encodeSeconds, sent, lost, roundTripMs))
                 val watchdog = state.watchdog ?: return@getStats
                 val sample = VideoWatchdog.Sample(SystemClock.elapsedRealtime(), captured, frames, bytes, pli, width, height, encoder)
-                if (++state.polls % 5 == 1) log(watchdog.describe(sample))
+                val waitMs = timing?.sample(sent, sendDelay)
+                if (++state.polls % 5 == 1) {
+                    log(watchdog.describe(sample))
+                    if (timing != null && state.timing === timing && !state.released) {
+                        val wait = waitMs?.let { "%.2f".format(java.util.Locale.ROOT, it) } ?: "--"
+                        log("Video frames sent: ${framesSent ?: "--"}, RTP send wait: $wait ms/packet")
+                    }
+                }
                 when (val action = watchdog.sample(sample)) {
                     is VideoWatchdog.Action.Nudge -> { log("The screen is made to draw a frame: ${action.why}. ${watchdog.describe(sample)}"); nudge(state) }
                     is VideoWatchdog.Action.Fail -> { log("${action.message} ${watchdog.describe(sample)}"); sink.failed(action.message) }

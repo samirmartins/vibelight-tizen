@@ -227,6 +227,12 @@ class MainActivity : AppCompatActivity() {
         status.addView(ui.button(getString(if (running) R.string.btn_stop else R.string.btn_start), if (running) Ui.Style.SECONDARY else Ui.Style.PRIMARY) {
             if (runtime.running) stopHost() else startHost()
         })
+        if (streaming) status.addView(CheckBox(this).apply {
+            text = getString(R.string.sender_timing)
+            setTextColor(ui.color(ui.palette.text))
+            isChecked = runtime.timingEnabled
+            setOnCheckedChangeListener { _, checked -> runtime.timingEnabled = checked }
+        })
         body.addView(status)
 
         val trace = runtime.prefs.startTrace
