@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {engineSummary,playoutExtensionNegotiated,validMediaFacts,describeMediaFacts} from '../platform/webrtc/src/media-facts.mjs';
 
 const tizenAgent='Mozilla/5.0 (SMART-TV; LINUX; Tizen 9.0) AppleWebKit/537.36 (KHTML, like Gecko) 120.0.6099.5/9.0 TV Safari/537.36';
-const chromeAgent='Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36';
+const chromeAgent='Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.8123.100 Safari/537.36';
 
 test('the engine and the Tizen version are read from the user agent, and an unknown engine says so',()=>{
   assert.deepEqual(engineSummary(chromeAgent),{engine:'Chromium 156',tizen:null});
