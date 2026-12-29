@@ -59,3 +59,32 @@ console.log('navigation_addhost_test: Down on Add PC buttons stays put in both a
     assert.strictEqual(d.current(), i === 4 ? 'continueAddHost' : 'ipAddressField' + (i + 1));
   }
 }
+
+// Exercise the actual remote handler across consecutive modal visits.
+{
+  const f = load({tvKey:{KEY_ENTER:13, KEY_UP:38, KEY_RIGHT:39}});
+  require('vm').runInContext(require('fs').readFileSync(__dirname+'/platform/remote_controller.js','utf8'),f.c);
+  const nav=f.c.Navigation, remote=(keyCode,repeat=false)=>{
+    let blocked=false;
+    f.c.remoteControllerHandler({keyCode,repeat,cancelable:true,preventDefault(){blocked=true;}});
+    assert(blocked);
+  };
+  f.el('ipAddressFieldModeSwitch').checked=true;
+  for(let i=1;i<=4;i++) Object.assign(f.el('ipAddressField'+i),{tagName:'SELECT',value:'11'});
+  nav.start(); nav.push({enter(){},leave(){}}); nav.push(f.views.AddHostDialog);
+  f.el('ipAddressField1').focus(); remote(38);
+  assert.equal(f.el('ipAddressField1').value,12);
+  for(let i=1;i<=4;i++) remote(13);
+  remote(13,true);
+  assert(!f.log.includes('click:continueAddHost'));
+  nav.pop(); nav.push(f.views.AddHostDialog);
+  assert.equal(nav.current().view.current(),'ipAddressField1');
+  nav.pop();
+  let buttons=['dualPairContinue','dualPairCancel'];
+  f.c.document.querySelectorAll=()=>buttons.map(f.el);
+  nav.push(f.views.DualPairingDialog); remote(39); remote(13);
+  assert.equal(f.log.at(-1),'click:dualPairCancel');
+  nav.pop(); nav.push(f.views.DualPairingDialog);
+  f.el('dualPairContinue').focus(); remote(13);
+  assert.equal(f.log.at(-1),'click:dualPairContinue');
+}

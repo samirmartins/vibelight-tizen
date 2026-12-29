@@ -633,7 +633,8 @@ const Views = {
         blurElement(currentItem);
       }
     },
-    enter: function() {
+    enter: function(opening) {
+      if (opening) this.view.reset();
       mark(this.view.current());
       setTimeout(() => { if (Navigation.isCurrent(this)) focusElement(this.view.current()); }, 100);
     },
@@ -758,7 +759,8 @@ const Views = {
     press: function() {
       focusElement(this.view.current());
     },
-    enter: function() {
+    enter: function(opening) {
+      if (opening) this.view.reset();
       mark(this.view.current());
       setTimeout(() => { if (Navigation.isCurrent(this)) focusElement(this.view.current()); }, 100);
     },
@@ -1671,7 +1673,7 @@ const Navigation = (function() {
         view.hostname = hostname;
       }
       viewStack.push(view);
-      get().enter();
+      get().enter(true);
     }
 
     function change(view) {

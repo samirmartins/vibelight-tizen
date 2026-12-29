@@ -104,6 +104,8 @@ var WebRtcBridge = (function() {
       try { d.dialog.showModal(); } catch (e) {}
       if (typeof Navigation !== 'undefined' && typeof Views !== 'undefined' && Views.DualPairingDialog) Navigation.push(Views.DualPairingDialog);
     }
+    // The remote uses the list index, even when DOM focus moves to a new button.
+    if (typeof Views !== 'undefined' && Views.DualPairingDialog && Views.DualPairingDialog.view) Views.DualPairingDialog.view.reset();
     var first = d.actions.querySelector('button');
     if (first && typeof first.focus === 'function') first.focus();
     return true;

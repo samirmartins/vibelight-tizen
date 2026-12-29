@@ -30,6 +30,13 @@ function remoteControllerHandler(e) {
     return;
   }
 
+  const pairingDialog = typeof Views !== 'undefined' && Navigation.isCurrent &&
+    (Navigation.isCurrent(Views.AddHostDialog) || Navigation.isCurrent(Views.DualPairingDialog));
+  const numeric = pairingDialog && Navigation.isCurrent(Views.AddHostDialog) &&
+    document.getElementById('ipAddressFieldModeSwitch').checked;
+  if (numeric && e.cancelable && [tvKey.KEY_UP, tvKey.KEY_DOWN, tvKey.KEY_LEFT, tvKey.KEY_RIGHT].includes(keyCode)) {
+    e.preventDefault();
+  }
   switch (keyCode) {
     case tvKey.KEY_UP:
       // Navigate in the up direction
@@ -55,6 +62,10 @@ function remoteControllerHandler(e) {
     case tvKey.KEY_REMOTE_ENTER:
       // Select the current item. The app has acted, so the browser must not also click
       // whatever holds focus after the handler (double activation).
+      if (pairingDialog && (numeric || !remoteFocusIsEditable())) {
+        if (e.cancelable) e.preventDefault();
+        if (e.repeat) return;
+      }
       Navigation.accept();
       if (e.cancelable && !remoteFocusIsEditable()) e.preventDefault();
       break;
