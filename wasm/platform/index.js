@@ -670,6 +670,7 @@ function cancelPcSearchCard() {
 // If the `Add Host +` is selected on the host grid, then show the 
 // Add Host dialog to enter the connection details for the host PC
 function addHostDialog() {
+  var closed = false, pending = false;
   // Find the existing overlay and dialog elements
   var addHostOverlay = document.querySelector('#addHostDialogOverlay');
   var addHostDialog = document.querySelector('#addHostDialog');
@@ -687,6 +688,8 @@ function addHostDialog() {
   // Cancel the operation if the Cancel button is pressed
   $('#cancelAddHost').off('click');
   $('#cancelAddHost').on('click', function() {
+    if (closed) return;
+    closed = true;
     console.log('%c[index.js, addHostDialog]', 'color: green;', 'Closing app dialog and returning.');
     addHostOverlay.style.display = 'none';
     addHostDialog.close();
@@ -703,6 +706,7 @@ function addHostDialog() {
   // Send a connection request if the Continue button is pressed
   $('#continueAddHost').off('click');
   $('#continueAddHost').on('click', function() {
+    if (pending || closed) return;
     console.log('%c[index.js, addHostDialog]', 'color: gray;', 'Operation recorded; private details omitted.');
     // Get the IP address value from the input field or select fields
     var inputHost;
@@ -728,22 +732,14 @@ function addHostDialog() {
       snackbarLog(parsedHostInput.error);
       return;
     }
-    // Disable the Continue button to prevent multiple connection requests
-    setTimeout(() => {
-      // Add disabled state after 2 seconds
-      $('#continueAddHost').addClass('mdl-button--disabled').prop('disabled', true);
-      Navigation.switch();
-      // Re-enable the Continue button after 12 seconds
-      setTimeout(() => {
-        $('#continueAddHost').removeClass('mdl-button--disabled').prop('disabled', false);
-        Navigation.switch();
-      }, 12000);
-    }, 2000);
+    pending = true;
+    $('#continueAddHost').addClass('mdl-button--disabled').prop('disabled', true);
     // Send a connection request to the Host object based on the given IP address
     var _nvhttpHost = new NvHTTP(parsedHostInput.addr, myUniqueid, parsedHostInput.addr);
     _nvhttpHost.httpPort = parsedHostInput.port;
     console.log('%c[index.js, addHostDialog]', 'color: gray;', 'Operation recorded; private details omitted.');
     var closeAddHostDialog = function() {
+      closed = true;
       console.log('%c[index.js, addHostDialog]', 'color: green;', 'Closing app dialog and returning.');
       addHostOverlay.style.display = 'none';
       addHostDialog.close();
@@ -789,6 +785,7 @@ function addHostDialog() {
     var rtcPort = parsedHostInput.port && parsedHostInput.port !== 47989 ? parsedHostInput.port : 8000;
     var webRtcAttempt = (typeof WebRtcBridge !== 'undefined' && WebRtcBridge.enabled()) ? WebRtcBridge.probeForAddHost(parsedHostInput.addr, rtcPort) : Promise.resolve(null);
     Promise.all([wasmAttempt, webRtcAttempt]).then(function(results) {
+      if (closed) return;
       var wasm = results[0], rtc = results[1];
       if (!rtc && wasm.ok) {
         // Close the dialog if the user has provided the IP address
@@ -798,10 +795,12 @@ function addHostDialog() {
       } else if (!rtc) {
         console.error('%c[index.js, addHostDialog]', 'color: gray;', 'Operation failed; private details omitted.'); // Logging both object (for console) and toString-ed obj
         snackbarLogLong('Failed to connect to ' + (_nvhttpHost.hostname || 'the host') + '. Ensure Sunshine is running on your PC or GameStream is enabled in GeForce Experience.');
-        resetAddHostDialog();
+        pending = false;
+        $('#continueAddHost').removeClass('mdl-button--disabled').prop('disabled', false);
       } else {
         // A WebRTC host answered: pairing continues in the selector or straight in the WebRTC dialog.
         closeAddHostDialog();
+        resetAddHostDialog();
         WebRtcBridge.routeAddHost({
           address: parsedHostInput.addr, wasmOk: wasm.ok, rtc: rtc,
           startWasm: function() {
@@ -809,7 +808,7 @@ function addHostDialog() {
               pairWasmHost({ paired: function(host) { resolve(host); }, failed: function() { resolve(null); } });
             });
           }
-        }).then(resetAddHostDialog, resetAddHostDialog);
+        });
       }
     });
   });

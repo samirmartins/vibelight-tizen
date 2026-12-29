@@ -43,3 +43,37 @@ for (const field of Object.values(fields)) {
   assert.strictEqual(field.options.length, 256);
   assert.strictEqual(field.options.filter(o => o.selected).length, 1);
 }
+
+async function retryPairing() {
+  const handlers = {}, pending = [], routes = [];
+  const button = {off() {}, on(_, cb) { handlers[this.id] = cb; },
+    prop(name) { return name === 'checked' ? true : this; },
+    addClass() { return this; }, removeClass() { return this; }, val() { return '10'; }};
+  const modal = {style: {}, showModal() {}, close() {}};
+  const context = {
+    document: {querySelector: () => modal, activeElement: {blur() {}}},
+    Navigation: {push() {}, pop() {}}, Views: {}, myUniqueid: 'tv',
+    $: id => ({...button, id}), setTimeout() {}, snackbarLogLong() {},
+    updateIpAddressInputValidationState() {}, initIpAddressFields() {},
+    NvHTTP: function() { this.refreshServerInfoAtAddress = () => Promise.reject(new Error('offline')); },
+    WebRtcBridge: {
+      enabled: () => true,
+      probeForAddHost: () => new Promise(resolve => pending.push(resolve)),
+      routeAddHost: async opts => routes.push(opts.address)
+    }
+  };
+  vm.runInNewContext(section('function addHostDialog()', '// Show the Pairing dialog'), context);
+  const submit = () => handlers['#continueAddHost']();
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  context.addHostDialog();
+  submit(); submit();
+  assert.strictEqual(pending.length, 1, 'only one probe per attempt');
+  handlers['#cancelAddHost']();
+  context.addHostDialog();
+  pending.shift()({}); await flush();
+  assert.deepStrictEqual(routes, [], 'ignore late probe after cancel');
+  submit(); pending.shift()(null); await flush();
+  submit(); pending.shift()({}); await flush();
+  assert.deepStrictEqual(routes, ['10.10.10.10']);
+}
+retryPairing().catch(error => { console.error(error); process.exitCode = 1; });

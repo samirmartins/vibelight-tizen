@@ -70,7 +70,7 @@ function makeJq(sel) {
       return (dataStore[key] && dataStore[key].val) || '30';
     },
     is(s) { return s === ':checked' ? true : false; },
-    prop() { return q; },
+    prop(name) { return key === '#ipAddressFieldModeSwitch' && name === 'checked' ? false : q; },
     text(v) { return v !== undefined ? q : (n._txt || n.textContent || '1080p'); },
     html() { return q; },
     css() { return q; },
@@ -516,11 +516,12 @@ for (const key of ['#continueAddHost', '#cancelAddHost', '#cancelPairing', '#con
   // Exercise addHostDialog: cancel, invalid input, WASM-only success (new & existing host), WASM failure, and WebRTC dual route
   app.addHostDialog();
   const cancelAdd = jqHandlers.get('#cancelAddHost|click');
-  const contAdd = jqHandlers.get('#continueAddHost|click');
+  const contAdd = () => jqHandlers.get('#continueAddHost|click')();
   assert(typeof cancelAdd === 'function' && typeof contAdd === 'function');
   cancelAdd();
 
   // Invalid input
+  app.addHostDialog();
   dataStore['#ipAddressTextInput'] = { val: 'bad host name' };
   contAdd();
 
@@ -532,12 +533,14 @@ for (const key of ['#continueAddHost', '#cancelAddHost', '#cancelPairing', '#con
   await new Promise(r => setTimeout(r, 20));
 
   // Valid WASM-only existing host
+  app.addHostDialog();
   app.hosts['uid-192.168.1.77'] = new app.NvHTTP('192.168.1.77', 'u', '192.168.1.77');
   app.hosts['uid-192.168.1.77'].paired = true;
   contAdd();
   await new Promise(r => setTimeout(r, 20));
 
   // WASM failure without WebRTC
+  app.addHostDialog();
   app._nvRefreshFail = true;
   contAdd();
   await new Promise(r => setTimeout(r, 20));
