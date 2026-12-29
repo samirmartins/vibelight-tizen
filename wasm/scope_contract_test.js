@@ -34,10 +34,10 @@ assert.deepStrictEqual(frozen.differences(recorded, frozen.compute(bumped)), [],
 const flags = name => name === 'CMakeLists.txt' ? Buffer.from(cmake.replace('cmake_minimum_required', '# edit\ncmake_minimum_required')) : read(name);
 assert.deepStrictEqual(frozen.differences(recorded, frozen.compute(flags)), ['changed CMakeLists.txt']);
 
-// Installation identity: updates over an existing install keep pairing and preferences.
+// Keep the Normal widget identity introduced in v5.0.2 stable for future updates.
 const config = fs.readFileSync('res/config.xml', 'utf8');
-assert(config.includes('id="http://samsung.tv/MoonlightWasm"'), 'widget id');
-assert(config.includes('<tizen:application id="MoonLightS.MoonlightWasm" package="MoonLightS"'), 'application id and package');
+assert(config.includes('id="https://vibelight.samirmartins.com.br/tizen"'), 'widget id');
+assert(config.includes('<tizen:application id="VibeLightT.VibeLight" package="VibeLightT"'), 'application id and package');
 assert(config.includes('<name>VibeLight</name>'), 'application name');
 console.log('scope_contract_test: ' + files.length + ' files and ' + Object.keys(recorded.trees).length +
   ' vendored trees frozen; new native files covered; tamper, tree and CMake-version controls; installation identity OK');
