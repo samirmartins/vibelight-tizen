@@ -3,7 +3,7 @@
 // shows it and keeps the host list. Strictly lazy: loading it creates no sockets, timers, workers or peer connections.
 var WebRtcBridge = (function() {
   'use strict';
-  var PROBE_MS = 1500;
+  var PROBE_MS = 10000;
   var flow = null;
   var cachedTrust = null;
   var viewOpen = false;
@@ -205,20 +205,22 @@ var WebRtcBridge = (function() {
 
   // ---- finding out whether an address also speaks WebRTC ------------------------------------------------------------
 
-  // Never throws and never waits longer than PROBE_MS: a host without a gateway is simply "no WebRTC". Only private
+  // A refused gateway must still allow WASM pairing. Only private
   // addresses are probed (the engine refuses the rest).
-  function probeForAddHost(address, port) {
+  function probeForAddHost(address, port, attempt) {
     var rt = runtime();
     if (!rt || !address) return Promise.resolve(null);
     var target = Number(port) > 0 && Number(port) <= 65535 ? Number(port) : 8000;
     var network = new rt.NativeWebSocket.NativeWebSocketNetwork();
+    if (attempt) attempt.cancel = function() { network.close(); };
     return network.request('probe', { host: String(address), port: target }, PROBE_MS).then(function(hello) {
       return { address: String(address), port: target, fingerprint: hello.fingerprint, deviceKind: hello.deviceKind === 'android' ? 'android' : 'pc', name: hello.name || null };
-    }, function() {
+    }, function(error) {
+      if (attempt) attempt.error = errorText(error && error.code || 'gateway-unreachable');
       return null;
-    }).then(function(result) {
-      try { network.close(); } catch (e) {}
-      return result;
+    }).finally(function() {
+      if (attempt) attempt.cancel = null;
+      network.close();
     });
   }
 
@@ -257,7 +259,7 @@ var WebRtcBridge = (function() {
       wasm: ctx.wasmOk ? { address: ctx.address } : null, webrtc: rtc
     };
     var kind = typeof DualPairing !== 'undefined' ? DualPairing.decideFlow(candidate) : (ctx.wasmOk ? 'direct-wasm' : 'none');
-    var target = rtc ? { address: rtc.address || ctx.address, port: rtc.port || 8000, name: rtc.name || null, expectedFingerprint: rtc.fingerprint } : null;
+    var target = rtc ? { address: rtc.address || ctx.address, port: rtc.port || 8000, name: rtc.name || null, expectedFingerprint: rtc.fingerprint, greeting: rtc } : null;
     if (kind === 'direct-wasm') return Promise.resolve(ctx.startWasm()).then(function(host) { return { status: 'wasm', wasm: host }; });
     if (kind === 'direct-webrtc') return pairWebRtc(target).then(function(result) { return { status: result.status === 'paired' ? 'webrtc' : result.status, webrtc: result }; });
     if (kind === 'none') {
@@ -510,7 +512,7 @@ var WebRtcBridge = (function() {
       card.appendChild(cell);
       card.appendChild(status);
       setBadge(card, host.deviceKind === 'android' ? 'Android · WebRTC' : 'WebRTC');
-      card.onclick = function() { pairWebRtc({ address: host.host, port: host.port, name: host.name, expectedFingerprint: host.fingerprint }).then(function(result) {
+      card.onclick = function() { pairWebRtc({ address: host.host, port: host.port, name: host.name, expectedFingerprint: host.fingerprint, greeting: Object.assign({address: host.host}, host) }).then(function(result) {
         if (result && result.status === 'paired') { discovered = discovered.filter(function(item) { return item.fingerprint !== host.fingerprint; }); renderDiscovered(); }
       }); };
       grid.appendChild(card);

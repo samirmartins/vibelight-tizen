@@ -37,6 +37,7 @@ for (const field of Object.values(fields)) {
 }
 
 async function retryPairing() {
+  let stopped=0;
   const handlers = {}, pending = [], routes = [];
   const button = {off() {}, on(_, cb) { handlers[this.id] = cb; },
     prop(name) { return name === 'checked' ? true : this; },
@@ -48,6 +49,7 @@ async function retryPairing() {
     $: id => ({...button, id}), setTimeout() {}, snackbarLogLong() {},
     updateIpAddressInputValidationState() {}, initIpAddressFields() {},
     NvHTTP: function() { this.refreshServerInfoAtAddress = () => Promise.reject(new Error('offline')); },
+    stopSubnetScanner(){stopped++;}, clearTimeout(){},
     WebRtcBridge: {
       enabled: () => true,
       probeForAddHost: () => new Promise(resolve => pending.push(resolve)),
@@ -57,6 +59,11 @@ async function retryPairing() {
   const submit = () => handlers['#continueAddHost']();
   const flush = () => new Promise(resolve => setImmediate(resolve));
   context.addHostDialog();
+  assert.equal(stopped,1);
+  const probe=context.WebRtcBridge.probeForAddHost;
+  context.WebRtcBridge.probeForAddHost=()=>{throw Error('failed initialization');};
+  submit(); await flush();
+  context.WebRtcBridge.probeForAddHost=probe;
   submit(); submit();
   assert.strictEqual(pending.length, 1, 'only one probe per attempt');
   handlers['#cancelAddHost']();

@@ -16,14 +16,17 @@ export class PairingController {
     if(operation){this.clock.clearTimeout(operation.timer);operation.reject(reason);}
     this.network.close(reason.message);
   }
-  async probe(host,port=8000) {
+  async probe(host,port=8000,greeting=null) {
     if(!this.canPair())throw new Error('Pairing is available only outside gameplay');
     this.cancel();let target;
     try{target=endpoint(host,port);}catch(_){this.notify('failed',{code:'invalid-gateway'});throw new ConnectionError('invalid-gateway');}
     const generation=this.generation;
     this.notify('probing');
     try {
-      const response=await this.network.request('probe',target);
+      // Reuse only a fresh discovery/add-host greeting for the same endpoint.
+      // confirm() still opens a new socket and validates its fingerprint.
+      const response=greeting&&greeting.address===target.host&&greeting.port===target.port
+        ?greeting:await this.network.request('probe',target);
       if(generation!==this.generation||!this.canPair())throw new ConnectionError('pairing-cancelled');
       if(!isHex(response.fingerprint,64))throw new ConnectionError('pairing-response');
       this.candidate={...target,fingerprint:response.fingerprint};

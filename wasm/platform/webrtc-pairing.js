@@ -17,7 +17,7 @@ var WebRtcPairing = (function() {
   function create(deps) {
     var active = null;
 
-    function pair(target) {
+    async function pair(target) {
       if (active) return Promise.resolve({ status: 'failed', code: 'pairing-busy' });
       if (typeof deps.canPair === 'function' && !deps.canPair()) {
         deps.ui.failed('pairing-not-now');
@@ -27,53 +27,56 @@ var WebRtcPairing = (function() {
       var op = { cancelled: false, pairing: null, decide: null };
       active = op;
       var ui = deps.ui;
-      var pairing = new runtime.PairingController.PairingController(
-        new runtime.NativeWebSocket.NativeWebSocketNetwork(), deps.trust, deps.canPair || function() { return true; },
-        { onState: function(state) {
-          if (op.cancelled) return;
-          if (state.state === 'connecting') ui.connecting();
-          else if (state.state === 'authorize-on-pc') ui.code({ code: state.code, fingerprint: state.fingerprint });
-        } });
-      op.pairing = pairing;
-      ui.probing(target);
-
-      function finish(result) {
+      var result;
+      try {
+        result = await run();
+      } catch (error) {
+        var code = error && error.code ? String(error.code) : 'pairing-response';
+        result = op.cancelled || code === 'pairing-cancelled' ? { status: 'cancelled' } : { status: 'failed', code: code };
+      } finally {
         active = null;
-        if (result.status === 'failed') ui.failed(result.code);
-        else ui.close();
-        return result;
       }
+      if (result.status === 'failed') ui.failed(result.code);
+      else ui.close();
+      return result;
 
-      return pairing.probe(target.address, target.port || 8000).then(function(candidate) {
-        if (op.cancelled) return { status: 'cancelled' };
-        if (target.expectedFingerprint && candidate.fingerprint !== target.expectedFingerprint) {
-          pairing.cancel();
-          return { status: 'failed', code: 'certificate-mismatch' };
-        }
-        var info = { fingerprint: candidate.fingerprint, groups: groups(candidate.fingerprint), name: candidate.name || target.name || target.address,
-                     deviceKind: candidate.deviceKind === 'android' ? 'android' : 'pc', address: target.address };
-        return new Promise(function(resolve) {
-          op.decide = resolve;
-          ui.compare(info, function() { resolve(true); }, function() { resolve(false); });
-        }).then(function(approved) {
-          op.decide = null;
-          if (!approved || op.cancelled) { pairing.cancel(); return { status: 'cancelled' }; }
-          return pairing.confirm().then(function(trusted) {
-            var record = deps.store.upsertWebRtc({
-              fingerprint: trusted.fingerprint, hostname: info.name, address: trusted.host, port: trusted.port,
-              deviceKind: info.deviceKind, paired: true,
-              wasmUid: info.deviceKind === 'pc' && target.expectedFingerprint === trusted.fingerprint ? target.wasmUid : null
+      function run() {
+        var pairing = new runtime.PairingController.PairingController(
+          new runtime.NativeWebSocket.NativeWebSocketNetwork(), deps.trust, deps.canPair || function() { return true; },
+          { onState: function(state) {
+            if (op.cancelled) return;
+            if (state.state === 'connecting') ui.connecting();
+            else if (state.state === 'authorize-on-pc') ui.code({ code: state.code, fingerprint: state.fingerprint });
+          } });
+        op.pairing = pairing;
+        ui.probing(target);
+        return pairing.probe(target.address, target.port || 8000, target.greeting).then(function(candidate) {
+          if (op.cancelled) return { status: 'cancelled' };
+          if (target.expectedFingerprint && candidate.fingerprint !== target.expectedFingerprint) {
+            pairing.cancel();
+            return { status: 'failed', code: 'certificate-mismatch' };
+          }
+          var info = { fingerprint: candidate.fingerprint, groups: groups(candidate.fingerprint), name: candidate.name || target.name || target.address,
+                       deviceKind: candidate.deviceKind === 'android' ? 'android' : 'pc', address: target.address };
+          return new Promise(function(resolve) {
+            op.decide = resolve;
+            ui.compare(info, function() { resolve(true); }, function() { resolve(false); });
+          }).then(function(approved) {
+            op.decide = null;
+            if (!approved || op.cancelled) { pairing.cancel(); return { status: 'cancelled' }; }
+            return pairing.confirm().then(function(trusted) {
+              var record = deps.store.upsertWebRtc({
+                fingerprint: trusted.fingerprint, hostname: info.name, address: trusted.host, port: trusted.port,
+                deviceKind: info.deviceKind, paired: true,
+                wasmUid: info.deviceKind === 'pc' && target.expectedFingerprint === trusted.fingerprint ? target.wasmUid : null
+              });
+              if (!record) return { status: 'failed', code: 'pairing-response' };
+              ui.paired(record);
+              return { status: 'paired', record: record };
             });
-            if (!record) return { status: 'failed', code: 'pairing-response' };
-            ui.paired(record);
-            return { status: 'paired', record: record };
           });
         });
-      }).catch(function(error) {
-        var code = error && error.code ? String(error.code) : 'pairing-response';
-        if (op.cancelled || code === 'pairing-cancelled') return { status: 'cancelled' };
-        return { status: 'failed', code: code };
-      }).then(finish);
+      }
     }
 
     function cancel() {

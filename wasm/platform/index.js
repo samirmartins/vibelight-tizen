@@ -682,7 +682,9 @@ function cancelPcSearchCard() {
 // If the `Add Host +` is selected on the host grid, then show the 
 // Add Host dialog to enter the connection details for the host PC
 function addHostDialog() {
-  var closed = false, pending = false;
+  if (startupScanTimer) clearTimeout(startupScanTimer);
+  if (!cancelPcSearchCard() && typeof stopSubnetScanner === 'function') stopSubnetScanner();
+  var closed = false, pending = false, attempt = {};
   // Find the existing overlay and dialog elements
   var addHostOverlay = document.querySelector('#addHostDialogOverlay');
   var addHostDialog = document.querySelector('#addHostDialog');
@@ -702,6 +704,7 @@ function addHostDialog() {
   $('#cancelAddHost').on('click', function() {
     if (closed) return;
     closed = true;
+    if (attempt.cancel) attempt.cancel();
     console.log('%c[index.js, addHostDialog]', 'color: green;', 'Closing app dialog and returning.');
     addHostOverlay.style.display = 'none';
     addHostDialog.close();
@@ -717,7 +720,7 @@ function addHostDialog() {
 
   // Send a connection request if the Continue button is pressed
   $('#continueAddHost').off('click');
-  $('#continueAddHost').on('click', function() {
+  $('#continueAddHost').on('click', async function() {
     if (pending || closed) return;
     console.log('%c[index.js, addHostDialog]', 'color: gray;', 'Operation recorded; private details omitted.');
     // Get the IP address value from the input field or select fields
@@ -746,83 +749,87 @@ function addHostDialog() {
     }
     pending = true;
     $('#continueAddHost').addClass('mdl-button--disabled').prop('disabled', true);
-    // Send a connection request to the Host object based on the given IP address
-    var _nvhttpHost = new NvHTTP(parsedHostInput.addr, myUniqueid, parsedHostInput.addr);
-    _nvhttpHost.httpPort = parsedHostInput.port;
-    console.log('%c[index.js, addHostDialog]', 'color: gray;', 'Operation recorded; private details omitted.');
-    var closeAddHostDialog = function() {
-      closed = true;
-      console.log('%c[index.js, addHostDialog]', 'color: green;', 'Closing app dialog and returning.');
-      addHostOverlay.style.display = 'none';
-      addHostDialog.close();
-      isDialogOpen = false;
-      Navigation.pop();
-    };
-    var resetAddHostDialog = function() {
-      // Re-enable the Continue button and clear the input field
-      $('#continueAddHost').removeClass('mdl-button--disabled').prop('disabled', false);
-      $('#ipAddressTextInput').val('');
-      updateIpAddressInputValidationState();
-      initIpAddressFields();
-    };
-    // The WASM side of pairing, once the PC answered: the dialog closes and the PIN dialog opens. `callbacks` lets the
-    // dual flow wait for the result; the WASM-only path passes nothing and behaves as always.
-    var pairWasmHost = function(callbacks) {
-      snackbarLog('Connecting to ' + _nvhttpHost.hostname + '...');
-      // Check if we already have record of this host. If so, we'll
-      // need the PPK string to ensure our pairing status is accurate.
-      if (hosts[_nvhttpHost.serverUid] != null) {
-        // Update the addresses
-        hosts[_nvhttpHost.serverUid].address = _nvhttpHost.address;
-        hosts[_nvhttpHost.serverUid].userEnteredAddress = _nvhttpHost.userEnteredAddress;
-        hosts[_nvhttpHost.serverUid].httpPort = _nvhttpHost.httpPort;
-        // Use the host in the array directly to ensure the PPK propagates after pairing
-        pairingDialog(hosts[_nvhttpHost.serverUid], function() {
-          saveHosts();
-          if (callbacks) callbacks.paired(hosts[_nvhttpHost.serverUid]);
-        }, callbacks ? callbacks.failed : undefined);
-      } else {
-        pairingDialog(_nvhttpHost, function() {
-          // Host must be in the grid before starting background polling
-          addHostToGrid(_nvhttpHost);
-          beginBackgroundPollingOfHost(_nvhttpHost);
-          saveHosts();
-          if (callbacks) callbacks.paired(_nvhttpHost);
-        }, callbacks ? callbacks.failed : undefined);
-      }
-    };
-    var wasmAttempt = _nvhttpHost.refreshServerInfoAtAddress(parsedHostInput.addr).then(function() { return { ok: true }; }, function(failure) { return { ok: false, failure: failure }; });
-    // A WebRTC gateway at the same address (a PC with the gateway, or a phone) answers in parallel. For a PC without one the
-    // probe is a refused connection: nothing changes for WASM.
-    var rtcPort = parsedHostInput.port && parsedHostInput.port !== 47989 ? parsedHostInput.port : 8000;
-    var webRtcAttempt = (typeof WebRtcBridge !== 'undefined' && WebRtcBridge.enabled()) ? WebRtcBridge.probeForAddHost(parsedHostInput.addr, rtcPort) : Promise.resolve(null);
-    Promise.all([wasmAttempt, webRtcAttempt]).then(function(results) {
+    attempt = {};
+    try {
+      // Send a connection request to the Host object based on the given IP address
+      var _nvhttpHost = new NvHTTP(parsedHostInput.addr, myUniqueid, parsedHostInput.addr);
+      _nvhttpHost.httpPort = parsedHostInput.port;
+      console.log('%c[index.js, addHostDialog]', 'color: gray;', 'Operation recorded; private details omitted.');
+      var closeAddHostDialog = function() {
+        closed = true;
+        $('#continueAddHost').removeClass('mdl-button--disabled').prop('disabled', false);
+        console.log('%c[index.js, addHostDialog]', 'color: green;', 'Closing app dialog and returning.');
+        addHostOverlay.style.display = 'none';
+        addHostDialog.close();
+        isDialogOpen = false;
+        Navigation.pop();
+      };
+      var resetAddHostDialog = function() {
+        // Re-enable the Continue button and clear the input field
+        $('#continueAddHost').removeClass('mdl-button--disabled').prop('disabled', false);
+        $('#ipAddressTextInput').val('');
+        updateIpAddressInputValidationState();
+        initIpAddressFields();
+      };
+      // The WASM side of pairing, once the PC answered: the dialog closes and the PIN dialog opens. `callbacks` lets the
+      // dual flow wait for the result; the WASM-only path passes nothing and behaves as always.
+      var pairWasmHost = function(callbacks) {
+        snackbarLog('Connecting to ' + _nvhttpHost.hostname + '...');
+        // Check if we already have record of this host. If so, we'll
+        // need the PPK string to ensure our pairing status is accurate.
+        if (hosts[_nvhttpHost.serverUid] != null) {
+          // Update the addresses
+          hosts[_nvhttpHost.serverUid].address = _nvhttpHost.address;
+          hosts[_nvhttpHost.serverUid].userEnteredAddress = _nvhttpHost.userEnteredAddress;
+          hosts[_nvhttpHost.serverUid].httpPort = _nvhttpHost.httpPort;
+          // Use the host in the array directly to ensure the PPK propagates after pairing
+          pairingDialog(hosts[_nvhttpHost.serverUid], function() {
+            saveHosts();
+            if (callbacks) callbacks.paired(hosts[_nvhttpHost.serverUid]);
+          }, callbacks ? callbacks.failed : undefined);
+        } else {
+          pairingDialog(_nvhttpHost, function() {
+            // Host must be in the grid before starting background polling
+            addHostToGrid(_nvhttpHost);
+            beginBackgroundPollingOfHost(_nvhttpHost);
+            saveHosts();
+            if (callbacks) callbacks.paired(_nvhttpHost);
+          }, callbacks ? callbacks.failed : undefined);
+        }
+      };
+      var wasmAttempt = _nvhttpHost.refreshServerInfoAtAddress(parsedHostInput.addr).then(function() { return true; }, function() { return false; });
+      var rtcPort = parsedHostInput.port && parsedHostInput.port !== 47989 ? parsedHostInput.port : 8000;
+      var rtc = typeof WebRtcBridge !== 'undefined' && WebRtcBridge.enabled()
+        ? await WebRtcBridge.probeForAddHost(parsedHostInput.addr, rtcPort, attempt) : null;
+      // A phone cannot offer a Sunshine library. Do not wait for its HTTP timeout.
+      var wasmOk = rtc && rtc.deviceKind === 'android' ? false : await wasmAttempt;
       if (closed) return;
-      var wasm = results[0], rtc = results[1];
-      if (!rtc && wasm.ok) {
-        // Close the dialog if the user has provided the IP address
-        closeAddHostDialog();
+      if (!rtc && !wasmOk) {
+        snackbarLogLong(attempt.error || 'Failed to connect to the host. Check the address and try again.');
+        return;
+      }
+      closeAddHostDialog();
+      if (!rtc) {
         pairWasmHost();
         resetAddHostDialog();
-      } else if (!rtc) {
-        console.error('%c[index.js, addHostDialog]', 'color: gray;', 'Operation failed; private details omitted.'); // Logging both object (for console) and toString-ed obj
-        snackbarLogLong('Failed to connect to ' + (_nvhttpHost.hostname || 'the host') + '. Ensure Sunshine is running on your PC or GameStream is enabled in GeForce Experience.');
-        pending = false;
-        $('#continueAddHost').removeClass('mdl-button--disabled').prop('disabled', false);
       } else {
-        // A WebRTC host answered: pairing continues in the selector or straight in the WebRTC dialog.
-        closeAddHostDialog();
-        resetAddHostDialog();
-        WebRtcBridge.routeAddHost({
-          address: parsedHostInput.addr, wasmOk: wasm.ok, rtc: rtc,
+        var result = await WebRtcBridge.routeAddHost({
+          address: parsedHostInput.addr, wasmOk: wasmOk, rtc: rtc,
           startWasm: function() {
             return new Promise(function(resolve) {
               pairWasmHost({ paired: function(host) { resolve(host); }, failed: function() { resolve(null); } });
             });
           }
         });
+        if (result && ['webrtc','wasm','both'].includes(result.status)) resetAddHostDialog();
       }
-    });
+    } catch (error) {
+      if (!closed || !isDialogOpen) snackbarLogLong('Failed to connect to the host. Check the address and try again.');
+    } finally {
+      pending = false;
+      if (!closed) $('#continueAddHost').removeClass('mdl-button--disabled').prop('disabled', false);
+    }
+
   });
 }
 

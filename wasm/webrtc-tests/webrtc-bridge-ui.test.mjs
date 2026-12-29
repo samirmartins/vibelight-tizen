@@ -472,3 +472,35 @@ test('a discovered Android card can be paired again immediately after denial wit
     assert.equal(t.page.dialog.open,false);
   }finally{await host.stop();}
 });
+
+test('manual Android entry tolerates a late hello and verifies identity again only on confirm',async()=>{
+  const t=tv(),opened=[];
+  t.context.WebSocket=class {
+    constructor(url){
+      opened.push(url);
+      this.timer=setTimeout(()=>this.onmessage?.({data:JSON.stringify({
+        type:'authentication-required',transport:'lan-ws',version:1,deviceKind:'android',
+        fingerprint:opened.length===1?FP1:FP2
+      })}),opened.length===1?1800:0);
+    }
+    close(){clearTimeout(this.timer);}
+  };
+  const address='192.168.50.254',rtc=await t.bridge.probeForAddHost(address,8000);
+  assert.equal(rtc?.deviceKind,'android');
+  const result=t.bridge.routeAddHost({address,wasmOk:false,rtc});
+  await until(()=>t.button('Continue'),'comparison');
+  assert.equal(opened.length,1);
+  t.button('Continue').click();
+  assert.equal((await result).webrtc.code,'certificate-mismatch');
+  assert.equal(opened.length,2);
+  assert.equal(t.store.list().length,0);
+});
+
+test('a synchronous setup fault cannot permanently occupy pairing',async()=>{
+  const t=tv(),target={address:'192.168.50.8'};
+  const rt=t.context.VibeLightWebRtc,real=rt.NativeWebSocket;
+  rt.NativeWebSocket={NativeWebSocketNetwork:class {constructor(){throw Error('setup');}}};
+  try {
+    for(let i=0;i<2;i++)assert.equal((await t.bridge.pairWebRtc(target)).code,'pairing-response');
+  } finally {rt.NativeWebSocket=real;}
+});
