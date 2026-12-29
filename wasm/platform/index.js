@@ -2748,9 +2748,10 @@ function restoreDefaultsSettingsValues() {
   $('#bitrateSlider')[0].MaterialSlider.change(defaultBitrate);
   storeData('bitrate', defaultBitrate, null);
 
-  const defaultIpAddressFieldMode = false;
-  document.querySelector('#ipAddressFieldModeBtn').MaterialSwitch.off();
+  const defaultIpAddressFieldMode = true;
+  document.querySelector('#ipAddressFieldModeBtn').MaterialSwitch.on();
   storeData('ipAddressFieldMode', defaultIpAddressFieldMode, null);
+  handleIpAddressFieldMode();
 
   const defaultSortAppsList = false;
   document.querySelector('#sortAppsListBtn').MaterialSwitch.off();
@@ -2946,9 +2947,7 @@ function loadUserDataCb() {
 
   console.log('%c[index.js, loadUserDataCb]', 'color: green;', 'Load stored ipAddressFieldMode preferences.');
   getPreferenceData('ipAddressFieldMode', function(previousValue) {
-    if (previousValue.ipAddressFieldMode == null) {
-      document.querySelector('#ipAddressFieldModeBtn').MaterialSwitch.off(); // Set the default state
-    } else if (previousValue.ipAddressFieldMode == false) {
+    if (previousValue.ipAddressFieldMode === false) {
       document.querySelector('#ipAddressFieldModeBtn').MaterialSwitch.off();
     } else {
       document.querySelector('#ipAddressFieldModeBtn').MaterialSwitch.on();
