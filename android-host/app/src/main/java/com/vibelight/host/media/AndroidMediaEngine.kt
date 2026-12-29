@@ -333,19 +333,33 @@ class AndroidMediaEngine(
     private fun limitBitrate(state: Running, settings: StreamSettings) {
         val bits = settings.bitrateKbps * 1000
         try {
-            state.peer.setBitrate(bits / 2, bits, bits)
+            if (!state.peer.setBitrate(bits / 2, bits, bits)) log("Connection bitrate limits refused")
             val sender = state.videoSender ?: return
             val parameters = sender.parameters
             parameters.degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_FRAMERATE
             for (encoding in parameters.encodings) { encoding.maxBitrateBps = bits; encoding.minBitrateBps = bits / 2; encoding.maxFramerate = settings.fps; encoding.scaleResolutionDownBy = 1.0 }
-            sender.parameters = parameters
+            if (!sender.setParameters(parameters)) log("Video sender limits refused")
         } catch (error: Exception) { log("Bitrate limits were not applied: ${error.javaClass.simpleName}") }
+    }
+
+    private fun verifySenderLimits(state: Running) {
+        val settings = state.settings ?: return
+        try {
+            val bits = settings.bitrateKbps * 1000
+            val encodings = state.videoSender?.parameters?.encodings ?: return
+            if (encodings.isEmpty() || encodings.any {
+                    it.maxBitrateBps != bits || it.minBitrateBps != bits / 2 ||
+                        it.maxFramerate != settings.fps || it.scaleResolutionDownBy != 1.0
+                }) log("Negotiated video sender limits differ from requested settings")
+        } catch (error: IllegalStateException) {
+            if (!state.released) log("Video sender limits unavailable")
+        }
     }
 
     override fun applyAnswer(sdp: String) {
         val state = synchronized(lock) { running } ?: return
         state.peer.setRemoteDescription(object : SdpObserver {
-            override fun onSetSuccess() {}
+            override fun onSetSuccess() { if (!state.released) verifySenderLimits(state) }
             override fun onSetFailure(error: String?) { log("The TV's answer was refused: $error") }
             override fun onCreateSuccess(p0: SessionDescription?) {}
             override fun onCreateFailure(p0: String?) {}

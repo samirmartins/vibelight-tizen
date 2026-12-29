@@ -10,6 +10,12 @@ import java.io.File
  * and the resources it names are there. Not a compiler, but it catches the slips that would cost a long build to find.
  */
 class AppSourceAuditTest {
+    @Test fun senderReportsRefusedLimits() {
+        val engine = appSources.single { it.name == "AndroidMediaEngine.kt" }.readText()
+        assertTrue(engine.contains("if (!state.peer.setBitrate("))
+        assertTrue(engine.contains("if (!sender.setParameters("))
+        assertTrue(engine.contains("verifySenderLimits(state)"))
+    }
     private val repo = File(System.getProperty("vibelight.repoRoot"))
     private val appSources = File(repo, "android-host/app/src/main/java").walkTopDown().filter { it.extension == "kt" }.toList()
     private val coreSources = File(repo, "android-host/core/src/main/kotlin").walkTopDown().filter { it.extension == "kt" }.joinToString("\n") { it.readText() }
