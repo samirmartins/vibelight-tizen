@@ -76,4 +76,4 @@ async function retryPairing() {
   submit(); pending.shift()({}); await flush();
   assert.deepStrictEqual(routes, ['10.10.10.10']);
 }
-retryPairing().catch(error => { console.error(error); process.exitCode = 1; });
+retryPairing().then(() => console.log('add_host_dialog_test: defaults, octets, cancellation and retry PASS')).catch(error => { console.error(error); process.exitCode = 1; });
