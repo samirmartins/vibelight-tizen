@@ -31,4 +31,26 @@ class PairingWindowTest {
         now += 1_000_000
         assertEquals(0L, pairing.remainingMs())
     }
+
+    @Test fun anOpenTimerDoesNotImplyAvailablePairing() {
+        pairing.open()
+        repeat(TvPairing.MAX_ATTEMPTS) {
+            assertEquals(null, pairing.blockedStep())
+            assertTrue(pairing.begin(1, "a".repeat(32)) != null)
+            pairing.cancel(1)
+        }
+        assertTrue(pairing.isOpen())
+        assertEquals(PairingStep.EXHAUSTED, pairing.blockedStep())
+        pairing.open()
+        assertEquals(null, pairing.blockedStep())
+        val registry = TvRegistry(MemoryStore())
+        repeat(TvRegistry.MAX_TVS) { registry.add(it.toString(16).padStart(32, '0'), "b".repeat(64)) }
+        assertEquals(PairingStep.FULL, TvPairing(registry).blockedStep())
+    }
+
+    @Test fun onlyPhysicalLanAddressesAreEligible() {
+        assertEquals(null, LanAddress.choose(false, false, listOf("10.0.0.9")))
+        assertEquals(null, LanAddress.choose(true, true, listOf("10.0.0.9")))
+        assertEquals("192.168.50.9", LanAddress.choose(true, false, listOf("127.0.0.1", "192.168.50.9")))
+    }
 }

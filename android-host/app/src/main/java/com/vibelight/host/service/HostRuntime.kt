@@ -25,7 +25,8 @@ import com.vibelight.host.storage.Prefs
 import java.io.File
 import java.io.IOException
 import java.net.Inet4Address
-import java.net.NetworkInterface
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
@@ -166,8 +167,17 @@ class HostRuntime private constructor(private val app: Context) {
 
     /** The address a TV types or scans for, or null without Wi-Fi. */
     fun address(): String? = try {
-        NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }.flatMap { it.inetAddresses.toList() }
-            .filterIsInstance<Inet4Address>().firstOrNull { it.isSiteLocalAddress }?.hostAddress
+        val manager = app.getSystemService(ConnectivityManager::class.java)
+        val active = manager.activeNetwork
+        // The default route can be cellular or a VPN while Wi-Fi remains on the TV's LAN.
+        @Suppress("DEPRECATION")
+        manager.allNetworks.sortedByDescending { it == active }.firstNotNullOfOrNull { network ->
+            val caps = manager.getNetworkCapabilities(network) ?: return@firstNotNullOfOrNull null
+            val lan = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+            val addresses = manager.getLinkProperties(network)?.linkAddresses.orEmpty()
+                .mapNotNull { (it.address as? Inet4Address)?.hostAddress }
+            com.vibelight.host.core.LanAddress.choose(lan, caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN), addresses)
+        }
     } catch (_: Exception) { null }
 
     fun streaming(): Boolean = endpoint?.state() == "streaming"
@@ -201,7 +211,9 @@ class HostRuntime private constructor(private val app: Context) {
     @Synchronized fun openPairing() {
         pairingOutcome = PairingOutcome.NONE
         pairingRound++
-        if (pairing.isOpen()) return changed()
+        if (prompt?.valid() == true) return
+        if (pairing.isOpen() && pairing.blockedStep() == null) return changed()
+        pairingExpiry?.cancel(false)
         pairingError = listen().takeUnless { it == StartResult.STARTED }
         if (pairingError == null) {
             pairing.open()

@@ -86,4 +86,6 @@
     <string name="appearance">Appearance</string>
     <string name="theme_choose">Theme: %1$s</string>
     <string name="pair_identity">The TV first asks you to compare this SHA-256:</string>
+    <string name="pair_full">TV list full. Remove an unused TV before pairing another.</string>
+    <string name="pair_exhausted">Pairing attempt limit reached. Start a new pairing window.</string>
 </resources>

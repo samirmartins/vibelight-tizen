@@ -86,4 +86,6 @@
     <string name="appearance">Aparência</string>
     <string name="theme_choose">Tema: %1$s</string>
     <string name="pair_identity">Antes do código, a TV pede para conferir este SHA-256:</string>
+    <string name="pair_full">Lista cheia. Remova uma TV que não usa mais para parear outra.</string>
+    <string name="pair_exhausted">Limite de tentativas atingido. Inicie um novo pareamento.</string>
 </resources>

@@ -122,6 +122,14 @@ class TvPairing(
 
     fun isOpen(): Boolean = remainingMs() > 0
 
+    fun blockedStep(): PairingStep? = synchronized(lock) {
+        when {
+            registry.count() >= TvRegistry.MAX_TVS -> PairingStep.FULL
+            isOpen() && attempts >= MAX_ATTEMPTS -> PairingStep.EXHAUSTED
+            else -> null
+        }
+    }
+
     fun begin(client: Long, nonce: String): PairingRequest? = synchronized(lock) {
         val now = clock.nowMs()
         if (client == 0L || !Hex.isHex(nonce, 32) || now >= windowEndMs || registry.count() >= TvRegistry.MAX_TVS || attempts >= MAX_ATTEMPTS) return null

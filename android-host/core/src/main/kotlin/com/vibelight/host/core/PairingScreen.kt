@@ -4,7 +4,17 @@ package com.vibelight.host.core
 enum class PairingOutcome { NONE, AUTHORIZED, DECLINED, FAILED }
 
 /** What the pairing card of the phone shows. */
-enum class PairingStep { CLOSED, WAITING, COMPARE, AUTHORIZED, DECLINED, FAILED }
+enum class PairingStep { FULL, EXHAUSTED, CLOSED, WAITING, COMPARE, AUTHORIZED, DECLINED, FAILED }
+
+object LanAddress {
+    fun choose(physicalLan: Boolean, vpn: Boolean, addresses: List<String>): String? {
+        if (!physicalLan || vpn) return null
+        return addresses.firstOrNull { ip ->
+            ip.startsWith("192.168.") || ip.startsWith("10.") ||
+                (ip.startsWith("172.") && ip.substringAfter('.').substringBefore('.').toIntOrNull() in 16..31)
+        }
+    }
+}
 
 object PairingScreen {
     fun step(requestOnScreen: Boolean, windowOpen: Boolean, outcome: PairingOutcome): PairingStep = when {

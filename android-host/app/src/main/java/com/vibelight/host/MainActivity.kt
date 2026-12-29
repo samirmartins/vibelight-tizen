@@ -37,6 +37,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.navigation.NavigationBarView
 import com.vibelight.host.core.AppCatalogModel
 import com.vibelight.host.core.AppFilter
+import com.vibelight.host.core.PairingOutcome
 import com.vibelight.host.core.PairingScreen
 import com.vibelight.host.core.PairingStep
 import com.vibelight.host.core.Palettes
@@ -310,7 +311,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun pairingStep(): PairingStep =
-        PairingScreen.step(runtime.prompt?.valid() == true, runtime.pairing.remainingMs() > 0, runtime.pairingOutcome)
+        if (runtime.prompt?.valid() == true) PairingStep.COMPARE
+        else if (runtime.pairingOutcome == PairingOutcome.AUTHORIZED) PairingStep.AUTHORIZED
+        else runtime.pairing.blockedStep() ?: PairingScreen.step(false, runtime.pairing.isOpen(), runtime.pairingOutcome)
 
     private fun tvs() {
         val address = runtime.address()
@@ -356,6 +359,13 @@ class MainActivity : AppCompatActivity() {
         }
         fun action(label: Int, style: Ui.Style = Ui.Style.PRIMARY, onClick: () -> Unit) = card.addView(ui.button(getString(label), style, onClick))
         when (step) {
+            PairingStep.FULL -> {
+                title(getString(R.string.pair_full))
+            }
+            PairingStep.EXHAUSTED -> {
+                title(getString(R.string.pair_exhausted))
+                action(R.string.btn_try_again) { runtime.closePairing(); runtime.openPairing() }
+            }
             PairingStep.CLOSED -> {
                 title(getString(R.string.pair_title)); detail(getString(R.string.pair_detail)); addressLines()
                 action(R.string.btn_pair_tv) { runtime.openPairing() }
