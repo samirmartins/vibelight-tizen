@@ -1,43 +1,35 @@
 'use strict';
 const assert = require('assert');
-const vm = require('vm');
-const source = require('fs').readFileSync(__dirname + '/platform/index.js', 'utf8');
-function section(start, end) {
-  const i = source.indexOf(start), j = source.indexOf(end, i + 1);
-  assert(i >= 0 && j > i, start);
-  return source.slice(i, j);
-}
+const load = require('./fixtures/index-app.cjs');
 
-let enabled, saved, visible;
-const settings = {
-  document: {querySelector: () => ({MaterialSwitch: {
-    on() { enabled = true; }, off() { enabled = false; }
-  }})},
-  handleIpAddressFieldMode() { visible = enabled; },
-  storeData(key, value) { if (key === 'ipAddressFieldMode') saved = value; }
-};
 for (const value of [undefined, false, true]) {
-  enabled = visible = null;
-  vm.runInNewContext(section("getPreferenceData('ipAddressFieldMode'", '\n  });') + '\n  });', {
-    ...settings, getPreferenceData(key, cb) { cb({[key]: value}); }
+  const input = {style:{}}, octets = {style:{}}, toggle = {};
+  const app = load({
+    $: () => ({prop: () => toggle.checked}),
+    document: {
+      querySelector: () => ({MaterialSwitch: {
+        on() { toggle.checked = true; }, off() { toggle.checked = false; }
+      }}),
+      getElementById: id => ({ipAddressInputField:input, ipAddressSelectFields:octets, ipAddressFieldModeSwitch:toggle})[id]
+    },
+    getPreferenceData(key, cb) { if (key === 'ipAddressFieldMode') cb({[key]:value}); }
   });
-  assert.strictEqual(enabled, value !== false, 'respect saved IPv4 mode or default to numeric');
-  assert.strictEqual(visible, enabled);
+  app.loadUserDataCb();
+  assert.strictEqual(toggle.checked, value !== false);
+  assert.strictEqual(octets.style.display, toggle.checked ? 'block' : 'none');
+  assert.strictEqual(input.style.display, toggle.checked ? 'none' : 'block');
 }
-enabled = visible = false;
-vm.runInNewContext(section('const defaultIpAddressFieldMode', 'const defaultSortAppsList'), settings);
-assert.strictEqual(saved, true);
-assert.strictEqual(enabled, true);
-assert.strictEqual(visible, true);
+const defaults = load.restoreDefaults();
+assert.strictEqual(defaults.stored.ipAddressFieldMode, true);
+assert.strictEqual(defaults.switches['#ipAddressFieldModeBtn'], true);
 
 const fields = {};
-const dialog = {document: {
+const dialog = load({document: {
   createElement: () => ({}),
   getElementById(id) {
     return fields[id] ||= {options: [], appendChild(option) { this.options.push(option); }};
   }
-}};
-vm.runInNewContext(section('function populateSelectFields', 'function filterUnsupportedResolutions'), dialog);
+}});
 for (let i = 0; i < 20; i++) dialog.initIpAddressFields();
 for (const field of Object.values(fields)) {
   assert.strictEqual(field.options.length, 256);
@@ -48,9 +40,9 @@ async function retryPairing() {
   const handlers = {}, pending = [], routes = [];
   const button = {off() {}, on(_, cb) { handlers[this.id] = cb; },
     prop(name) { return name === 'checked' ? true : this; },
-    addClass() { return this; }, removeClass() { return this; }, val() { return '10'; }};
+    addClass() { return this; }, removeClass() { return this; }, val() { return ['192','0','2','10'][Number(this.id.slice(-1)) - 1]; }};
   const modal = {style: {}, showModal() {}, close() {}};
-  const context = {
+  const context = load({
     document: {querySelector: () => modal, activeElement: {blur() {}}},
     Navigation: {push() {}, pop() {}}, Views: {}, myUniqueid: 'tv',
     $: id => ({...button, id}), setTimeout() {}, snackbarLogLong() {},
@@ -61,8 +53,7 @@ async function retryPairing() {
       probeForAddHost: () => new Promise(resolve => pending.push(resolve)),
       routeAddHost: async opts => routes.push(opts.address)
     }
-  };
-  vm.runInNewContext(section('function addHostDialog()', '// Show the Pairing dialog'), context);
+  });
   const submit = () => handlers['#continueAddHost']();
   const flush = () => new Promise(resolve => setImmediate(resolve));
   context.addHostDialog();
@@ -74,6 +65,6 @@ async function retryPairing() {
   assert.deepStrictEqual(routes, [], 'ignore late probe after cancel');
   submit(); pending.shift()(null); await flush();
   submit(); pending.shift()({}); await flush();
-  assert.deepStrictEqual(routes, ['10.10.10.10']);
+  assert.deepStrictEqual(routes, ['192.0.2.10']);
 }
 retryPairing().then(() => console.log('add_host_dialog_test: defaults, octets, cancellation and retry PASS')).catch(error => { console.error(error); process.exitCode = 1; });
