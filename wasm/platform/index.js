@@ -317,7 +317,7 @@ function snackbarLogLong(givenMessage) {
 }
 
 // Handle layout elements when displaying the Hosts view
-function showHostsMode() {
+function showHostsMode(startup) {
   console.log('%c[index.js, showHostsMode]', 'color: green;', 'Entering "Show Hosts" mode.');
   $('#header-title').html('Hosts');
   $('#header-logo').show();
@@ -343,6 +343,17 @@ function showHostsMode() {
   // Cancel the previous visit's checks before starting this visit's single check per PC.
   stopPollingHosts();
   startPollingHosts();
+  clearTimeout(startupScanTimer);
+  startupScanTimer = setTimeout(function() {
+    startupScanTimer = 0;
+    if (document.hidden || isInGame || isDialogOpen || activePcCardSearch || !Navigation.isCurrent(Views.Hosts)) return;
+    // Starting the legacy scanner cancels any gateway scan, so start it first.
+    if (startup && !Object.keys(hosts).length) {
+      snackbarLog('Scanning the local network to discover new hosts...');
+      startSubnetScanner();
+    }
+    if (typeof WebRtcBridge !== 'undefined' && WebRtcBridge.enabled()) WebRtcBridge.discoverGateways();
+  }, 1000);
 }
 
 // Show the Hosts grid
@@ -360,7 +371,7 @@ function restoreUiAfterWasmLoad() {
   $('#wasmSpinner, #loadingSpinner').hide();
   $('#main-header').children().show();
   Navigation.push(Views.Hosts);
-  showHostsMode();
+  showHostsMode(true);
   ConsoleLibrary.ready('runtime');
 }
 
@@ -616,6 +627,7 @@ function searchForPcsCard() {
   var card = document.getElementById('scanHostsContainer');
   if (!card || isInGame || card.getAttribute('aria-disabled') === 'true' || typeof searchForPcs !== 'function') return;
   // WebRTC gateways (a PC with the gateway, a phone) are looked for at the same time, on the same network.
+  clearTimeout(startupScanTimer);
   var scanWebRtc = typeof WebRtcBridge !== 'undefined' && WebRtcBridge.enabled();
   var started;
   var pcScan = new Promise(function(done) {
@@ -1425,6 +1437,8 @@ function hostDetailsDialog(host) {
 
 // Handle layout elements when displaying the Settings view
 function showSettingsMode() {
+  clearTimeout(startupScanTimer);
+  stopSubnetScanner();
   console.log('%c[index.js, showSettingsMode]', 'color: green;', 'Entering "Show Settings" mode.');
   $('#header-title').html('Settings');
   $('#header-logo').show();
@@ -3189,12 +3203,6 @@ function loadHTTPCerts() {
         restoreUiAfterWasmLoad();
         startPollingHosts();
         ConsoleLibrary.ready('hosts');
-        clearTimeout(startupScanTimer);
-        startupScanTimer = setTimeout(function() {
-          if (isInGame || Object.keys(hosts).length) return;
-          snackbarLog('Scanning the local network to discover new hosts...');
-          startSubnetScanner();
-        }, 1000);
       });
     });
   }).catch(storageInitializationError).then(function() { loadHTTPCerts.pending = null; });
