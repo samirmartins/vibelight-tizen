@@ -8,6 +8,7 @@ import * as LanDiscovery from './src/lan-discovery.mjs';
 import * as TrustStore from './src/trust-store.mjs';
 import * as MediaNegotiation from './src/media-negotiation.mjs';
 import * as GameplayInput from './src/gameplay-input.mjs';
+import {describeMediaFacts} from './src/media-facts.mjs';
 import * as DiagnosticsSampler from './src/diagnostics-sampler.mjs';
 import * as DiagnosticReport from './src/diagnostic-report.mjs';
 import { diagnosticId } from './src/diagnostics-store.mjs';
@@ -31,6 +32,7 @@ const api = {
   TrustStore,
   MediaNegotiation,
   GameplayInput,
+  describeMediaFacts,
   DiagnosticsSampler,
   DiagnosticReport,
   diagnosticId,

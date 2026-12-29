@@ -10,7 +10,7 @@ const KINDS=['framesReceived','framesDecoded','bytesReceived','packetsReceived',
   'totalSamplesReceived','concealedSamples','totalInterFrameDelay','totalSquaredInterFrameDelay','framesDropped',
   'nackCount','pliCount','insertedSamplesForDeceleration','removedSamplesForAcceleration',
   // Frame assembly, the audio buffer target and concealment events (Chromium 117 and later).
-  'totalAssemblyTime','framesAssembledFromMultiplePackets','jitterBufferTargetDelay','concealmentEvents'];
+  'totalAssemblyTime','framesAssembledFromMultiplePackets','jitterBufferTargetDelay','jitterBufferMinimumDelay','concealmentEvents'];
 // Chromium's callback getStats() (Tizen 5.5 / Chrome 69) reports instantaneous goog* delays when the
 // standard jitter-buffer and decode counters are absent. A silent callback must not stall sampling.
 const LEGACY_TIMEOUT_MS=500;
@@ -66,7 +66,7 @@ export class WebRtcDiagnosticsSampler {
     this.live={};this.lastTimestamp=null;this.previous=new Map();this.previousQuality=null;this.channels=new Map();
     this.present=new Set();
     this.totals={duration:0,decoded:0,rendered:0,dropped:0,freezes:0,freezeSeconds:0,bytes:0,
-      received:0,receivedFrames:0,lost:0,videoDelay:0,videoEmitted:0,audioDelay:0,audioEmitted:0,decodeSeconds:0,
+      received:0,receivedFrames:0,lost:0,videoDelay:0,videoTarget:0,videoTargetN:0,videoMinimum:0,videoMinimumN:0,videoEmitted:0,audioDelay:0,audioEmitted:0,decodeSeconds:0,
       audioSamples:0,concealed:0,audioLost:0,messages:0,rttSum:0,rttN:0,jitterSum:0,jitterN:0,
       interDelay:0,interDelaySq:0,interFrames:0,engineDropped:0,nack:0,pli:0,inserted:0,removed:0,
       assemblySeconds:0,assembled:0,audioTarget:0,audioTargetEmitted:0,concealEvents:0,
@@ -250,6 +250,12 @@ export class WebRtcDiagnosticsSampler {
     if(finite(videoEmitted)&&videoEmitted>0&&finite(videoDelay)){
       add('videoEmitted',videoEmitted);add('videoDelay',videoDelay);
     }
+    if(videoEmitted>0){
+      const target=delta(videoStats,beforeVideo,'jitterBufferTargetDelay');
+      const minimum=delta(videoStats,beforeVideo,'jitterBufferMinimumDelay');
+      if(target!==null){add('videoTarget',target);add('videoTargetN',videoEmitted);}
+      if(minimum!==null){add('videoMinimum',minimum);add('videoMinimumN',videoEmitted);}
+    }
     const audioSamples=delta(audioStats,beforeAudio,'totalSamplesReceived');
     const concealed=delta(audioStats,beforeAudio,'concealedSamples');
     add('audioSamples',audioSamples);
@@ -372,6 +378,8 @@ export class WebRtcDiagnosticsSampler {
         freezeMs:field(has('freezeSeconds')?totals.freezeSeconds*1000:null,'ms','session'),
         decodeMsPerFrame:field(has('decodeSeconds')&&totals.decoded>0?1000*totals.decodeSeconds/totals.decoded:null,'ms','session'),
         bufferMs:field(totals&&totals.videoEmitted>0?1000*totals.videoDelay/totals.videoEmitted:null,'ms','session'),
+        targetMs:field(totals?.videoTargetN>0?1000*totals.videoTarget/totals.videoTargetN:null,'ms','session'),
+        minimumMs:field(totals?.videoMinimumN>0?1000*totals.videoMinimum/totals.videoMinimumN:null,'ms','session'),
         width:field(has('width')?totals.width:null,'px','sample'),
         height:field(has('height')?totals.height:null,'px','sample'),
         frameIntervalMeanMs:field(has('interFrames')&&totals.interFrames>1?1000*totals.interDelay/totals.interFrames:null,

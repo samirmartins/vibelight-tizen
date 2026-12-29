@@ -36,8 +36,8 @@ test('gateway facts are accepted only in the exact shape the gateway sends',()=>
 test('the record line names each mechanism and says unknown where nothing was reported',()=>{
   const text=describeMediaFacts({userAgent:tizenAgent,hints:{video:true,audio:false},extension:true,
     gateway:{version:1,type:'media-facts',playoutDelayNegotiated:true,networkPriority:'marked'}});
-  assert.equal(text,'Chromium 120 · Tizen 9.0 · playout hint video yes, audio no · extension negotiated yes · gateway sent it yes · network priority marked');
+  assert.equal(text,'Chromium 120 · Tizen 9.0 · playout hint video yes, audio no · extension negotiated yes · host negotiated yes · network priority marked');
   const none=describeMediaFacts({userAgent:'',hints:null,extension:false,gateway:null});
-  assert.equal(none,'engine unknown · playout hint video unknown, audio unknown · extension negotiated no · gateway sent it unknown · network priority unknown');
+  assert.equal(none,'engine unknown · playout hint video unknown, audio unknown · extension negotiated no · host negotiated unknown · network priority unknown');
   assert.ok(describeMediaFacts({userAgent:tizenAgent,hints:{video:true,audio:true},extension:true,gateway:null}).length<=512);
 });

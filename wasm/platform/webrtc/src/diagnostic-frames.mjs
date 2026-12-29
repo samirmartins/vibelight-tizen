@@ -46,7 +46,7 @@ export class WindowSummary {
 export class PresentationDiagnostics {
   constructor(video,fps=60){
     this.video=video;this.window=new DiagnosticWindow(0.25,1500/fps);this.summary=new WindowSummary();
-    this.active=false;this.token=0;this.request=null;this.last=null;this.missed=0;this.gap=null;this.available=false;
+    this.active=false;this.token=0;this.request=null;this.last=null;this.deliveryMs=0;this.deliveryCount=0;this.compositionMs=0;this.compositionCount=0;this.missed=0;this.gap=null;this.available=false;
     this.rtpWindow=new DiagnosticWindow(0.25,1500/fps);this.rtp=new WindowSummary();
   }
   start(){
@@ -57,6 +57,11 @@ export class PresentationDiagnostics {
       this.request=null;
       const time=metadata?.presentationTime,frames=metadata?.presentedFrames;
       if(Number.isFinite(time)&&Number.isSafeInteger(frames)&&frames>=0){
+        const received=metadata.receiveTime,captured=metadata.captureTime;
+        if(Number.isFinite(received)&&time>=received){
+          this.compositionMs+=time-received;this.compositionCount++;
+          if(Number.isFinite(captured)&&received>=captured){this.deliveryMs+=received-captured;this.deliveryCount++;}
+        }
         if(this.last&&time>this.last.time&&frames>this.last.frames){
           const gap=time-this.last.time,delta=frames-this.last.frames;
           this.gap=Math.max(this.gap??0,gap);
@@ -85,6 +90,8 @@ export class PresentationDiagnostics {
     this.request=null;this.last=null;this.flush();
   }
   groups(){return {...this.summary.fields('ms'),
+    deliveryMs:{value:this.deliveryCount?this.deliveryMs/this.deliveryCount:null,unit:'ms',coverage:'estimated remote capture to reception'},
+    compositionMs:{value:this.compositionCount?this.compositionMs/this.compositionCount:null,unit:'ms',coverage:'reception to composition'},
     missedCallbacks:{value:this.available||this.summary.n?this.missed:null,unit:'count',coverage:'rVFC'},
     maxCallbackGap:{value:this.gap,unit:'ms',coverage:'rVFC'}};}
 }

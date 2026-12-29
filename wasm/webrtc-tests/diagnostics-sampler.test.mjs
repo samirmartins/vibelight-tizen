@@ -551,3 +551,28 @@ test('counters the engine does not report stay unavailable instead of zero',asyn
   assert.equal(count(g,'Audio','targetMs'),null);
   assert.equal(count(g,'Audio','concealmentEvents'),null);
 });
+
+test('video target and minimum use valid emitted frame deltas only',async()=>{
+  const clock=new FakeClock();let i=0;
+  const sampler=new WebRtcDiagnosticsSampler({clock,video:video(),getStats:()=>{
+    const n=[0,10,10,0][i++];
+    return report({video:videoReport({timestamp:i*1000,jitterBufferDelay:n*.018,jitterBufferEmittedCount:n,
+      jitterBufferTargetDelay:n*.024,jitterBufferMinimumDelay:n*.012})});
+  }});
+  sampler.start();
+  for(let t=0;t<4;t++)await clock.advance(1000);
+  const g=sampler.stop().groups;
+  assert.equal(count(g,'Video','targetMs'),24);
+  assert.equal(count(g,'Video','minimumMs'),12);
+});
+
+test('remote frame timing separates delivery from composition',()=>{
+  let emit;
+  const observer=new PresentationDiagnostics({requestVideoFrameCallback(fn){emit=fn;return 1;},cancelVideoFrameCallback(){}});
+  observer.start();
+  emit(0,{captureTime:10,receiveTime:42,presentationTime:60,presentedFrames:1});
+  emit(0,{presentationTime:76,presentedFrames:2});
+  observer.pause();
+  assert.equal(observer.groups().deliveryMs.value,32);
+  assert.equal(observer.groups().compositionMs.value,18);
+});

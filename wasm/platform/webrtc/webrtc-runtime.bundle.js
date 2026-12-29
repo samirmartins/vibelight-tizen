@@ -647,6 +647,13 @@
 
   // wasm/platform/webrtc/src/media-facts.mjs
   var EXTENSION = "http://www.webrtc.org/experiments/rtp-hdrext/playout-delay";
+  function engineSummary(userAgent) {
+    var _a, _b, _c, _d, _e, _f;
+    if (typeof userAgent !== "string" || !userAgent) return { engine: "engine unknown", tizen: null };
+    const tizen = (_b = (_a = /Tizen[ /](\d+(?:\.\d+)?)/.exec(userAgent)) == null ? void 0 : _a[1]) != null ? _b : null;
+    const chrome = (_f = (_e = (_c = /Chrom(?:e|ium)\/(\d+)/.exec(userAgent)) == null ? void 0 : _c[1]) != null ? _e : (_d = /\b(\d{2,3})\.\d+\.\d+\.\d+\/\d/.exec(userAgent)) == null ? void 0 : _d[1]) != null ? _f : null;
+    return { engine: chrome ? "Chromium " + chrome : "engine unknown", tizen };
+  }
   function playoutExtensionNegotiated(sdp) {
     var _a, _b;
     if (typeof sdp !== "string") return false;
@@ -659,6 +666,20 @@
   var ms = (value2) => typeof value2 === "number" && Number.isFinite(value2) && value2 >= 0 && value2 <= 1e3;
   function validHostStats(message) {
     return !!message && typeof message === "object" && !Array.isArray(message) && message.version === 1 && message.type === "host-stats" && Number.isInteger(message.frames) && message.frames > 0 && message.frames <= 2e5 && ms(message.processingMeanMs) && ms(message.processingMaxMs) && message.processingMaxMs >= message.processingMeanMs && Object.keys(message).length === 5;
+  }
+  var yesNo = (value2, unknown = "unknown") => value2 === true ? "yes" : value2 === false ? "no" : unknown;
+  function describeMediaFacts({ userAgent, hints, extension, gateway }) {
+    var _a;
+    const { engine, tizen } = engineSummary(userAgent);
+    const gatewayFacts = validMediaFacts(gateway) ? gateway : null;
+    return [
+      engine,
+      tizen ? "Tizen " + tizen : null,
+      `playout hint video ${yesNo(hints == null ? void 0 : hints.video)}, audio ${yesNo(hints == null ? void 0 : hints.audio)}`,
+      `extension negotiated ${yesNo(extension === true)}`,
+      `host negotiated ${yesNo(gatewayFacts == null ? void 0 : gatewayFacts.playoutDelayNegotiated)}`,
+      `network priority ${(_a = gatewayFacts == null ? void 0 : gatewayFacts.networkPriority) != null ? _a : "unknown"}`
+    ].filter(Boolean).join(" · ");
   }
 
   // wasm/platform/webrtc/src/session-controller.mjs
@@ -2891,6 +2912,10 @@
       this.token = 0;
       this.request = null;
       this.last = null;
+      this.deliveryMs = 0;
+      this.deliveryCount = 0;
+      this.compositionMs = 0;
+      this.compositionCount = 0;
       this.missed = 0;
       this.gap = null;
       this.available = false;
@@ -2908,6 +2933,15 @@
         this.request = null;
         const time = metadata == null ? void 0 : metadata.presentationTime, frames = metadata == null ? void 0 : metadata.presentedFrames;
         if (Number.isFinite(time) && Number.isSafeInteger(frames) && frames >= 0) {
+          const received = metadata.receiveTime, captured = metadata.captureTime;
+          if (Number.isFinite(received) && time >= received) {
+            this.compositionMs += time - received;
+            this.compositionCount++;
+            if (Number.isFinite(captured) && received >= captured) {
+              this.deliveryMs += received - captured;
+              this.deliveryCount++;
+            }
+          }
           if (this.last && time > this.last.time && frames > this.last.frames) {
             const gap = time - this.last.time, delta2 = frames - this.last.frames;
             this.gap = Math.max((_a = this.gap) != null ? _a : 0, gap);
@@ -2952,6 +2986,8 @@
     groups() {
       return {
         ...this.summary.fields("ms"),
+        deliveryMs: { value: this.deliveryCount ? this.deliveryMs / this.deliveryCount : null, unit: "ms", coverage: "estimated remote capture to reception" },
+        compositionMs: { value: this.compositionCount ? this.compositionMs / this.compositionCount : null, unit: "ms", coverage: "reception to composition" },
         missedCallbacks: { value: this.available || this.summary.n ? this.missed : null, unit: "count", coverage: "rVFC" },
         maxCallbackGap: { value: this.gap, unit: "ms", coverage: "rVFC" }
       };
@@ -3207,6 +3243,7 @@
     "totalAssemblyTime",
     "framesAssembledFromMultiplePackets",
     "jitterBufferTargetDelay",
+    "jitterBufferMinimumDelay",
     "concealmentEvents"
   ];
   var LEGACY_TIMEOUT_MS = 500;
@@ -3299,6 +3336,10 @@
         receivedFrames: 0,
         lost: 0,
         videoDelay: 0,
+        videoTarget: 0,
+        videoTargetN: 0,
+        videoMinimum: 0,
+        videoMinimumN: 0,
         videoEmitted: 0,
         audioDelay: 0,
         audioEmitted: 0,
@@ -3583,6 +3624,18 @@
         add("videoEmitted", videoEmitted);
         add("videoDelay", videoDelay);
       }
+      if (videoEmitted > 0) {
+        const target = delta(videoStats, beforeVideo, "jitterBufferTargetDelay");
+        const minimum = delta(videoStats, beforeVideo, "jitterBufferMinimumDelay");
+        if (target !== null) {
+          add("videoTarget", target);
+          add("videoTargetN", videoEmitted);
+        }
+        if (minimum !== null) {
+          add("videoMinimum", minimum);
+          add("videoMinimumN", videoEmitted);
+        }
+      }
       const audioSamples = delta(audioStats, beforeAudio, "totalSamplesReceived");
       const concealed = delta(audioStats, beforeAudio, "concealedSamples");
       add("audioSamples", audioSamples);
@@ -3752,6 +3805,8 @@
           freezeMs: field(has("freezeSeconds") ? totals.freezeSeconds * 1e3 : null, "ms", "session"),
           decodeMsPerFrame: field(has("decodeSeconds") && totals.decoded > 0 ? 1e3 * totals.decodeSeconds / totals.decoded : null, "ms", "session"),
           bufferMs: field(totals && totals.videoEmitted > 0 ? 1e3 * totals.videoDelay / totals.videoEmitted : null, "ms", "session"),
+          targetMs: field((totals == null ? void 0 : totals.videoTargetN) > 0 ? 1e3 * totals.videoTarget / totals.videoTargetN : null, "ms", "session"),
+          minimumMs: field((totals == null ? void 0 : totals.videoMinimumN) > 0 ? 1e3 * totals.videoMinimum / totals.videoMinimumN : null, "ms", "session"),
           width: field(has("width") ? totals.width : null, "px", "sample"),
           height: field(has("height") ? totals.height : null, "px", "sample"),
           frameIntervalMeanMs: field(
@@ -3967,14 +4022,14 @@
   }
   function summaryRows(config, m, events = {}) {
     var _a, _b, _c, _d, _e;
-    const f = fmt, has = number;
+    const f = fmt, has = number, android = config.deviceKind === "android";
     const rows = [];
     rows.push(["Transmission", `${config.stream || "Waiting for stream"} · ${f(config.bitrate)}/${f(m.bitrate)} Mbps cfg/rx`]);
-    rows.push(["FPS", (has(m.fpsHost) ? "PC/Rx/Player/Browser " : "Rx/Player/Browser ") + [...has(m.fpsHost) ? [m.fpsHost] : [], m.fpsReceived, m.fpsSubmitted, m.fpsPresented].map((v) => f(v)).join("/")]);
+    rows.push(["FPS", (has(m.fpsHost) ? android ? "Android/Rx/Player/Browser " : "PC/Rx/Player/Browser " : "Rx/Player/Browser ") + [...has(m.fpsHost) ? [m.fpsHost] : [], m.fpsReceived, m.fpsSubmitted, m.fpsPresented].map((v) => f(v)).join("/")]);
     rows.push(["Smoothness", `Browser interval p95/max (recorded) ${f(m.presentP95)}/${f(m.presentMax)} ms`]);
     rows.push(["Network", `RTT ${f(m.rtt)} ms` + (has(m.rttVariation) ? ` · variation ${f(m.rttVariation)} ms` : "")]);
     rows.push(["Frames", `gaps ${f(m.lossPercent, 2)}%` + (has(m.clientRejects) ? ` · reject ${f(m.clientRejects, 0)}` : "") + ` · browser drop ${f(m.browserDrops, 0)}`]);
-    if (has(m.hostProcessing)) rows.push(["PC", `processing mean/max ${f(m.hostProcessing)}/${f(m.hostProcessingMax)} ms`]);
+    if (has(m.hostProcessing)) rows.push([android ? "Android" : "PC", `${android ? "encode mean/worst window" : "processing mean/max"} ${f(m.hostProcessing)}/${f(m.hostProcessingMax)} ms`]);
     if (has(m.assembly) || has(m.append)) {
       rows.push(["TV work", (has(m.assembly) ? `assembly ${f(m.assembly, 2)} ms` : "") + (has(m.assembly) && has(m.append) ? " · " : "") + (has(m.append) ? `submit ${f(m.append, 2)} ms` : "")]);
     }
@@ -3991,6 +4046,10 @@
     const mem = groups == null ? void 0 : groups.Resources;
     const any = (group, names) => names.some((name) => g(group, name) !== null);
     const rows = [];
+    if (any("Video", ["bufferMs", "targetMs", "minimumMs"]))
+      rows.push(["Video buffer", `actual/target/minimum ${fmt(g("Video", "bufferMs"))}/${fmt(g("Video", "targetMs"))}/${fmt(g("Video", "minimumMs"))} ms`]);
+    if (any("Composition", ["deliveryMs", "compositionMs"]))
+      rows.push(["Frame timing", `estimated capture to reception ${fmt(g("Composition", "deliveryMs"))} ms · reception to composition ${fmt(g("Composition", "compositionMs"))} ms`]);
     if (any("HostRtp", ["mean", "worstWindowP95", "windowDeviation", "latePercent"]))
       rows.push(["Host cadence", `mean ${fmt(g("HostRtp", "mean"))} · worst window p95 ${fmt(g("HostRtp", "worstWindowP95"))} ms · window deviation mean ${fmt(g("HostRtp", "windowDeviation"))} ms · late ${fmt(g("HostRtp", "latePercent"))}%`]);
     rows.push(["Player cadence", `p95 start→end ${fmt(g("Composition", "firstWindowP95"))}→${fmt(g("Composition", "lastWindowP95"))} ms · worst p95/max ${fmt(g("Composition", "worstWindowP95"))}/${fmt(g("Composition", "max"))} ms · window deviation mean ${fmt(g("Composition", "windowDeviation"))} ms · late ${fmt(g("Composition", "latePercent"))}%`]);
@@ -4020,6 +4079,7 @@
       bitrate: number(settings.bitrateKbps) ? settings.bitrateKbps / 1e3 : null,
       stream: streamText(settings)
     };
+    if (context.deviceKind === "android") config.deviceKind = "android";
     const facts = typeof context.facts === "string" && context.facts.length <= 512 ? context.facts : null;
     if (facts) config.facts = facts;
     const engine = typeof context.engine === "string" && context.engine && context.engine.length <= 512 ? context.engine : null;
@@ -4048,7 +4108,7 @@
       foot: FOOT
     };
   }
-  function liveSummary(snapshot, settings) {
+  function liveSummary(snapshot, settings, deviceKind) {
     var _a, _b, _c, _d, _e, _f, _g, _h;
     const groups = snapshot == null ? void 0 : snapshot.groups, live = (_a = snapshot == null ? void 0 : snapshot.live) != null ? _a : {};
     const m = metricsFromGroups(groups);
@@ -4063,7 +4123,7 @@
       lossPercent: (_g = live.lossPercent) != null ? _g : m.lossPercent,
       audioQueue: (_h = live.audioBufferMs) != null ? _h : m.audioQueue
     });
-    const config = { stream: streamText(settings), bitrate: number(settings == null ? void 0 : settings.bitrateKbps) ? settings.bitrateKbps / 1e3 : null };
+    const config = { deviceKind, stream: streamText(settings), bitrate: number(settings == null ? void 0 : settings.bitrateKbps) ? settings.bitrateKbps / 1e3 : null };
     return summaryRows(config, m);
   }
 
@@ -4348,6 +4408,7 @@
     TrustStore: trust_store_exports,
     MediaNegotiation: media_negotiation_exports,
     GameplayInput: gameplay_input_exports,
+    describeMediaFacts,
     DiagnosticsSampler: diagnostics_sampler_exports,
     DiagnosticReport: diagnostic_report_exports,
     diagnosticId,

@@ -103,7 +103,7 @@ var WebRtcSession = (function() {
       if (!panel || run !== state || !state.sampler) return;
       panel.style.display = state.statsVisible ? 'block' : 'none';
       if (state.statsVisible) {
-        panel.textContent = rt.DiagnosticReport.liveSummary(state.sampler.snapshot(), state.settings).map(function(row) {
+        panel.textContent = rt.DiagnosticReport.liveSummary(state.sampler.snapshot(), state.settings, state.host.deviceKind).map(function(row) {
           return row[0] + ': ' + row[1];
         }).join('\n');
       }
@@ -141,6 +141,10 @@ var WebRtcSession = (function() {
           build:typeof BUILD_COMMIT !== 'undefined' ? BUILD_COMMIT : null,
           variant:'WebRTC',settings:state.settings,title:game ? game.title : '',
           durationMs:Math.max(0,now-state.startedAt),recordedMs:Math.max(0,now-state.statsStarted),
+          deviceKind:state.host.deviceKind,
+          facts:rt.describeMediaFacts(Object.assign({}, state.media.mediaFacts ? state.media.mediaFacts() : {}, {
+            userAgent:typeof navigator !== 'undefined' ? navigator.userAgent : '', gateway:state.controller.mediaFacts
+          })),
           engine:state.sampler.engineFacts()
         },groups:summary.groups,notes:summary.notes};
         var store = new rt.WasmHistoryStore({storage:deps.storage,history:DiagnosticHistory,

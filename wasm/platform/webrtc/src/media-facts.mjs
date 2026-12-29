@@ -42,6 +42,6 @@ export function describeMediaFacts({userAgent,hints,extension,gateway}){
   return [engine,tizen?'Tizen '+tizen:null,
     `playout hint video ${yesNo(hints?.video)}, audio ${yesNo(hints?.audio)}`,
     `extension negotiated ${yesNo(extension===true)}`,
-    `gateway sent it ${yesNo(gatewayFacts?.playoutDelayNegotiated)}`,
+    `host negotiated ${yesNo(gatewayFacts?.playoutDelayNegotiated)}`,
     `network priority ${gatewayFacts?.networkPriority??'unknown'}`].filter(Boolean).join(' · ');
 }

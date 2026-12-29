@@ -86,3 +86,14 @@ test('the media facts line reaches the saved diagnosis as one extra technical ro
   for(const bad of [42,{},['x'],'x'.repeat(513)])
     assert.equal(reportFromRecord({...record,context:{...record.context,facts:bad}}).config.facts,undefined,'an invalid facts value is dropped, never stored');
 });
+
+test('Android reports window averages and video buffering without extra overlay rows',()=>{
+  const settings={...record.context.settings,captureBounds:true};
+  const data={...groups,Video:{...groups.Video,bufferMs:f(18),targetMs:f(24),minimumMs:f(12)},
+    Host:{processingMeanMs:f(6),processingMaxMs:f(8)}};
+  const report=reportFromRecord({...record,context:{...record.context,deviceKind:'android'},groups:data});
+  assert.match(report.rows.find(([k])=>k==='Android')[1],/window/);
+  assert.match(report.details.find(([k])=>k==='Video buffer')[1],/18.0.*24.0.*12.0/);
+  const live=liveSummary({groups:data},settings,'android');
+  assert.ok(live.length<=9&&live.some(([k])=>k==='Android'));
+});
