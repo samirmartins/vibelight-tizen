@@ -474,6 +474,7 @@ function initIpAddressFields() {
   // Populate each IP address field with the selected values
   ipAddressFields.forEach(ipAddressField => {
     const element = document.getElementById(ipAddressField.element);
+    element.options.length = 0;
     populateSelectFields(element, 0, 255, ipAddressField.selectedValue);
   });
 }
