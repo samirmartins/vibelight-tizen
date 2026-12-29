@@ -19,7 +19,10 @@ function fixture(options={}) {
  for(const name of ['stopPollingHosts','startPollingHosts','stopSubnetScanner','stopDisplayRefreshEstimator',
   'startDisplayRefreshEstimator','stopGamepadSnapshot']) c[name]=()=>log.push(name);
  c.Controller={stopWatching(){log.push('controller stop');},startWatching(){log.push('controller start');}};
- Object.assign(c.Navigation,{stop(){log.push('nav stop');},start(){log.push('nav start');},switch(){log.push('nav switch');},pop(){log.push('nav pop');}});
+ c.Views.Hosts={};
+ let currentView=c.Views.Apps;
+ Object.assign(c.Navigation,{change(view){currentView=view;},isCurrent(view){return view===currentView;},
+  stop(){log.push('nav stop');},start(){log.push('nav start');},switch(){log.push('nav switch');},pop(){log.push('nav pop');}});
  c.WakeHost.cancel=()=>log.push('wake cancel');
  c.SessionDiagnostics={configure(){},finish(){log.push('diagnosis finish');}};
  c.showApps=host=>{log.push('menu');return c.ConsoleLibrary.open(host);};

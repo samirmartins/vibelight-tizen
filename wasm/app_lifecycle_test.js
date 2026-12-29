@@ -63,6 +63,22 @@ function scenarios() {
    assert.strictEqual(f.launched.length,0);assert.strictEqual(f.timers.size,0);
    f.visibility(false);await f.flush();assert.strictEqual(f.launched.length,0);assert.strictEqual(f.calls.wake,1);
    f.c.ConsoleLibrary.suspend();
+   // Foregrounding the host grid schedules exactly one new discovery.
+   for(const view of ['Hosts','Apps']) {
+    f=fixture();
+    loadIndexApp.into(f.c,['scheduleHostDiscovery','stopHostDiscoveryTimer']);
+    f.c.Navigation.change(f.c.Views[view]);
+    let scans=0;
+    f.c.WebRtcBridge={streamActive:()=>false,enabled:()=>true,discoverGateways(){scans++;return Promise.resolve(0);}};
+    f.visibility(true);f.visibility(false);f.visibility(false);
+    if(view==='Hosts') {
+     assert.strictEqual(f.timers.size,1);
+     await f.tick(1000);
+     assert.strictEqual(scans,1);
+     f.visibility(true);
+    }
+    assert.strictEqual(f.timers.size,0);
+   }
    // Settings remain settings, unrelated dialogs remain open, and host-list
    // polling is restored even if the previous HTTP request had no timer yet.
    f=fixture();['runtime','hosts'].forEach(x=>f.c.ConsoleLibrary.ready(x));await f.flush();
