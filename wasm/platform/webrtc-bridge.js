@@ -534,6 +534,7 @@ var WebRtcBridge = (function() {
     var networkInfo = (options && options.networkInfo) || rt.tvNetworkInfo;
     var processed = {};
     var fresh = {};
+    if (options && options.automatic) discovered.forEach(function(host) { fresh[host.fingerprint] = host; });
     var controller = new rt.DiscoveryController.DiscoveryController(network, function() {
       return Promise.resolve(networkInfo()).then(function(info) {
         return Object.assign({}, info, { known: DualHostStore.list().filter(function(entry) { return !!entry.webrtc; })
@@ -544,7 +545,7 @@ var WebRtcBridge = (function() {
         if (activeDiscovery !== controller) return;
         update(state.hosts || []);
         if (options && typeof options.onProgress === 'function') {
-          options.onProgress({ count: discovered.length, phase: state.phase, complete: state.complete });
+          options.onProgress({ count: discovered.length, phase: state.phase, complete: state.complete, code: state.code });
         }
       }
     });
@@ -576,8 +577,10 @@ var WebRtcBridge = (function() {
       renderStoredWebRtcHosts();
     }
     activeDiscovery = controller;
-    discovered = [];
-    renderDiscovered();
+    if (!options || !options.automatic) {
+      discovered = [];
+      renderDiscovered();
+    }
     return Promise.resolve(controller.search()).then(function(hosts) {
       if (activeDiscovery !== controller) return 0;
       update(hosts || []);

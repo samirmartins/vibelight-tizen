@@ -59,7 +59,8 @@ var AppLifecycle = (function() {
       restoreHostPolling = typeof hostPollScopes !== 'undefined' && Object.keys(hostPollScopes).length > 0;
       // Invalidate menu work and pending user-launch continuations before JS
       // is frozen. Native visibility handling owns idempotent stream teardown.
-      clearTimeout(startupScanTimer);
+      if (typeof stopHostDiscoveryTimer === 'function') stopHostDiscoveryTimer();
+      else clearTimeout(startupScanTimer);
       stopPollingHosts();
       stopSubnetScanner();
       WakeHost.cancel();
@@ -89,6 +90,7 @@ var AppLifecycle = (function() {
       showApps(host);
     } else {
       ConsoleLibrary.resume();
+      if (typeof scheduleHostDiscovery === 'function' && Navigation.isCurrent(Views.Hosts)) scheduleHostDiscovery(false, 1000);
       if (restoreHostPolling && !ConsoleLibrary.visible()) startPollingHosts();
     }
     restoreHostPolling = false;

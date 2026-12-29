@@ -34,6 +34,22 @@ export function lanDiscoveryTargets(ip,mask){
   return near.concat(rest);
 }
 
+// An HTTP error response also proves a listener exists (old hosts reject
+// non-upgrade requests). Only the subsequent WebSocket hello identifies it.
+// Keep failed connections to unused addresses out of Chromium's WS throttler.
+function reachable(clock,scan,target,timeout){
+  const controller=new clock.AbortController();
+  const handle={close:()=>controller.abort()};
+  scan.active.set(handle,target);
+  const timer=clock.setTimeout(handle.close,timeout);
+  return clock.fetch('http://'+target.host+':'+target.port+'/vibelight-discovery',{
+    method:'GET',mode:'no-cors',credentials:'omit',cache:'no-store',redirect:'error',
+    signal:controller.signal
+  }).catch(()=>{
+    throw new ConnectionError(controller.signal.aborted?'gateway-timeout':'gateway-unreachable');
+  }).finally(()=>{clock.clearTimeout(timer);scan.active.delete(handle);});
+}
+
 export class NativeGatewayDiscovery {
   constructor(networkFactory=()=>new NativeWebSocketNetwork(),clock=globalThis){
     this.networkFactory=networkFactory;this.clock=clock;this.current=null;this.scope='';this.offset=0;this.slowOffset=0;
@@ -57,9 +73,13 @@ export class NativeGatewayDiscovery {
     targets=endpoints;
     const offset=targets.length?this.offset%targets.length:0;
     targets=targets.slice(offset).concat(targets.slice(0,offset));
-    const fastBudget=Math.min(timeout,8000),slowBudget=Math.min(timeout-fastBudget,8000);
+    const filter=typeof this.clock.fetch==='function'&&typeof this.clock.AbortController==='function';
+    const fastBudget=Math.min(timeout,filter?14000:8000),slowBudget=Math.min(timeout-fastBudget,8000);
     const key=target=>target.host+':'+target.port;
     const known=new Set(Array.isArray(payload.known)?payload.known.map(key):[]);
+    // Rotate unknown addresses independently so remembered hosts never starve the rest.
+    const preferred=targets.filter(target=>known.has(key(target)));
+    targets=preferred.concat(targets.filter(target=>!known.has(key(target))));
     return new Promise((resolve,reject)=>{
       const scan={resolve,reject,active:new Map(),hosts:new Map(),phase:null,timer:null,fastNext:0};this.current=scan;
       const release=()=>{
@@ -98,8 +118,12 @@ export class NativeGatewayDiscovery {
           while(current()&&pass.next<queue.length&&scan.hosts.size<16){
             const target=queue[pass.next++],{host,port}=target;let network;
             try{
+              if(filter&&!known.has(key(target))){
+                await reachable(this.clock,scan,target,probeMs);
+                if(!current())return;
+              }
               network=this.networkFactory();scan.active.set(network,target);
-              const hello=await network.request('probe',target,Math.min(budget,probeMs));
+              const hello=await network.request('probe',target,filter?6000:Math.min(budget,probeMs));
               if(current()&&scan.hosts.size<16&&isHex(hello?.fingerprint,64)&&!scan.hosts.has(key(target))){
                 const entry={host,port,name:hello.name||'PC '+host,deviceKind:hello.deviceKind==='android'?'android':'pc',fingerprint:hello.fingerprint};
                 scan.hosts.set(key(target),entry);onFound(entry);
@@ -112,7 +136,7 @@ export class NativeGatewayDiscovery {
         };
         Promise.all(Array.from({length:Math.min(16,queue.length)},()=>worker())).then(()=>end(true)).catch(()=>end(false));
       };
-      phase(targets,fastBudget,400,true);
+      phase(targets,fastBudget,filter?750:400,true);
     });
   }
   close(){

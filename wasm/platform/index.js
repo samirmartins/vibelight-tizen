@@ -343,17 +343,40 @@ function showHostsMode(startup) {
   // Cancel the previous visit's checks before starting this visit's single check per PC.
   stopPollingHosts();
   startPollingHosts();
+  scheduleHostDiscovery(startup, 1000);
+}
+
+var discoveryVisit = 0;
+function stopHostDiscoveryTimer() {
+  ++discoveryVisit;
   clearTimeout(startupScanTimer);
-  startupScanTimer = setTimeout(function() {
+  startupScanTimer = 0;
+}
+
+function scheduleHostDiscovery(startup, delay) {
+  stopHostDiscoveryTimer();
+  var visit = discoveryVisit;
+  startupScanTimer = setTimeout(function scan() {
     startupScanTimer = 0;
-    if (document.hidden || isInGame || isDialogOpen || activePcCardSearch || !Navigation.isCurrent(Views.Hosts)) return;
-    // Starting the legacy scanner cancels any gateway scan, so start it first.
+    if (visit !== discoveryVisit || document.hidden || isInGame || activePcCardSearch) return;
+    if (!Navigation.isCurrent(Views.Hosts) && !(Views.HostsNav && Navigation.isCurrent(Views.HostsNav))) {
+      if (isDialogOpen) startupScanTimer = setTimeout(scan, 2000);
+      return;
+    }
+    if (isDialogOpen) {
+      startupScanTimer = setTimeout(scan, 2000);
+      return;
+    }
     if (startup && !Object.keys(hosts).length) {
       snackbarLog('Scanning the local network to discover new hosts...');
       startSubnetScanner();
     }
-    if (typeof WebRtcBridge !== 'undefined' && WebRtcBridge.enabled()) WebRtcBridge.discoverGateways();
-  }, 1000);
+    if (typeof WebRtcBridge !== 'undefined' && WebRtcBridge.enabled()) {
+      Promise.resolve(WebRtcBridge.discoverGateways({automatic:true})).then(function(count) {
+        if (visit === discoveryVisit && !document.hidden && !isInGame && !count) scheduleHostDiscovery(false, 12000);
+      });
+    }
+  }, delay);
 }
 
 // Show the Hosts grid
@@ -627,7 +650,7 @@ function searchForPcsCard() {
   var card = document.getElementById('scanHostsContainer');
   if (!card || isInGame || card.getAttribute('aria-disabled') === 'true' || typeof searchForPcs !== 'function') return;
   // WebRTC gateways (a PC with the gateway, a phone) are looked for at the same time, on the same network.
-  clearTimeout(startupScanTimer);
+  stopHostDiscoveryTimer();
   var scanWebRtc = typeof WebRtcBridge !== 'undefined' && WebRtcBridge.enabled();
   var started;
   var pcScan = new Promise(function(done) {
@@ -653,6 +676,7 @@ function searchForPcsCard() {
   Promise.all([pcScan, gatewayScan]).then(function(counts) {
     if (activePcCardSearch !== search) return;
     activePcCardSearch = null;
+    if (scanWebRtc && !counts[1] && !isInGame) scheduleHostDiscovery(false, 12000);
     card.setAttribute('aria-disabled', 'false');
     card.classList.remove('host-cell-inactive');
     if (counts[0] === null || isInGame) return;
@@ -682,7 +706,7 @@ function cancelPcSearchCard() {
 // If the `Add Host +` is selected on the host grid, then show the 
 // Add Host dialog to enter the connection details for the host PC
 function addHostDialog() {
-  if (startupScanTimer) clearTimeout(startupScanTimer);
+  if (typeof clearTimeout === 'function') stopHostDiscoveryTimer();
   if (!cancelPcSearchCard() && typeof stopSubnetScanner === 'function') stopSubnetScanner();
   var closed = false, pending = false, attempt = {};
   // Find the existing overlay and dialog elements
@@ -710,6 +734,7 @@ function addHostDialog() {
     addHostDialog.close();
     isDialogOpen = false;
     Navigation.pop();
+    if (typeof clearTimeout === 'function') scheduleHostDiscovery(false, 2000);
     // Re-enable the Continue button after canceling the operation
     $('#continueAddHost').removeClass('mdl-button--disabled').prop('disabled', false);
     // Clear the input field after canceling the operation
@@ -821,6 +846,7 @@ function addHostDialog() {
             });
           }
         });
+        if (typeof clearTimeout === 'function') scheduleHostDiscovery(false, 12000);
         if (result && ['webrtc','wasm','both'].includes(result.status)) resetAddHostDialog();
       }
     } catch (error) {
@@ -1444,7 +1470,7 @@ function hostDetailsDialog(host) {
 
 // Handle layout elements when displaying the Settings view
 function showSettingsMode() {
-  clearTimeout(startupScanTimer);
+  stopHostDiscoveryTimer();
   stopSubnetScanner();
   console.log('%c[index.js, showSettingsMode]', 'color: green;', 'Entering "Show Settings" mode.');
   $('#header-title').html('Settings');
@@ -1892,7 +1918,7 @@ function showStreamMode() {
   console.log('%c[index.js, showStreamMode]', 'color: green;', 'Entering "Show Stream" mode.');
   stopSubnetScanner();
   ConsoleLibrary.suspend();
-  clearTimeout(startupScanTimer);
+  stopHostDiscoveryTimer();
   $('#main-header').hide();
   $('#main-content').children().not('#listener, #loadingSpinner').hide();
   $('#main-content').addClass('fullscreen');

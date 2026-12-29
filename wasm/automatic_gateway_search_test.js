@@ -50,3 +50,15 @@ for (const leave of [
   assert.deepStrictEqual(f.events, ['rtc'], 'manual search supersedes the scheduled scan');
 }
 console.log('automatic_gateway_search_test: discovery order, saved hosts and cancellation OK');
+
+{
+  const f=fixture(true);
+  f.app.restoreUiAfterWasmLoad();
+  f.app.isDialogOpen=true; f.tick();
+  f.app.isDialogOpen=false; f.tick();
+  assert.deepStrictEqual(f.events,['rtc'],'revisit a scan skipped by a dialog');
+  setImmediate(()=>{
+    f.tick();
+    assert.deepStrictEqual(f.events,['rtc','rtc'],'a phone enabled later is still discoverable');
+  });
+}

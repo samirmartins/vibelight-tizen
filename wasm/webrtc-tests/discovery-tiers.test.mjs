@@ -97,3 +97,31 @@ test('network info failure is an incomplete search, not proof that the network h
   assert.equal(states.at(-1).state,'failed');
   assert.equal(states.at(-1).complete,false);
 });
+
+test('a slow Android at the end of a /24 is found without a WebSocket storm',async()=>{
+  const clock=new Clock(),http=[],sockets=[],phone='192.168.50.254';
+  clock.AbortController=AbortController;
+  clock.fetch=(url,options)=>new Promise((resolve,reject)=>{
+    const host=new URL(url).hostname;
+    http.push(host);
+    if(host===phone)clock.setTimeout(()=>resolve({type:'opaque'}),650);
+    options.signal.addEventListener('abort',()=>reject(new Error('closed')));
+  });
+  const scanner=new NativeGatewayDiscovery(()=>({
+    request(type,target,timeout){
+      sockets.push(target.host);
+      if(target.host!==phone||timeout<1800)return Promise.reject(new ConnectionError('gateway-timeout'));
+      return new Promise(resolve=>clock.setTimeout(()=>resolve({fingerprint:'a'.repeat(64),deviceKind:'android'}),1800));
+    },close(){}
+  }),clock);
+  const payload={ip:'192.168.50.1',mask:'255.255.255.0',nonce:'a'.repeat(32)};
+  const search=scanner.request('discover',payload);
+  await clock.advance(16000);
+  assert.equal((await search).hosts[0]?.host,phone);
+  assert.equal(new Set(http).size,253);
+  assert.deepEqual(sockets,[phone]);
+  const again=scanner.request('discover',payload);
+  const cancelled=assert.rejects(again,e=>e.code==='network-cancelled');
+  scanner.close();await cancelled;await flush();
+  assert.equal(clock.tasks.size,0);
+});

@@ -1546,6 +1546,25 @@
     }
     return near.concat(rest);
   }
+  function reachable(clock, scan, target, timeout) {
+    const controller = new clock.AbortController();
+    const handle = { close: () => controller.abort() };
+    scan.active.set(handle, target);
+    const timer = clock.setTimeout(handle.close, timeout);
+    return clock.fetch("http://" + target.host + ":" + target.port + "/vibelight-discovery", {
+      method: "GET",
+      mode: "no-cors",
+      credentials: "omit",
+      cache: "no-store",
+      redirect: "error",
+      signal: controller.signal
+    }).catch(() => {
+      throw new ConnectionError(controller.signal.aborted ? "gateway-timeout" : "gateway-unreachable");
+    }).finally(() => {
+      clock.clearTimeout(timer);
+      scan.active.delete(handle);
+    });
+  }
   var NativeGatewayDiscovery = class {
     constructor(networkFactory = () => new NativeWebSocketNetwork(), clock = globalThis) {
       this.networkFactory = networkFactory;
@@ -1583,9 +1602,12 @@
       targets = endpoints;
       const offset = targets.length ? this.offset % targets.length : 0;
       targets = targets.slice(offset).concat(targets.slice(0, offset));
-      const fastBudget = Math.min(timeout, 8e3), slowBudget = Math.min(timeout - fastBudget, 8e3);
+      const filter = typeof this.clock.fetch === "function" && typeof this.clock.AbortController === "function";
+      const fastBudget = Math.min(timeout, filter ? 14e3 : 8e3), slowBudget = Math.min(timeout - fastBudget, 8e3);
       const key4 = (target) => target.host + ":" + target.port;
       const known = new Set(Array.isArray(payload.known) ? payload.known.map(key4) : []);
+      const preferred = targets.filter((target) => known.has(key4(target)));
+      targets = preferred.concat(targets.filter((target) => !known.has(key4(target))));
       return new Promise((resolve, reject) => {
         const scan = { resolve, reject, active: /* @__PURE__ */ new Map(), hosts: /* @__PURE__ */ new Map(), phase: null, timer: null, fastNext: 0 };
         this.current = scan;
@@ -1635,9 +1657,13 @@
               const target = queue[pass.next++], { host, port } = target;
               let network;
               try {
+                if (filter && !known.has(key4(target))) {
+                  await reachable(this.clock, scan, target, probeMs);
+                  if (!current()) return;
+                }
                 network = this.networkFactory();
                 scan.active.set(network, target);
-                const hello = await network.request("probe", target, Math.min(budget, probeMs));
+                const hello = await network.request("probe", target, filter ? 6e3 : Math.min(budget, probeMs));
                 if (current() && scan.hosts.size < 16 && isHex(hello == null ? void 0 : hello.fingerprint, 64) && !scan.hosts.has(key4(target))) {
                   const entry = { host, port, name: hello.name || "PC " + host, deviceKind: hello.deviceKind === "android" ? "android" : "pc", fingerprint: hello.fingerprint };
                   scan.hosts.set(key4(target), entry);
@@ -1653,7 +1679,7 @@
           };
           Promise.all(Array.from({ length: Math.min(16, queue.length) }, () => worker())).then(() => end(true)).catch(() => end(false));
         };
-        phase(targets, fastBudget, 400, true);
+        phase(targets, fastBudget, filter ? 750 : 400, true);
       });
     }
     close() {
