@@ -3,6 +3,7 @@
 // released at the end. The video itself needs a screen; its negotiation is checked with the TV's own verifier.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {fixture} from '../fixtures/console-library.cjs';
 import {loadTv,MemoryStorage} from './helpers/tv-env.mjs';
 import {harnessAvailable,startHarness} from './helpers/harness.mjs';
 
@@ -59,13 +60,50 @@ async function connected(host){
   return {context,rt,h,video:fakeVideo()};
 }
 
+function answerOffer(gateway){const media={prepare(){},close(){this.closed=true;},candidate:async()=>{},async offer(message){await gateway.send({version:1,type:'answer',sessionId:message.sessionId,sdp:'v=0\r\n'});media.onReady();}};return media;}
+
+test('ten Android sessions return to an authenticated Library without manual refresh',{skip},async()=>{
+  const host=await startHarness();
+  try{
+    const {context,rt,h,video}=await connected(host);
+    const f=fixture(),library=f.c.ConsoleLibrary;
+    let started,opening,streaming;
+    const session=context.WebRtcSession.create({runtime:rt,video,storage:context.localStorage,mediaFactory:answerOffer,
+      onState:state=>{streaming=state==='streaming';},
+      onEnded(){f.c.isInGame=false;opening=library.open(h);}});
+    h.play=id=>{
+      f.suspend();
+      started=session.start(h,h.appIdFor(id),UI);
+      return started;
+    };
+    await library.open(h);
+    for(let cycle=1;cycle<=10;cycle++){
+      started=opening=null;
+      f.node('libraryPlay').click();
+      assert.equal((await started).status,'started');
+      await until(()=>streaming,'streaming');
+      session.stop();await until(()=>opening,'automatic return');await opening;
+      if(cycle===5){
+        h.gateway().close();
+        const retry=[...f.timers].find(([,timer])=>timer.ms===4000);
+        assert(retry,'detect the late disconnect');
+        f.timers.delete(retry[0]);retry[1].fn();
+        await until(()=>h.online&&/2 games/.test(f.node('libraryStatus').textContent),'automatic recovery');
+      }
+      assert(h.online&&h.gateway().ready,'authenticated after cycle '+cycle);
+      assert.match(f.node('libraryStatus').textContent,/2 games/);
+    }
+    library.hide();assert.equal(await host.settle(0),0);
+  }finally{await host.stop();}
+});
+
 test('a stream runs to "streaming", reports its states, and is released completely when stopped',{skip},async()=>{
   const host=await startHarness();
   try{
     const e=await connected(host),states=[];
     const session=e.context.WebRtcSession.create({runtime:e.rt,video:e.video,storage:e.context.localStorage,onState:s=>states.push(s),
       // The video negotiation needs a browser; here the engine's own media is replaced by one that answers like it.
-      mediaFactory:(gateway,input)=>{const media={prepare(){},close(){this.closed=true;},candidate:async()=>{},async offer(message){await gateway.send({version:1,type:'answer',sessionId:message.sessionId,sdp:'v=0\r\n'});media.onReady();}};return media;}});
+      mediaFactory:answerOffer});
     const started=await session.start(e.h,'1',UI);
     assert.equal(started.status,'started',JSON.stringify(started));
     await until(()=>states.includes('streaming'),'streaming');
