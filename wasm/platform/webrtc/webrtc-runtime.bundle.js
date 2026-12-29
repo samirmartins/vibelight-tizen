@@ -1712,7 +1712,7 @@
     }
     if (offer) {
       const { width: w, height: h, fps } = settings;
-      const images = video.lines.filter((line) => line.startsWith("a=imageattr:"));
+      const images = video.lines.filter((line) => line.startsWith("a=imageattr:" + selected.id + " "));
       const range = images.length === 1 && /^a=imageattr:(\d+) send \[x=\[(\d+):(\d+)\],y=\[(\d+):(\d+)\],fps=\[(\d+):(\d+)\]\]$/.exec(images[0]);
       const validMin = (min, max) => +min === max || settings.captureBounds === true && +min > 0 && +min < max;
       if (!range || range[1] !== selected.id || !validMin(range[2], w) || +range[3] !== w || !validMin(range[4], h) || +range[5] !== h || +range[6] !== fps || +range[7] !== fps)

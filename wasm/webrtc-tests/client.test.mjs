@@ -324,3 +324,9 @@ test('only negotiated Android offers accept capture ranges within the selected m
     ranged.replace('m=audio','a=imageattr:96 send [x=[480:1920],y=[864:1080],fps=[60:60]]\r\nm=audio')])
     await assert.rejects(attempt(invalid,true),/Samsung/);
 });
+
+test('PC gateway may signal one fixed mode for each H.264 payload',async()=>{
+  const sdp=offer.sdp.replace('SAVPF 96','SAVPF 96 97')
+    .replace('m=audio','a=rtpmap:97 H264/90000\r\na=imageattr:97 send [x=[1920:1920],y=[1080:1080],fps=[60:60]]\r\nm=audio');
+  await media().result.offer({...offer,sdp});
+});
