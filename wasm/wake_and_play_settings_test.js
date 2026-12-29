@@ -64,7 +64,7 @@ assert(hostList.indexOf('sortAppsListBtn') >= 0 && hostList.indexOf('sortAppsLis
   assert.doesNotThrow(() => loadIndexApp.restoreDefaults());
   // Restore defaults resets it.
   const resets = [];
-  loadIndexApp.restoreDefaults({WakeAndPlay: {reset(element, store) { resets.push([element, store]); }}, localStorage: storage, document: {getElementById: () => button, querySelector: () => ({MaterialSwitch: {on() {}, off() {}, disable() {}}})}});
+  loadIndexApp.restoreDefaults({WakeAndPlay: {reset(element, store) { resets.push([element, store]); }}, localStorage: storage, document: {getElementById: id => id === 'wakePlayPolicyBtn' ? button : loadIndexApp.chain(), querySelector: () => ({MaterialSwitch: {on() {}, off() {}, disable() {}}})}});
   assert.deepStrictEqual(resets, [[button, storage]], 'restore defaults resets it');
 }
 console.log('wake_and_play_settings_test: OK');
