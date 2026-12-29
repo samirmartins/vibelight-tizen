@@ -11,7 +11,10 @@ that reason: the two lines are separate and should never be read as one.
 
 - Unified Normal WGT (WASM + WebRTC v0.1.2 ES2018), parallel discovery, dual-sync pairing, 1-card Hosts and Library connection badge.
 - Centered TV launcher icon (res/icon.png) and updated bundled guide QR to https://vibelight.samirmartins.com.br/.
-- Added WebRTC PC Gateway (Windows EXE + Linux GTK3 AppImage) and Android 10+ Host APK.
+- `VibeLight-v5.0.2-samirmartins.wgt` — update the Normal TV app for PC streaming over WASM.
+- `VibeLight-Android-Kit-v5.0.2.zip` — install the APK on Android 10+ and the phone-badge Game Mode WGT on a Samsung TV from 2022 or later. Both TV apps can coexist and pair independently.
+- The Android host requests low-delay video playback and negotiates capture bounds across rotations with compatible receivers. Older clients keep fixed signaling.
+- WebRTC diagnosis shows video buffering and distinguishes Android from PC encoding statistics. The PC gateway remains available as source.
 - The TV app no longer stays on "Loading VibeLight..." when the TV refuses to report its model code (the Samsung TV emulator does).
 - When the host refuses to start a WebRTC stream, the TV now says why instead of silently returning to the library.
 - "Forget this host" returns the focus to the first card instead of leaving the remote on a card that no longer exists.

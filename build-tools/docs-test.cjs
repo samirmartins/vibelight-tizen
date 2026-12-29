@@ -123,3 +123,10 @@ assert(guideCss.includes('--bg:#111319') && guideCss.includes('--surface:#1c212c
 assert(!guideCss.includes('#9af2d4') && !guideCss.includes('#0c1119'), 'legacy mint/slate palette removed from guide.css');
 assert(read('build-tools/build-docs.cjs').includes('content="#111319"'), 'build-docs.cjs emits Prism theme-color');
 console.log('docs-test: three-language parity, accent-aware answer search, excerpts, stable routes, locale links, release version '+metadata.published+' across documents and '+links.checked+' Markdown links PASS');
+
+for(const file of ['README.md','INSTALLATION.md','CHANGELOG.md','RELEASE_NOTES.md',
+    'docs/_source/en.json','docs/_source/pt-br.json','docs/_source/es.json']){
+  const text=read(file);
+  assert(text.includes('VibeLight-Android-Kit-v5.0.2.zip'),file+' should identify the Android kit');
+  assert(text.includes('VibeLight-v5.0.2-samirmartins.wgt'),file+' should identify the Normal widget');
+}

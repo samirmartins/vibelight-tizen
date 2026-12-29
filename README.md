@@ -34,6 +34,13 @@ device on the same network.
    Windows or Linux gateway and [WebRTC on Android](INSTALLATION.md#webrtc-on-android)
    for the phone's screen and selected apps.
 
+## v5.0.2 preview packages
+
+- `VibeLight-v5.0.2-samirmartins.wgt` — update the Normal TV app for PC streaming over WASM.
+- `VibeLight-Android-Kit-v5.0.2.zip` — install the APK on Android 10+ and the phone-badge Game Mode WGT on a Samsung TV from 2022 or later. Both TV apps can coexist and pair independently.
+
+The PC WebRTC gateway is available in source only for this preview.
+
 ## Documentation
 
 **[Visual guide — installation, settings and controls](https://vibelight.samirmartins.com.br/)**

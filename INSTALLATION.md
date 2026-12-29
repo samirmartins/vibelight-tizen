@@ -59,10 +59,14 @@ All three paths use the same TV app. Under **PCs**, choose **Find PCs** or
 3. Enter the PIN shown on the TV in the host's web interface, then choose a game in
    the TV library. See the [illustrated PIN guide](https://vibelight.samirmartins.com.br/#pair-pin).
 
+### v5.0.2 preview packages
+
+- `VibeLight-v5.0.2-samirmartins.wgt` — update the Normal TV app for PC streaming over WASM.
+- `VibeLight-Android-Kit-v5.0.2.zip` — install the APK on Android 10+ and the phone-badge Game Mode WGT on a Samsung TV from 2022 or later. Both TV apps can coexist and pair independently.
+
 ### WebRTC on PC
 
-1. Open the VibeLight Gateway on the PC using the Windows x64 EXE or Linux x86_64 AppImage.
-   On Linux, make the downloaded AppImage executable before opening it.
+1. For developers testing a local build, open the VibeLight Gateway on the PC. Windows and Linux installers are outside the preview packages.
 2. Follow the gateway's setup to connect it to the PC's VibeShine or Sunshine
    instance and select **Pair a TV**.
 3. Select the gateway on the TV and choose **WebRTC** or **Both** when offered.

@@ -1,32 +1,18 @@
 # VibeLight Tizen v5.0.2
 
-## Highlights
+## What's new
 
-- **Unified Normal `.wgt` (WASM + WebRTC):** single Tizen package without `use.game.mode`, preserving the frozen WASM gameplay source contract of v5.0.1 while bundling the v0.1.2 WebRTC client engine (ES2018 / Chromium 69) with zero-cost lazy isolation.
-- **Unified PC discovery, dual-sync pairing and Library badge:** parallel WASM (`47989`) + WebRTC (`8000`, found by scanning the local network) discovery, one card for an explicitly associated PC in Hosts (`WASM`, `WebRTC`, `WASM · WebRTC`, `Android · WebRTC`), and a compact `WASM`/`WebRTC` badge in the Library header across all 4 layouts and 4 themes.
-- **Centered TV launcher icon & custom-domain guide QR:** recentered the Prism symbol in `res/icon.png` (`dx = 0.0 px`) and updated the bundled guide QR to `https://vibelight.samirmartins.com.br/`.
-- **WebRTC PC Gateway (Windows `.exe` + Linux `.AppImage`):** 4 VibeLight themes (`Prism`, `Emerald`, `Midnight`, `Classic`), Prism icon, signaling port preference, logs folder shortcut, 2–4 MiB UDP media buffers, Linux QoS/process policy parity, and dead `resume-v1` removal.
-- **Android Host `.apk` (Android 10+, no root):** native Kotlin host speaking the Gateway v1 protocol with the `"Android Screen"` card, launchable apps with simple filtering, 4 themes, and EN / PT-BR / ES strings.
+- Mirror your Android screen or launch selected apps from the TV. Connect a controller directly to the phone.
+- Keep the Normal app for PC streaming and install the Android Game Mode app alongside it with independent pairings.
+- Identify WASM and WebRTC sessions from the Library badge. WASM remains the default for PC. The PC WebRTC gateway is source-only for this preview.
+- The Android sender requests low-delay playback and advertises capture sizes across rotations to compatible TVs. Actual latency depends on the hardware and network.
+- Review video buffering in the local WebRTC diagnosis. On the phone, enable send-delay measurements for the active session.
 
+## Downloads
 
-## Candidate reliability updates
+- `VibeLight-v5.0.2-samirmartins.wgt` — update the Normal TV app for PC streaming over WASM.
+- `VibeLight-Android-Kit-v5.0.2.zip` — install the APK on Android 10+ and the phone-badge Game Mode WGT on a Samsung TV from 2022 or later. Both TV apps can coexist and pair independently.
 
-- WebRTC video, mouse and keyboard capture, D-pad and touch selection, stream menu, shortcuts, typed text, opt-in statistics
-  and local diagnosis history use the same application surface without calling the WASM stream path.
-- A selected WebRTC host returns to its Library after Settings or a stream; hidden/replaced menus release old connections and
-  stale replies cannot change the current host.
-- Discovery publishes results during the fast eight-second sweep, then tries remaining/slow targets within an additional
-  eight-second budget. Cancellation prevents late card changes. Unproven same-address host records remain separate; explicit
-  paired PC associations provide a single dual-transport card.
-- Android admits at most the configured number of sockets including handshakes, expires unfinished pairing and serializes
-  media teardown. Unsupported video/audio/bitrate requests are refused before streaming; compatible session adjustments are
-  disclosed, and an app launch failure offers Android Screen instead of claiming a successful launch.
-- Artwork work is concentrated on the visible Library and adjacent cards. Retained encoded thumbnails have a 32 MiB budget
-  without reducing the existing dimensions or hero artwork.
-- The Windows offline dependency recipe and Linux AppImage dependency checks are reproducible locally. The Android release APK
-  is signed with a stable release key; a previously installed debug build uses a different signature and must be uninstalled
-  (its local pairing/setting data will not migrate automatically).
+## Installation
 
-This is a release candidate, not a claim of measured performance on every Samsung TV, Android device, Windows version or
-Linux distribution. WebRTC signaling uses the established trusted local-network protocol; do not expose the gateway to the
-Internet or untrusted networks. No signaling-protocol or authentication-architecture migration is included.
+Follow the [installation guide](INSTALLATION.md). Extract the Android kit before installing its two components. Update each app in place to retain its data. On older compatible TVs, use the Normal app for Android mirroring.
