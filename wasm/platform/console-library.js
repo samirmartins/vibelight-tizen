@@ -769,6 +769,8 @@ var ConsoleLibrary = (function() {
     }
     cancel(); scope = createMenuRequestScope();
     var current = scope, token = epoch, reached = false;
+    var returningGateway = afterStream && host.webrtcOnly === true;
+    if (returningGateway) afterStream = false;
     refreshCovers = forceCovers === true;
     checking = true; reachState = 'unknown';
     status('Checking PC...'); updateSelection();
@@ -802,11 +804,14 @@ var ConsoleLibrary = (function() {
       if (!reached && !closing) { host.online = false; reachState = 'offline'; }
       // No response cannot distinguish a powered-off PC from a slow Sunshine,
       // firewall or network failure. Do not claim to have measured its power.
-      if (!reached && !closing && afterStream && !(error && error.unreachable)) {
-        // The first check after a stream: the host may still be closing the session. Check once more
-        // in a few seconds before saying the PC is unavailable. Not when the PC was not even reached:
-        // a PC closing a session still accepts connections, one that is off does not.
+      // A gateway can still be releasing media when authentication or the first list request runs.
+      var retryGateway = returningGateway && (reached || (error && error.unreachable));
+      if (!closing && (retryGateway || (!reached && afterStream && !(error && error.unreachable)))) {
         afterStream = false;
+        if (retryGateway) {
+          host.online = false;
+          reachState = 'unknown';
+        }
         status('Checking PC...');
         clearTimeout(retryTimer);
         retryTimer = setTimeout(function() { retryTimer = 0; if (active && !isInGame && valid(token)) refresh(false); }, 4000);

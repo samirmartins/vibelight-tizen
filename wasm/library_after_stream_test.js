@@ -71,6 +71,22 @@ async function played() {
   assert.strictEqual(f.status(), UNAVAILABLE, 'said at the first check');
   assert.strictEqual(f.retryTimers(), 0, 'no second check for a PC that was not reached');
 
+  // A WebRTC gateway can temporarily refuse reconnects while releasing media.
+  for (const code of ['gateway-timeout', 'gateway-unreachable', 'list-failed']) {
+    f = await played();
+    f.host.external = f.host.webrtcOnly = true;
+    const method = code === 'list-failed' ? 'getAppListWithCacheFlush' : 'connect';
+    const original = f.host[method];
+    f.host[method] = () => Promise.reject(Object.assign(Error(code), {code, unreachable: true}));
+    f.exit(); f.finish(); await f.flush();
+    assert.strictEqual(f.retryTimers(), 1, code);
+    assert.strictEqual(f.status(), 'Checking PC...');
+    f.host[method] = original;
+    await f.fire(4000);
+    assert.match(f.status(), /PC online/);
+    assert.strictEqual(f.retryTimers(), 0);
+  }
+
   // The first check works: no retry at all.
   f = await played();
   f.exit(); f.finish(); await f.flush();
