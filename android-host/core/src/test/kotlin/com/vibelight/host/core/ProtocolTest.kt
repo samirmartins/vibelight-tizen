@@ -149,4 +149,12 @@ class ProtocolTest {
         val facts = Protocol.mediaFacts(true, "marked"); assertEquals(4, facts.length()); assertEquals("not-applied", Protocol.mediaFacts(false, "whatever").getString("networkPriority"))
         try { Protocol.hostStats(0, 1.0, 1.0); fail() } catch (_: IllegalArgumentException) { }
     }
+
+    @Test fun captureBoundsRequiresExplicitAgreement() {
+        assertTrue(Protocol.capabilities().getBoolean("captureBounds"))
+        fun request(value: String) = start().replace("\"width\"", "\"captureBounds\":$value,\"width\"")
+        assertFalse((Protocol.parseClient(start()) as ClientMessage.Start).settings.captureBounds)
+        assertTrue((Protocol.parseClient(request("true")) as ClientMessage.Start).settings.captureBounds)
+        assertEquals("invalid-message", code(request("1")))
+    }
 }

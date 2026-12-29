@@ -8,11 +8,11 @@ const root = process.env.REPO_ROOT, folder = process.env.SDP_DIR;
 const {verifyMediaSdp} = await import(pathToFileURL(`${root}/wasm/platform/webrtc/src/media-negotiation.mjs`).href);
 
 for (const name of readdirSync(folder).filter(n => n.endsWith('.sdp'))) {
-  const [, width, height, fps, codec] = /^(\d+)x(\d+)@(\d+)-(\w+)\.sdp$/.exec(name);
+  const [, width, height, fps, codec, bounds] = /^(\d+)x(\d+)@(\d+)-(\w+)-(true|false)\.sdp$/.exec(name);
   test(`the offer for ${width}x${height}@${fps} (${codec} requested) is accepted by the TV`, () => {
     const sdp = readFileSync(`${folder}/${name}`, 'utf8');
     // The TV itself falls back to H.264 when an SDR HEVC request meets an offer without H.265 (WebRtcMedia.offer).
-    const settings = {width: +width, height: +height, fps: +fps, codec: 'h264', hdr: false, audioChannels: 2, bitrateKbps: 20000};
+    const settings = {captureBounds: bounds === "true", width: +width, height: +height, fps: +fps, codec: 'h264', hdr: false, audioChannels: 2, bitrateKbps: 20000};
     assert.ok(!/^a=rtpmap:\d+ H265\/90000\r?$/mi.test(sdp));
     assert.match(sdp, /a=imageattr:\d+ send \[x=\[\d+:\d+\],y=\[\d+:\d+\],fps=\[\d+:\d+\]\]/);
     assert.doesNotThrow(() => verifyMediaSdp(sdp, settings, {offer: true}));

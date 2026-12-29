@@ -23,7 +23,7 @@ object SdpMunger {
         return Regex("^a=extmap:\\d+(?:/\\w+)? " + Regex.escape(PLAYOUT_DELAY) + "\\s*$", RegexOption.MULTILINE).containsMatchIn(video)
     }
 
-    fun forTv(sdp: String, settings: StreamSettings, adjustLevel: Boolean = true): String {
+    fun forTv(sdp: String, settings: StreamSettings, adjustLevel: Boolean = true, minimum: CaptureSize.Size? = null): String {
         val lines = sdp.replace("\r\n", "\n").split("\n").dropLastWhile { it.isEmpty() }
         val firstMedia = lines.indexOfFirst { it.startsWith("m=") }
         if (firstMedia < 0) throw SdpException("The offer has no media")
@@ -34,7 +34,7 @@ object SdpMunger {
         val audio = sections.singleOrNull { it.kind == "audio" } ?: throw SdpException("The offer has no audio")
         // The TV opens its controller input on data channels the host creates; without them the TV ends the stream after ten seconds.
         sections.singleOrNull { it.kind == "application" } ?: throw SdpException("The offer has no data channel for the TV's controller")
-        shapeVideo(video, settings, adjustLevel)
+        shapeVideo(video, settings, adjustLevel, minimum.takeIf { settings.captureBounds })
         shapeAudio(audio)
         return (head + sections.flatMap { it.lines }).joinToString("\r\n") + "\r\n"
     }
@@ -57,7 +57,7 @@ object SdpMunger {
         }
     }
 
-    private fun shapeVideo(video: Section, settings: StreamSettings, adjustLevel: Boolean) {
+    private fun shapeVideo(video: Section, settings: StreamSettings, adjustLevel: Boolean, minimum: CaptureSize.Size?) {
         val all = video.payloads()
         val h264 = all.filter { video.codecOf(it) == "H264/90000" && video.fmtp(it)?.contains("packetization-mode=1") == true }
         if (h264.isEmpty()) throw SdpException("The phone's encoder does not offer H.264")
@@ -78,7 +78,7 @@ object SdpMunger {
         video.lines.addAll(rewritten)
         // The Samsung mode line goes right after the codec's own attributes, once.
         val lastRtpmap = video.lines.indexOfLast { it.startsWith("a=rtpmap:") || it.startsWith("a=fmtp:") || it.startsWith("a=rtcp-fb:") }
-        video.lines.add(lastRtpmap + 1, "a=imageattr:${ordered[0]} send [x=[${settings.width}:${settings.width}],y=[${settings.height}:${settings.height}],fps=[${settings.fps}:${settings.fps}]]")
+        video.lines.add(lastRtpmap + 1, "a=imageattr:${ordered[0]} send [x=[${minimum?.width ?: settings.width}:${settings.width}],y=[${minimum?.height ?: settings.height}:${settings.height}],fps=[${settings.fps}:${settings.fps}]]")
         if (video.lines.none { it.startsWith("a=extmap:") && it.endsWith(PLAYOUT_DELAY) }) {
             val used = video.lines.filter { it.startsWith("a=extmap:") }.map { it.substringAfter("a=extmap:").substringBefore(' ').substringBefore('/').toInt() }.toSet()
             val id = (1..14).firstOrNull { it !in used } ?: throw SdpException("No free header extension id")

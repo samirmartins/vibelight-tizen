@@ -11,7 +11,7 @@ class ProtocolError(val code: String, message: String, val requestType: String =
 data class StreamSettings(
     val width: Int, val height: Int, val fps: Int, val codec: String, val bitrateKbps: Int,
     val hdr: Boolean, val fullRange: Boolean, val refreshRateX100: Int, val audioChannels: Int,
-    val playHostAudio: Boolean, val optimizeGames: Boolean
+    val playHostAudio: Boolean, val optimizeGames: Boolean, val captureBounds: Boolean = false
 )
 
 sealed interface ClientMessage {
@@ -114,7 +114,9 @@ object Protocol {
         val video = message.opt("video"); val audio = message.opt("audio")
         if (video !is JSONObject || audio !is JSONObject) throw ProtocolError("invalid-message", "Invalid start-session settings")
         requireKeys(message, setOf("version", "type", "appId", "video", "audio", "optimizeGames"))
-        requireKeys(video, setOf("width", "height", "fps", "codec", "bitrateKbps", "hdr", "fullRange", "refreshRateX100"))
+        requireKeys(video, setOf("width", "height", "fps", "codec", "bitrateKbps", "hdr", "fullRange", "refreshRateX100", "captureBounds"))
+        if (video.has("captureBounds") && video.opt("captureBounds") !is Boolean)
+            throw ProtocolError("invalid-message", "Invalid capture bounds flag")
         requireKeys(audio, setOf("channels", "playHostAudio"))
         val codec = (video.opt("codec") as? String)?.lowercase() ?: throw ProtocolError("invalid-message", "Invalid start-session settings")
         if (codec != "h264" && codec != "hevc" && codec != "av1") throw ProtocolError("unsupported-settings", "Unsupported video codec")
@@ -127,7 +129,8 @@ object Protocol {
         val settings = StreamSettings(
             settingInteger(video, "width"), settingInteger(video, "height"), settingInteger(video, "fps"), codec,
             settingInteger(video, "bitrateKbps"), hdr, video.opt("fullRange") as? Boolean ?: false, refresh,
-            settingInteger(audio, "channels"), audio.opt("playHostAudio") as? Boolean ?: false, message.opt("optimizeGames") as? Boolean ?: true
+            settingInteger(audio, "channels"), audio.opt("playHostAudio") as? Boolean ?: false, message.opt("optimizeGames") as? Boolean ?: true,
+            video.opt("captureBounds") == true
         )
         AndroidProfile.check(settings)?.let { throw ProtocolError("unsupported-settings", it) }
         return settings
@@ -190,7 +193,7 @@ object Protocol {
             .also { if (runningAppId != null) it.put("runningAppId", runningAppId) }
 
     fun capabilities(): JSONObject {
-        val message = envelope("capabilities")
+        val message = envelope("capabilities").put("captureBounds", true)
         val videoModes = JSONArray(); val resolutions = JSONArray()
         for (mode in AndroidProfile.modes) {
             videoModes.put(JSONObject().put("width", mode.width).put("height", mode.height).put("fps", mode.fps)

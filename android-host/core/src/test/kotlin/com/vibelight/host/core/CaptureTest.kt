@@ -86,4 +86,15 @@ class CaptureTest {
             assertTrue("$w x $h in $mw x $mh -> $size is ${"%.1f".format(error * 100)}% off", error < 0.03)
         }
     }
+
+    @Test fun boundsIncludeBothOrientations() {
+        assertEquals(CaptureSize.Size(480, 864), CaptureSize.minimum(2400, 1080, 1920, 1080))
+        for (mode in AndroidProfile.modes) {
+            val min = CaptureSize.minimum(1080, 2400, mode.width, mode.height)
+            for ((x, y) in listOf(1080 to 2400, 2400 to 1080)) {
+                val size = CaptureSize.fit(x, y, mode.width, mode.height)
+                assertTrue(size.width in min.width..mode.width && size.height in min.height..mode.height)
+            }
+        }
+    }
 }

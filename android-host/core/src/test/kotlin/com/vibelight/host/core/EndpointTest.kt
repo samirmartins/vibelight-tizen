@@ -18,6 +18,7 @@ private const val nonce = "0123456789abcdef0123456789abcdef"
 class EndpointTest {
 
     private class FakeMedia : MediaEngine {
+        @Volatile var bounds = false
         @Volatile var sink: MediaSink? = null
         val calls = java.util.concurrent.CopyOnWriteArrayList<String>()
         @Volatile var failStart: String? = null
@@ -26,6 +27,7 @@ class EndpointTest {
         @Volatile var holdStart: CountDownLatch? = null
         @Volatile var holdStop: CountDownLatch? = null
         override fun start(appId: String, settings: StreamSettings, sink: MediaSink) {
+            bounds = settings.captureBounds
             calls.add("start:$appId:${settings.codec}:${settings.bitrateKbps}"); failStart?.let { throw IllegalStateException(it) }
             startEntered.countDown()
             holdStart?.await(5, TimeUnit.SECONDS)
@@ -522,6 +524,15 @@ class EndpointTest {
             r.endpoint.closeAll()
             assertTrue(c.closedWithin(2000))
             assertEquals("idle", r.endpoint.state())
+        }
+    }
+
+    @Test fun passesNegotiatedBoundsToMedia() {
+        val r = rig()
+        r.ready(r.pairTv()).use { c ->
+            c.send(start("1").replace("\"video\":{", "\"video\":{\"captureBounds\":true,"))
+            repeat(4) { c.receiveJson() }
+            assertTrue(r.media.bounds)
         }
     }
 }

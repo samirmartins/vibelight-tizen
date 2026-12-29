@@ -76,6 +76,13 @@ object CaptureSize {
         return Size(aligned(screenWidth * scale, modeWidth), aligned(screenHeight * scale, modeHeight))
     }
 
+    // Reserve the smallest dimensions needed across both orientations.
+    fun minimum(width: Int, height: Int, modeWidth: Int, modeHeight: Int): Size {
+        val current = fit(width, height, modeWidth, modeHeight)
+        val rotated = fit(height, width, modeWidth, modeHeight)
+        return Size(minOf(current.width, rotated.width), minOf(current.height, rotated.height))
+    }
+
     private fun aligned(value: Double, limit: Int): Int {
         if (Math.round(value) >= limit) return limit
         return minOf(maxOf(16, (Math.round(value / 16.0) * 16).toInt()), limit)

@@ -139,4 +139,10 @@ class SdpMungerTest {
         assertTrue(SdpMunger.playoutDelayNegotiated(answer.replace("extmap:5 ", "extmap:5/sendrecv ")))
         assertFalse(SdpMunger.playoutDelayNegotiated("v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 102\r\na=mid:1\r\n")); assertFalse(SdpMunger.playoutDelayNegotiated(""))
     }
+
+    @Test fun onlyNewReceiversGetRotationBounds() {
+        val size = CaptureSize.Size(480, 864)
+        assertTrue(SdpMunger.forTv(offer, settings(), minimum = size).contains("x=[1920:1920],y=[1080:1080]"))
+        assertTrue(SdpMunger.forTv(offer, settings().copy(captureBounds = true), minimum = size).contains("x=[480:1920],y=[864:1080]"))
+    }
 }

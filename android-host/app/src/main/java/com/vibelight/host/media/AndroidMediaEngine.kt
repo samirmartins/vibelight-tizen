@@ -196,10 +196,15 @@ class AndroidMediaEngine(
     }
 
     /** The size to capture for the screen as it is now, portrait or landscape, fitted into the TV's mode without stretching. */
-    private fun captureSize(settings: StreamSettings): Pair<Int, Int> {
+    private fun screenMetrics(): DisplayMetrics {
         val metrics = DisplayMetrics()
         @Suppress("DEPRECATION")
         (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
+        return metrics
+    }
+
+    private fun captureSize(settings: StreamSettings): Pair<Int, Int> {
+        val metrics = screenMetrics()
         val size = CaptureSize.fit(metrics.widthPixels, metrics.heightPixels, settings.width, settings.height)
         return size.width to size.height
     }
@@ -316,7 +321,10 @@ class AndroidMediaEngine(
     }
 
     private fun applyLocal(state: Running, raw: SessionDescription, settings: StreamSettings, sink: MediaSink, adjustLevel: Boolean) {
-        val shaped = try { SdpMunger.forTv(raw.description, settings, adjustLevel) } catch (error: SdpException) { sink.failed(error.message ?: "The phone cannot offer this format"); return }
+        val minimum = if (settings.captureBounds) screenMetrics().let {
+            CaptureSize.minimum(it.widthPixels, it.heightPixels, settings.width, settings.height)
+        } else null
+        val shaped = try { SdpMunger.forTv(raw.description, settings, adjustLevel, minimum) } catch (error: SdpException) { sink.failed(error.message ?: "The phone cannot offer this format"); return }
         state.mids = Regex("(?m)^a=mid:(\\S+)").findAll(shaped).map { it.groupValues[1] }.toList()
         state.peer.setLocalDescription(object : SdpObserver {
             override fun onSetSuccess() { limitBitrate(state, settings); sink.offer(shaped) }

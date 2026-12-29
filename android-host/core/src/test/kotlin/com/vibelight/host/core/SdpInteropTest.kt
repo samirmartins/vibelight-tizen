@@ -18,9 +18,10 @@ class SdpInteropTest {
         val repo = File(System.getProperty("vibelight.repoRoot"))
         val raw = javaClass.getResource("/libwebrtc-offer.sdp")!!.readText()
         val dir = folder.newFolder("sdp"); File(dir, "raw").mkdirs(); File(dir, "raw/libwebrtc-offer.sdp").writeText(raw)
-        for (mode in AndroidProfile.modes) for (codec in listOf("h264", "hevc")) {
+        for (mode in AndroidProfile.modes) for (codec in listOf("h264", "hevc")) for (bounds in listOf(false, true)) {
             val settings = StreamSettings(mode.width, mode.height, mode.fps, codec, mode.defaultBitrateKbps, false, false, 0, 2, false, true)
-            File(dir, "${mode.width}x${mode.height}@${mode.fps}-$codec.sdp").writeText(SdpMunger.forTv(raw, AndroidProfile.effective(settings)))
+            File(dir, "${mode.width}x${mode.height}@${mode.fps}-$codec-$bounds.sdp").writeText(SdpMunger.forTv(raw, AndroidProfile.effective(settings).copy(captureBounds = bounds),
+                minimum = CaptureSize.minimum(2400, 1080, mode.width, mode.height)))
         }
         val process = ProcessBuilder("node", "--test", "--test-reporter=spec", File(repo, "android-host/core/src/test/interop/sdp-verify.interop.mjs").path).redirectErrorStream(true)
             .also { it.environment()["REPO_ROOT"] = repo.path; it.environment()["SDP_DIR"] = dir.path }.start()
