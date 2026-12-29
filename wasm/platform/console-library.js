@@ -11,7 +11,7 @@ var ConsoleLibrary = (function() {
   // "the PC is off" from an older answer. {appId}; the click already prepared the audio.
   var pendingPlay = null;
   // After a stream the host may still be closing its session: one more check before "unavailable".
-  var afterStream = false, retryTimer = 0;
+  var afterStream = null, retryTimer = 0, stopGatewayWatch = null;
   var runtimeReady = false, hostsReady = false, started = false, bound = false;
   var navIndex = 0, currentRecord = null;
   var launchPending = false, launchTimer = 0;
@@ -223,6 +223,7 @@ var ConsoleLibrary = (function() {
     if (typeof ReleaseUpdate !== 'undefined') ReleaseUpdate.cancel();
     if (typeof LibraryNavigation !== 'undefined') LibraryNavigation.viewChanged();
     epoch++;
+    if (stopGatewayWatch) { stopGatewayWatch(); stopGatewayWatch = null; }
     if (scope) scope.cancel();
     stopCoverRun();
     scope = null;
@@ -761,6 +762,38 @@ var ConsoleLibrary = (function() {
       return address;
     });
   }
+  function scheduleReturnCheck(token) {
+    if (host.webrtcOnly) {
+      host.online = false;
+      reachState = 'unknown';
+    }
+    status('Checking PC...');
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(function() {
+      retryTimer = 0;
+      if (valid(token)) refresh(false);
+    }, 4000);
+  }
+  function watchGateway(token, returning) {
+    var gateway = host.webrtcOnly && host.gateway && host.gateway();
+    if (!gateway) return;
+    // A late disconnect can follow a successful catalog response. Only the
+    // first connection after streaming gets a second try, never a retry loop.
+    function disconnected() {
+      if (!valid(token) || retryTimer) return;
+      host.online = false;
+      if (returning) scheduleReturnCheck(token);
+      else {
+        reachState = 'offline';
+        status('Not connected to this host. Use Refresh PC and library.');
+      }
+      updateSelection();
+    }
+    if (gateway.ready === false) disconnected();
+    else stopGatewayWatch = gateway.subscribe(function(message) {
+      if (message.type === 'connection-closed') disconnected();
+    });
+  }
   function refresh(forceCovers) {
     if (!active || isInGame || document.hidden) return Promise.resolve();
     if (refreshPending) {
@@ -769,8 +802,9 @@ var ConsoleLibrary = (function() {
     }
     cancel(); scope = createMenuRequestScope();
     var current = scope, token = epoch, reached = false;
-    var returningGateway = afterStream && host.webrtcOnly === true;
-    if (returningGateway) afterStream = false;
+    if (afterStream !== host) afterStream = null;
+    var returningGateway = afterStream === host && host.webrtcOnly === true;
+    if (returningGateway) afterStream = null;
     refreshCovers = forceCovers === true;
     checking = true; reachState = 'unknown';
     status('Checking PC...'); updateSelection();
@@ -781,7 +815,7 @@ var ConsoleLibrary = (function() {
     refreshPending = current.request(function() {
       return connect(current,token);
     }, 26000).then(function() {
-        reached = true; reachState = 'online'; afterStream = false;
+        reached = true; reachState = 'online'; afterStream = null;
         if (!hostReady()) throw new Error('Sunshine is still starting.');
         if (!host.paired) throw new Error('Pair this PC from PCs to access its library.');
         checking = host.webrtcOnly === true;
@@ -791,7 +825,9 @@ var ConsoleLibrary = (function() {
       if (!valid(token)) return;
       apps = cleanApps(value); record().apps = apps; host._memCachedApplist = apps;
       save(); checking = false; status('PC online · ' + apps.length + ' games');
-      resumePendingPlay();
+      watchGateway(token, returningGateway);
+      if (host.online) resumePendingPlay();
+      else if (!retryTimer) dropPendingPlay();
       return cached.then(function() {
         if (valid(token)) return render(refreshCovers);
       });
@@ -807,14 +843,8 @@ var ConsoleLibrary = (function() {
       // A gateway can still be releasing media when authentication or the first list request runs.
       var retryGateway = returningGateway && (reached || !error || !error.code || error.unreachable || error.code === 'gateway-websocket');
       if (!closing && (retryGateway || (!reached && afterStream && !(error && error.unreachable)))) {
-        afterStream = false;
-        if (retryGateway) {
-          host.online = false;
-          reachState = 'unknown';
-        }
-        status('Checking PC...');
-        clearTimeout(retryTimer);
-        retryTimer = setTimeout(function() { retryTimer = 0; if (active && !isInGame && valid(token)) refresh(false); }, 4000);
+        afterStream = null;
+        scheduleReturnCheck(token);
         return cached;
       }
       status(closing ? 'Previous stream is still closing. Retry shortly.' : !reached ? 'PC unavailable. Turn it on or use Wake PC, then use Refresh PC and library.' : !host.paired ? 'Pairing required · Open PCs.' : 'Games unavailable · Use Refresh PC and library.');
@@ -913,7 +943,7 @@ var ConsoleLibrary = (function() {
   }
   function launch(appId, audioReady) {
     var chosenHost = host;
-    afterStream = true;
+    afterStream = chosenHost;
     var r = record();
     if (r.focus !== appId) { r.focus = appId; saveFocus(); }
     r.recent = [appId].concat(r.recent.filter(function(old) { return old !== appId; })).slice(0,20);

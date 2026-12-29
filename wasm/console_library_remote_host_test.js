@@ -69,6 +69,27 @@ const { fixture } = require('./fixtures/console-library.cjs');
   }
   remote.connect = connect;
 
+  // A successful catalog can be followed by a delayed socket close from teardown.
+  let listener;
+  remote.gateway = () => ({subscribe(fn) { listener = fn; return () => { listener = null; }; }});
+  f.suspend(); f.c.isInGame = false; remote.online = true;
+  await f.c.ConsoleLibrary.open(remote); await f.flush();
+  assert.strictEqual(typeof listener, 'function', 'monitor the authenticated menu socket');
+  const old = listener;
+  listener({type:'connection-closed'});
+  assert.strictEqual(remote.online, false);
+  assert.strictEqual(f.node('libraryStatus').textContent, 'Checking PC...');
+  remote.connect = () => { remote.online = true; return connect(); };
+  const delayed = [...f.timers].find(([,timer]) => timer.ms === 4000);
+  assert(delayed); f.timers.delete(delayed[0]); delayed[1].fn(); await f.flush();
+  assert(remote.online);
+  old({type:'connection-closed'});
+  assert(remote.online, 'late event from the previous socket is ignored');
+  assert.match(f.node('libraryStatus').textContent, /2 games/);
+  f.node('libraryPlay').click(); await f.flush();
+  assert.strictEqual(listener, null, 'no menu subscription while streaming');
+  remote.connect = connect;
+
   // A host that cannot be reached is looked for through its own search, not the WASM one
   f.suspend(); assert.equal(closed, 2, 'launch preserves the connection for the stream'); remote.reachable = false; f.c.isInGame = false;
   await f.c.ConsoleLibrary.open(remote); await f.flush();
