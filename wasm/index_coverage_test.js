@@ -9,7 +9,7 @@ function makeNode(id = '', tag = 'DIV') {
   const listeners = {};
   const node = {
     id, tagName: tag, nodeType: 1, value: '192.168.1.10', checked: true, disabled: false, open: false,
-    innerHTML: '', textContent: '', className: '', style: {}, children: [],
+    innerHTML: '', textContent: '', className: '', style: {}, children: [], options: [],
     dataset: data,
     MaterialSwitch: { on() {}, off() {}, enable() {}, disable() {} },
     MaterialSlider: { change() {} },
