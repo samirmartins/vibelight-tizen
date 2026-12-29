@@ -91,13 +91,16 @@ function world(options = {}) {
   // Fast gateway results become actionable while the slower search continues; incomplete is never "none".
   {
     const w = world();w.c.webapis.network.getIp=()=> '';
-    let progress,finish;
-    w.c.WebRtcBridge = {enabled:()=>true,discoverGateways(options){progress=options.onProgress;return new Promise(r=>{finish=r;});},cancelDiscovery(){}};
+    w.c.Views={Hosts:{}};
+    w.c.Navigation={isCurrent:view=>view===w.c.Views.Hosts};
+    let progress,finish,rechecks=0;
+    w.c.WebRtcBridge = {enabled:()=>true,discoverGateways(options){if(options.automatic){rechecks++;return Promise.resolve(1);}progress=options.onProgress;return new Promise(r=>{finish=r;});},cancelDiscovery(){}};
     w.c.searchForPcsCard();await w.advance(25);
     assert.equal(typeof progress,'function');
     progress({count:1,phase:'fast'});assert.ok(w.snack.at(-1).includes('1')&&w.snack.at(-1).includes('search'));
     progress({count:1,phase:'fallback'});assert.ok(w.snack.at(-1).includes('search'));
     progress({count:1,complete:false});finish(1);await w.advance(16000);
+    assert.equal(rechecks,1,'automatic refresh follows a manual search that found a host');
     assert.ok(w.snack.at(-1).toLowerCase().includes('incomplete'));
     assert.equal(w.nodes.scanHostsContainer.getAttribute('aria-disabled'),'false');
   }

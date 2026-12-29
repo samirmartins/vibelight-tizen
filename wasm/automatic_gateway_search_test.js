@@ -62,3 +62,18 @@ console.log('automatic_gateway_search_test: discovery order, saved hosts and can
     assert.deepStrictEqual(f.events,['rtc','rtc'],'a phone enabled later is still discoverable');
   });
 }
+
+for (const manual of [false,true]) {
+  const f=fixture(true);
+  let scans=0;
+  f.app.WebRtcBridge.discoverGateways=async()=>{scans++;return 1;};
+  f.app.restoreUiAfterWasmLoad();
+  if (manual) f.app.searchForPcsCard();
+  else f.tick();
+  setImmediate(()=>{
+    f.tick();
+    assert.equal(scans,2,'one visible candidate must not stop discovery of other phones');
+    f.app.showSettingsMode();
+    setImmediate(()=>{f.tick();assert.equal(scans,2,'no stale restart in Settings');});
+  });
+}

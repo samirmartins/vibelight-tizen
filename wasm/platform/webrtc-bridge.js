@@ -484,40 +484,62 @@ var WebRtcBridge = (function() {
 
   function foundCardId(host) { return 'host-container-found-' + host.fingerprint.slice(0, 16); }
 
+  function buildFoundCard(id) {
+    var card = document.createElement('div');
+    card.id = id;
+    card.className = 'host-container mdl-card mdl-shadow--4dp webrtc-found-card';
+    card.setAttribute('role', 'link');
+    card.tabIndex = 0;
+    var cell = document.createElement('div');
+    cell.className = 'mdl-card__title mdl-card--expand';
+    var title = document.createElement('div');
+    title.className = 'host-title mdl-card__title-text';
+    var text = document.createElement('span');
+    text.className = 'host-text disable-animation';
+    title.appendChild(text);
+    cell.appendChild(title);
+    var status = document.createElement('i');
+    status.className = 'material-icons host-center-icon';
+    card.appendChild(cell);
+    card.appendChild(status);
+    return card;
+  }
+
   function renderDiscovered() {
     var grid = el('host-grid');
     if (!grid) return;
+    var view = typeof Views !== 'undefined' && Views.Hosts && Views.Hosts.view;
+    var selected = view && grid.children[view.index];
     var wanted = {};
     discovered.forEach(function(host) {
       var id = foundCardId(host);
       wanted[id] = true;
-      if (el(id)) return;
-      var card = document.createElement('div');
-      card.id = id;
-      card.className = 'host-container mdl-card mdl-shadow--4dp webrtc-found-card';
-      card.setAttribute('role', 'link');
-      card.tabIndex = 0;
+      // Keep the DOM node and focus, but always pair with the latest endpoint.
+      var existing = el(id);
+      var card = existing || buildFoundCard(id);
       card.setAttribute('aria-label', host.name);
-      var cell = document.createElement('div');
-      cell.className = 'mdl-card__title mdl-card--expand';
-      var title = document.createElement('div');
-      title.className = 'host-title mdl-card__title-text';
-      var text = document.createElement('span');
-      text.className = 'host-text disable-animation';
-      text.textContent = host.name;
-      title.appendChild(text);
-      cell.appendChild(title);
-      var status = document.createElement('i');
-      status.className = 'material-icons host-center-icon';
-      card.appendChild(cell);
-      card.appendChild(status);
+      card.querySelector('.host-text').textContent = host.name;
       setBadge(card, host.deviceKind === 'android' ? 'Android · WebRTC' : 'WebRTC');
-      card.onclick = function() { pairWebRtc({ address: host.host, port: host.port, name: host.name, expectedFingerprint: host.fingerprint, greeting: Object.assign({address: host.host}, host) }).then(function(result) {
-        if (result && result.status === 'paired') { discovered = discovered.filter(function(item) { return item.fingerprint !== host.fingerprint; }); renderDiscovered(); }
-      }); };
-      grid.appendChild(card);
+      card.onclick = function() {
+        pairWebRtc({ address: host.host, port: host.port, name: host.name, expectedFingerprint: host.fingerprint,
+          greeting: Object.assign({address: host.host}, host) }).then(function(result) {
+          if (result && result.status === 'paired') {
+            discovered = discovered.filter(function(item) { return item.fingerprint !== host.fingerprint; });
+            renderDiscovered();
+          }
+        });
+      };
+      if (!existing) grid.appendChild(card);
     });
     grid.querySelectorAll('.webrtc-found-card').forEach(function(card) { if (!wanted[card.id]) card.remove(); });
+    if (selected && grid.children[view.index] !== selected) {
+      var index = Array.prototype.indexOf.call(grid.children, selected);
+      view.index = Math.max(0, index);
+      if (index < 0 && grid.children.length && typeof Navigation !== 'undefined' && Navigation.isCurrent(Views.Hosts)) {
+        grid.children[0].classList.add('hovered');
+        if (Navigation.switch) Navigation.switch();
+      }
+    }
   }
 
   // Looks for gateways on the TV's network. Ones already paired are only brought up to date (a PC that moved keeps its card
@@ -534,7 +556,8 @@ var WebRtcBridge = (function() {
     var networkInfo = (options && options.networkInfo) || rt.tvNetworkInfo;
     var processed = {};
     var fresh = {};
-    if (options && options.automatic) discovered.forEach(function(host) { fresh[host.fingerprint] = host; });
+    var automatic = options && options.automatic;
+    var previous = automatic ? discovered : [];
     var controller = new rt.DiscoveryController.DiscoveryController(network, function() {
       return Promise.resolve(networkInfo()).then(function(info) {
         return Object.assign({}, info, { known: DualHostStore.list().filter(function(entry) { return !!entry.webrtc; })
@@ -543,13 +566,13 @@ var WebRtcBridge = (function() {
     }, function() { return !inGame() && !(document && document.hidden); }, {
       onState: function(state) {
         if (activeDiscovery !== controller) return;
-        update(state.hosts || []);
+        update(state.hosts || [], state.state === 'failed' ? undefined : state.complete);
         if (options && typeof options.onProgress === 'function') {
           options.onProgress({ count: discovered.length, phase: state.phase, complete: state.complete, code: state.code });
         }
       }
     });
-    function update(hosts) {
+    function update(hosts, complete) {
       var changed = false;
       hosts.forEach(function(host) {
         if (!host.fingerprint) return;
@@ -570,20 +593,27 @@ var WebRtcBridge = (function() {
         }
         changed = true;
       });
-      if (!changed) return;
-      discovered = Object.keys(fresh).map(function(fingerprint) { return fresh[fingerprint]; })
+      if (!changed && !(previous.length && complete !== undefined)) return;
+      // Preserve cards during progress. A partial sweep may have skipped a phone,
+      // so allow it one missed sweep before expiring its unpaired suggestion.
+      var visible = Object.assign({}, fresh);
+      previous.forEach(function(host) {
+        if (visible[host.fingerprint] || complete === true) return;
+        if (complete === undefined) visible[host.fingerprint] = host;
+        else if (!host.missed) visible[host.fingerprint] = Object.assign({}, host, {missed: true});
+      });
+      discovered = Object.keys(visible).map(function(fingerprint) { return visible[fingerprint]; })
         .filter(function(host) { return !DualHostStore.list().some(function(entry) { return entry.webrtc && entry.webrtc.fingerprint === host.fingerprint; }); });
       renderDiscovered();
       renderStoredWebRtcHosts();
     }
     activeDiscovery = controller;
-    if (!options || !options.automatic) {
+    if (!automatic) {
       discovered = [];
       renderDiscovered();
     }
-    return Promise.resolve(controller.search()).then(function(hosts) {
+    return Promise.resolve(controller.search()).then(function() {
       if (activeDiscovery !== controller) return 0;
-      update(hosts || []);
       activeDiscovery = null;
       return discovered.length;
     }, function() {

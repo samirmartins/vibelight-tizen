@@ -504,3 +504,45 @@ test('a synchronous setup fault cannot permanently occupy pairing',async()=>{
     for(let i=0;i<2;i++)assert.equal((await t.bridge.pairWebRtc(target)).code,'pairing-response');
   } finally {rt.NativeWebSocket=real;}
 });
+
+test('automatic discovery updates a focused card in place and removes it after a complete miss',async()=>{
+  const t=tv(),grid=t.doc.getElementById('host-grid'),view={index:1};
+  t.doc.page('div','addHost',grid);
+  t.context.Views={Hosts:{view}};
+  t.context.Navigation={isCurrent:v=>v===t.context.Views.Hosts};
+  let paired;
+  t.bridge.__setFlowForTest({pair:async target=>{paired=target;return {status:'cancelled'};}});
+  const scan=hosts=>t.bridge.discoverGateways({automatic:true,
+    network:{request:async()=>({hosts,complete:true}),close(){}},
+    networkInfo:async()=>({ip:'192.168.50.9',mask:'255.255.255.0'})});
+  const phone={host:'192.168.50.25',port:8000,name:'Phone',deviceKind:'android',fingerprint:FP2};
+  assert.equal(await scan([phone]),1);
+  const card=grid.querySelector('.webrtc-found-card');
+  card.focus();
+  const moved={...phone,host:'192.168.50.51',port:8001,name:'New phone name'};
+  assert.equal(await scan([moved]),1);
+  assert.equal(grid.querySelector('.webrtc-found-card'),card);
+  assert.equal(t.doc.activeElement,card);
+  card.click();
+  assert.equal(paired.address,moved.host);
+  assert.equal(paired.port,moved.port);
+  assert.equal(paired.greeting.address,moved.host);
+  assert.equal(card.querySelector('.host-text').textContent,moved.name);
+  assert.equal(card.getAttribute('aria-label'),moved.name);
+  assert.equal(await scan([]),0);
+  assert.equal(grid.querySelector('.webrtc-found-card'),null);
+  assert.equal(view.index,0);
+  assert.equal(await scan([moved]),1);
+});
+
+test('partial scans tolerate one miss without keeping a disconnected phone indefinitely',async()=>{
+  const t=tv(),grid=t.doc.getElementById('host-grid');
+  const scan=hosts=>t.bridge.discoverGateways({automatic:true,
+    network:{request:async()=>({hosts,complete:false}),close(){}},
+    networkInfo:async()=>({ip:'192.168.50.9',mask:'255.255.255.0'})});
+  await scan([{host:'192.168.50.25',port:8000,name:'Phone',deviceKind:'android',fingerprint:FP2}]);
+  await scan([]);
+  assert.ok(grid.querySelector('.webrtc-found-card'));
+  await scan([]);
+  assert.equal(grid.querySelector('.webrtc-found-card'),null);
+});

@@ -372,8 +372,8 @@ function scheduleHostDiscovery(startup, delay) {
       startSubnetScanner();
     }
     if (typeof WebRtcBridge !== 'undefined' && WebRtcBridge.enabled()) {
-      Promise.resolve(WebRtcBridge.discoverGateways({automatic:true})).then(function(count) {
-        if (visit === discoveryVisit && !document.hidden && !isInGame && !count) scheduleHostDiscovery(false, 12000);
+      Promise.resolve(WebRtcBridge.discoverGateways({automatic:true})).then(function() {
+        if (visit === discoveryVisit && !document.hidden && !isInGame) scheduleHostDiscovery(false, 12000);
       });
     }
   }, delay);
@@ -676,10 +676,10 @@ function searchForPcsCard() {
   Promise.all([pcScan, gatewayScan]).then(function(counts) {
     if (activePcCardSearch !== search) return;
     activePcCardSearch = null;
-    if (scanWebRtc && !counts[1] && !isInGame) scheduleHostDiscovery(false, 12000);
     card.setAttribute('aria-disabled', 'false');
     card.classList.remove('host-cell-inactive');
     if (counts[0] === null || isInGame) return;
+    if (scanWebRtc) scheduleHostDiscovery(false, 12000);
     var total = counts[0] + (counts[1] || 0);
     if (search.gatewayComplete === false) {
       snackbarLogLong(total > 0 ? total + ' new PC(s) found. Search incomplete; select one or search again.' :
