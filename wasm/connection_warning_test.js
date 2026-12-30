@@ -99,6 +99,18 @@ const newMessages = fs.readFileSync(messagesFile, 'utf8');
 const focusGuard = '      // A previous return must not steal focus from a new launch or stream.\n' +
   "      if (isInGame || typeof StreamStartup !== 'undefined' && StreamStartup.active()) return;\n";
 assert.strictEqual(newMessages.split(focusGuard).length, 2, 'one exact reviewed return guard');
+// c211739 preserves the user's restored section. stream_return_test runs the
+// callback with focus in the grid, on the controls and outside the library.
+const oldFocus = `      // Scroll to the current game row
+      Navigation.switch();
+      // Switch to Apps view
+      if (!window.isDialogOpen) {
+        Navigation.change(Views.Apps);
+      }`;
+const newFocus = focusGuard +
+  '      if (window.isDialogOpen || (Navigation.isCurrent && !Navigation.isCurrent(Views.Apps))) return;\n' +
+  '      Navigation.switch();';
+assert.strictEqual(newMessages.split(newFocus).length, 2);
 function dispatch(code, message) {
   const trace = [];
   const record = name => (...args) => trace.push([name, ...args]);
@@ -119,9 +131,9 @@ function dispatch(code, message) {
   };
   vm.runInNewContext(code, context);
   context.handleMessage(message);
-  // Keep the original idle-return source and delay; only the exact guard above
+  // Keep the original idle-return source and delay; only the exact focus change above
   // is exempt from this historical comparison. No other callback edits normalize.
-  return JSON.parse(JSON.stringify(trace, (key, value) => typeof value === 'function' ? value.toString().replace(focusGuard, '') : value));
+  return JSON.parse(JSON.stringify(trace, (key, value) => typeof value === 'function' ? value.toString().replace(newFocus, oldFocus) : value));
 }
 for (const message of [
   ...[0, -100, -101, -102, -103, -104, -999].map(code => 'streamTerminated: ' + code),
