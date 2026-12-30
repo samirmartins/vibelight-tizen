@@ -101,6 +101,20 @@ async function fixture() {
 (async () => {
   {
     const f = await fixture();
+    let frame, job;
+    f.window.requestAnimationFrame = fn => {frame=fn;};
+    f.window.setTimeout = fn => {job=fn;};
+    f.gamepad([{type:'button',index:15,pressed:true}]);
+    assert.equal(f.contexts.length,0,'let the menu paint before creating gamepad audio');
+    frame();job();
+    assert.equal(f.contexts.length,1);
+    f.context.InterfaceSounds.stop(); f.context.InterfaceSounds.start(); f.setNow(200);
+    f.gamepad([{type:'button',index:15,pressed:true}]);
+    frame(); f.context.InterfaceSounds.stop(); f.context.InterfaceSounds.start(); job();
+    assert.equal(f.contexts.length,1,'no deferred audio across navigation sessions');
+  }
+  {
+    const f = await fixture();
     assert.strictEqual(f.context.InterfaceSounds.isEnabled(), true);
     assert.strictEqual(f.button.MaterialSwitch ? f.context.InterfaceSounds.isEnabled() : false, true);
     assert.strictEqual(f.contexts.length, 0, 'no AudioContext at startup');

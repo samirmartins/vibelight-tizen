@@ -81,13 +81,32 @@ var InterfaceSounds = (function() {
     } catch (e) {}
   }
 
-  function play(kind) {
+  var pendingTone = null;
+  function play(kind, fromGamepad) {
     if (!menuAvailable()) return;
     // Menu input includes gamepad-only navigation. Create the context on the
     // first input event; the TV test verifies the platform autoplay behavior.
     var at = now();
     if (at - lastPlayedAt < MIN_INTERVAL_MS) return;
     lastPlayedAt = at;
+    // Physical key events may require synchronous user activation on older TVs.
+    // Polled controller events are synthetic; let their focus change paint first.
+    if (!context && fromGamepad && window.requestAnimationFrame && window.setTimeout) {
+      var token = pendingTone = {};
+      window.requestAnimationFrame(function() {
+        window.setTimeout(function() {
+          if (pendingTone !== token || !menuAvailable()) return;
+          pendingTone = null;
+          playNow(kind);
+        }, 0);
+      });
+      return;
+    }
+    pendingTone = null;
+    playNow(kind);
+  }
+
+  function playNow(kind) {
     var ctx = ensureContext();
     if (!ctx) return;
     if (ctx.state === 'suspended') {
@@ -95,7 +114,7 @@ var InterfaceSounds = (function() {
         var resumed = ctx.resume();
         if (resumed && typeof resumed.then === 'function') {
           resumed.then(function() {
-            if (menuAvailable()) tone(kind);
+            if (context === ctx && menuAvailable()) tone(kind);
           }, function() {});
         } else {
           tone(kind);
@@ -159,7 +178,7 @@ var InterfaceSounds = (function() {
         }
       }
     }
-    if (sound) play(sound);
+    if (sound) play(sound, true);
   }
 
   function syncSwitch() {
@@ -180,6 +199,7 @@ var InterfaceSounds = (function() {
 
   function setEnabled(value) {
     enabled = !!value;
+    if (!enabled) pendingTone = null;
     save();
     syncSwitch();
     if (!enabled && context && context.state === 'running') {
@@ -194,6 +214,7 @@ var InterfaceSounds = (function() {
 
   function stop() {
     active = false;
+    pendingTone = null;
     axisState = Object.create(null);
     if (context) {
       var closing = context;
