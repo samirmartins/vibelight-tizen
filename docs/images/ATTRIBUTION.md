@@ -1,14 +1,41 @@
 # Documentation image credits
 
-The README library uses real screenshots of twelve open-source games in a
-synthetic PC library. It does not claim that these games were tested on a TV,
-and no game developer endorses this fork.
+## Fictional games and AI-generated artwork
 
-The original image files are retained without pixel changes in `open-games/`.
-The application's existing `object-fit: cover` scales and crops their visible
-area in `game-library.png`, `game-library-pt-br.png`, `game-library-es.png`
-and `game-library-wake.png`; favorites, selection,
-online Resume and offline Wake PC/Play are demonstration states.
+The twelve fictional titles and their cover artwork were created for the
+VibeLight Tizen demonstration library using OpenAI's generative AI tools.
+The screenshots show the actual VibeLight interface populated with synthetic
+PCs, games and session data. No games are bundled with the app. These images
+do not document live streams, physical TV tests or endorsements.
+
+| Game | Cover |
+|---|---|
+| Emberway GT | [emberway-gt.png](fictional-games/emberway-gt.png) |
+| Asterveil Heights | [asterveil-heights.png](fictional-games/asterveil-heights.png) |
+| Cipherlight 2086 | [cipherlight-2086.png](fictional-games/cipherlight-2086.png) |
+| Copperpaw Skies | [copperpaw-skies.png](fictional-games/copperpaw-skies.png) |
+| Duneflare Squadron | [duneflare-squadron.png](fictional-games/duneflare-squadron.png) |
+| Howl of Iskara | [howl-of-iskara.png](fictional-games/howl-of-iskara.png) |
+| Maplefall Ronin | [maplefall-ronin.png](fictional-games/maplefall-ronin.png) |
+| Ridgebolt MX | [ridgebolt-mx.png](fictional-games/ridgebolt-mx.png) |
+| Wings of Aurelith | [wings-of-aurelith.png](fictional-games/wings-of-aurelith.png) |
+| Tides of Pelora | [tides-of-pelora.png](fictional-games/tides-of-pelora.png) |
+| Strikefield XI | [strikefield-xi.png](fictional-games/strikefield-xi.png) |
+| Umbra Station 9 | [umbra-station-9.png](fictional-games/umbra-station-9.png) |
+
+The [Emberway GT scene](fictional-games/emberway-gt-scene.png) behind the
+in-game menu, shortcuts and text entry screens combines an AI-generated
+coastal race illustration with simulated racing instruments. VibeLight
+renders the menu itself. The car, scene and game data are illustrative.
+
+The fictional artwork and composite screenshots are distributed under
+[GPL-3.0](../../LICENSE) to the extent permitted by the rights held by the
+project. No exclusive ownership of AI-generated artwork is claimed.
+The original demonstration images are in `fictional-games/` and the interface
+source is in `wasm/`.
+
+## Interface assets
+
 `settings.png`, `add-host.png` and `controller-mapping.png` contain only this
 application's interface. The VibeLight logos retain the original Moonlight
 wheel from `wasm/static/res/ic_moonlight_logo.svg`, with a transparent `</>` mark.
@@ -16,12 +43,6 @@ Editable app-logo sources are `vibelight-code-logo.svg` and `vibelight-code-mark
 The stacked README composition uses `vibelight-readme-logo.svg` and
 `vibelight-readme-logo-light.svg`; its light/dark PNGs preserve transparency and
 proportions, with the name below the original symbol.
-`interface.gif` was refreshed for v4.0.3 on 2026-11-09. Nine frames show the
-library in English, Brazilian Portuguese and Spanish, interleaved with settings,
-local diagnosis and A/B comparison, the in-game menu, controller mapping and the guide QR panel.
-All PCs, session measurements and interaction states are synthetic. The nine
-full-screen intermediate PNGs are private authoring outputs; the GIF and the
-localized guide JPEGs are distributed here.
 
 ## Controller artwork source
 
@@ -33,7 +54,28 @@ removed before use. The application uses the cropped transparent copies
 `controller-xbox.png`; the source sheet is not shipped inside the WGT. This
 artwork is not covered by the source-code license.
 
-## Source images
+## Historical documentation images
+
+The following credits describe the [earlier library and images](https://github.com/samirmartins/vibelight-tizen/tree/v5.0.1/docs/images).
+
+The previous README library used real screenshots of twelve open-source games in a
+synthetic PC library. It does not claim that these games were tested on a TV,
+and no game developer endorses this fork.
+
+The [original image files](https://github.com/samirmartins/vibelight-tizen/tree/v5.0.1/docs/images/open-games) remain available in v5.0.1.
+The application's existing `object-fit: cover` scales and crops their visible
+area in `game-library.png`, `game-library-pt-br.png`, `game-library-es.png`
+and `game-library-wake.png`; favorites, selection,
+online Resume and offline Wake PC/Play are demonstration states.
+
+`interface.gif` was refreshed for v4.0.3 on 2026-11-09. Nine frames show the
+library in English, Brazilian Portuguese and Spanish, interleaved with settings,
+local diagnosis and A/B comparison, the in-game menu, controller mapping and the guide QR panel.
+All PCs, session measurements and interaction states are synthetic. The nine
+full-screen intermediate PNGs are private authoring outputs; the GIF and the
+localized guide JPEGs are distributed here.
+
+### Source images
 
 | Local file | Game / credit | Source and license |
 |---|---|---|
@@ -50,7 +92,7 @@ artwork is not covered by the source-code license.
 | `open-games/freedoom.png` | Freedoom developers; screenshot uploaded by Drummyfish | [Freedoom 2018.png](https://commons.wikimedia.org/wiki/File:Freedoom_2018.png) · BSD 3-Clause; [copyright notice, terms and disclaimer](open-games/FREEDOOM-COPYING.adoc) retained from [the Freedoom project](https://github.com/freedoom/freedoom/blob/master/COPYING.adoc) |
 | `open-games/neverball.jpg` | Neverball authors; screenshot uploaded by Drummyfish | [Neverball 1.6.0.jpg](https://commons.wikimedia.org/wiki/File:Neverball_1.6.0.jpg) · [GPL-2.0-or-later](https://www.gnu.org/licenses/old-licenses/gpl-2.0.html) |
 
-## Composite capture
+### Composite capture
 
 `game-library.png`, `game-library-pt-br.png`, `game-library-es.png`,
 `game-library-wake.png` and `interface.gif` are distributed under [GPL-3.0](../../LICENSE), matching the
@@ -79,7 +121,7 @@ the application's HTML/CSS/JavaScript in `wasm/`. Original game source projects:
 Licensing pages checked on 2026-10-02. These are openly licensed images,
 not a claim that the games or every element of their artwork are copyright-free.
 
-## Current-source guide captures (2026-11-07)
+### Guide captures (2026-11-07)
 
 The three `guide/{en,pt-br,es}-mapping.jpg` captures added on 2026-11-08
 render the unchanged controller editor with an artificial Xbox A/B swap.
@@ -92,7 +134,7 @@ and session measurements. They contain no real host addresses or user reports.
 Editable source: `wasm/`; retained under the project's license. These images
 illustrate the current source, not a claim of physical TV validation.
 
-## Trilingual guide captures (2026-11-08)
+### Trilingual guide captures (2026-11-08)
 
 `guide/{en,pt-br,es}-{library,pair,menu,picture,history,comparison}.jpg` contains
 18 newly rendered captures of the current application HTML/CSS/JavaScript.
@@ -100,7 +142,9 @@ PCs, pairing PINs, settings and session measurements are artificial. The guide
 uses full screens for context and browser-captured regions for readable menus;
 these are illustrative local renders, not photographs or physical TV results.
 The library and in-game backdrop reuse only the open-game artwork credited above.
-The unchanged originals and their licenses remain in `open-games/`.
+The unchanged originals and their licenses remain in the v5.0.1 archive.
+
+## Installation diagram
 
 The installation diagram is original HTML/CSS in `build-tools/build-docs.cjs`
 and `docs/assets/guide.css`, with translations in `docs/_source/`. It depicts a
