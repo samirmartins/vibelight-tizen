@@ -131,6 +131,26 @@ async function test() {
       return selected;
     });
     assert.deepEqual(focus,['game-container-1','libraryRecent','game-container-1','libraryRecent']);
+    const translation = await page.evaluate(async () => {
+      document.getElementById('libraryAll').click();
+      const card = document.getElementById('game-container-1');
+      card.setAttribute('aria-label','Play');
+      card.querySelector('.console-card-title').textContent = 'Play';
+      const closest = Element.prototype.closest;
+      let checks = 0;
+      Element.prototype.closest = function(...args) {
+        if (this === card) checks++;
+        return closest.apply(this,args);
+      };
+      try {
+        MenuI18n.choose('pt-BR');
+        const duringRefresh = checks;
+        await Promise.resolve();
+        return [card.getAttribute('aria-label'),card.querySelector('.console-card-title').textContent,
+          MenuI18n.text('Play'),duringRefresh];
+      } finally { Element.prototype.closest = closest; }
+    });
+    assert.deepEqual(translation,['Play','Play','Jogar',1]);
     assert.deepEqual(errors,[]);
   } finally {await browser.close();}
 }

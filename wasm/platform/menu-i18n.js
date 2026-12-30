@@ -62,7 +62,8 @@ var MenuI18n = (function() {
     return source ? value.replace(/\S[\s\S]*\S|\S/, function() { return source; }) : value;
   }
   function field(node, attr) {
-    if (excluded(node)) return;
+    // The accessible name of a game belongs to the host, just like its visible title.
+    if (attr === 'aria-label' && node.dataset && node.dataset.appId) return;
     var current = attr ? node.getAttribute(attr) : node.nodeValue;
     if (!current || !normalize(current)) return;
     var fields = originals.get(node);
@@ -154,8 +155,9 @@ var MenuI18n = (function() {
     if (!observer) observer = new MutationObserver(function(records) {
       // Observe menu text only; no polling, animation frame, or stream hooks.
       records.forEach(function(record) {
-        if (record.type === 'attributes') field(record.target, record.attributeName);
-        else if (record.type === 'characterData') translate(record.target);
+        if (record.type === 'attributes') {
+          if (!excluded(record.target)) field(record.target, record.attributeName);
+        } else if (record.type === 'characterData') translate(record.target);
         else Array.prototype.forEach.call(record.addedNodes, translate);
       });
       observer.takeRecords();
