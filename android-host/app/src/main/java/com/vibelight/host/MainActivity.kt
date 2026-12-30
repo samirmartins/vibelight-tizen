@@ -21,6 +21,12 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.Menu
 import android.view.View
+import android.view.ViewGroup
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
+import com.vibelight.host.core.AppRow
 import android.widget.ImageView
 import android.widget.CheckBox
 import android.widget.EditText
@@ -220,6 +226,17 @@ class MainActivity : AppCompatActivity() {
             LinearLayout.LayoutParams(ui.dp(32), ui.dp(32)).apply { marginEnd = ui.dp(10) })
         header.addView(ui.heading(getString(R.string.app_name)))
 
+        // Keep recycled rows in a bounded viewport, never inside the full-page ScrollView.
+        val root = scroll.parent as LinearLayout
+        if (tab == 1 && body.parent === scroll) {
+            scroll.removeView(body)
+            scroll.visibility = View.GONE
+            root.addView(body, 2, LinearLayout.LayoutParams(-1, 0, 1f))
+        } else if (tab != 1 && body.parent === root) {
+            root.removeView(body)
+            scroll.addView(body, android.widget.FrameLayout.LayoutParams(-1, -2))
+            scroll.visibility = View.VISIBLE
+        }
         body.removeAllViews()
         body.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(16))
         body.addView(ui.screenTitle(getString(listOf(R.string.tab_home, R.string.tab_apps, R.string.tab_tvs)[tab])))
@@ -297,6 +314,8 @@ class MainActivity : AppCompatActivity() {
         try { packageManager.getApplicationIcon(packageName) } catch (_: PackageManager.NameNotFoundException) { packageManager.defaultActivityIcon }
     }
 
+    private class AppHolder(val box: CheckBox) : RecyclerView.ViewHolder(box)
+
     private fun apps() {
         val installed = runtime.catalog.installed()
         val search = EditText(this).apply {
@@ -304,15 +323,35 @@ class MainActivity : AppCompatActivity() {
             setTextColor(ui.color(ui.palette.text)); setHintTextColor(ui.color(ui.palette.muted))
             background = ui.shape(ui.palette.surface, ui.palette.border, 12); minHeight = ui.dp(48); setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8))
         }
-        val list = ui.card()
-        fun fill() {
-            list.removeAllViews()
-            val rows = AppCatalogModel.forPhone(installed, runtime.prefs.chosenApps, query, filter)
-            if (rows.isEmpty()) list.addView(ui.text(getString(R.string.apps_none), muted = true))
-            for (entry in rows) list.addView(appRow(entry.app.packageName, entry.app.label, entry.shownOnTv) {
-                runtime.prefs.chosenApps = AppCatalogModel.toggled(installed, runtime.prefs.chosenApps, entry.app.packageName)
-            })
+        val empty = ui.text(getString(R.string.apps_none), muted = true)
+        val list = RecyclerView(this).apply {
+            layoutManager = LinearLayoutManager(this@MainActivity)
+            itemAnimator = null
+            background = ui.shape(ui.palette.surface, ui.palette.border)
         }
+        lateinit var adapter: ListAdapter<AppRow, AppHolder>
+        fun fill() {
+            val rows = AppCatalogModel.forPhone(installed, runtime.prefs.chosenApps, query, filter)
+            empty.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
+            adapter.submitList(rows)
+        }
+        adapter = object : ListAdapter<AppRow, AppHolder>(object : DiffUtil.ItemCallback<AppRow>() {
+            override fun areItemsTheSame(old: AppRow, new: AppRow) = old.app.packageName == new.app.packageName
+            override fun areContentsTheSame(old: AppRow, new: AppRow) = old == new
+        }) {
+            override fun onCreateViewHolder(parent: ViewGroup, type: Int) = AppHolder(CheckBox(parent.context))
+            override fun onBindViewHolder(holder: AppHolder, position: Int) {
+                val entry = getItem(position)
+                val pkg = entry.app.packageName
+                bindRow(holder.box, pkg, entry.app.label, entry.shownOnTv) {
+                    val chosen = AppCatalogModel.toggled(installed, runtime.prefs.chosenApps, pkg)
+                    runtime.prefs.chosenApps = chosen
+                    sharedCount = installed.count { it.packageName in chosen }
+                    fill()
+                }
+            }
+        }
+        list.adapter = adapter
         search.addTextChangedListener(object : TextWatcher {
             override fun afterTextChanged(s: Editable?) { query = s?.toString().orEmpty(); fill() }
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -320,16 +359,32 @@ class MainActivity : AppCompatActivity() {
         })
         body.addView(ui.text(getString(R.string.apps_note), muted = true))
         body.addView(search, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(6) })
-        val chips = listOf(AppFilter.ALL to R.string.filter_all, AppFilter.GAMES to R.string.filter_games, AppFilter.SHOWN to R.string.filter_shown)
-            .map { (mode, title) -> ui.button(getString(title), if (mode == filter) Ui.Style.SELECTED else Ui.Style.SECONDARY) { filter = mode; render() } }
+        val filters = listOf(AppFilter.ALL to R.string.filter_all, AppFilter.GAMES to R.string.filter_games, AppFilter.SHOWN to R.string.filter_shown)
+        lateinit var chips: List<android.widget.Button>
+        fun selectFilter(mode: AppFilter) {
+            filter = mode
+            chips.forEachIndexed { index, button ->
+                val selected = filters[index].first == mode
+                button.isSelected = selected
+                button.setTypeface(Typeface.DEFAULT, if (selected) Typeface.BOLD else Typeface.NORMAL)
+                button.setTextColor(ui.color(if (selected) ui.palette.accent else ui.palette.text))
+                button.background = ui.shape(ui.palette.surface, if (selected) ui.palette.accent else ui.palette.border)
+            }
+            fill()
+        }
+        chips = filters.map { (mode, title) -> ui.button(getString(title)) { selectFilter(mode) } }
         body.addView(ui.buttons(*chips.toTypedArray()), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(14) })
-        body.addView(list); fill()
+        body.addView(empty)
+        body.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
+        selectFilter(filter)
     }
 
-    /** One row is one checkbox: the whole width switches the app, and a screen reader hears its name and state together. */
-    private fun appRow(packageName: String, name: String, checked: Boolean, onToggle: () -> Unit) = CheckBox(this).apply {
+    /** Unbind the previous app before assigning the recycled checkbox state. */
+    private fun bindRow(box: CheckBox, packageName: String, name: String, checked: Boolean, onToggle: () -> Unit) = with(box) {
+        setOnCheckedChangeListener(null)
         text = name; setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f); setTextColor(ui.color(ui.palette.text))
         minHeight = ui.dp(56); gravity = Gravity.CENTER_VERTICAL; compoundDrawablePadding = ui.dp(12)
+        setPadding(ui.dp(14), 0, ui.dp(14), 0)
         val mark = obtainStyledAttributes(intArrayOf(android.R.attr.listChoiceIndicatorMultiple)).let { attrs ->
             attrs.getDrawable(0)!!.mutate().also { attrs.recycle() }
         }
@@ -342,7 +397,6 @@ class MainActivity : AppCompatActivity() {
         setCompoundDrawablesRelative(icon, null, mark, null)
         isChecked = checked
         setOnCheckedChangeListener { _, _ -> onToggle() }
-        layoutParams = LinearLayout.LayoutParams(-1, -2)
     }
 
     private fun pairingStep(): PairingStep =

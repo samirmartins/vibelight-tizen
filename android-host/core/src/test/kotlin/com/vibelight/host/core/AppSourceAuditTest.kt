@@ -10,6 +10,13 @@ import java.io.File
  * and the resources it names are there. Not a compiler, but it catches the slips that would cost a long build to find.
  */
 class AppSourceAuditTest {
+    @Test fun appSearchReusesRowsAndKeepsItsEditor() {
+        val code = appSources.single { it.name == "MainActivity.kt" }.readText()
+        assertTrue(code.contains("ListAdapter<AppRow"))
+        assertTrue(code.contains("submitList("))
+        assertTrue(!code.contains("list.removeAllViews()"))
+        assertTrue(!code.contains("filter = mode; render()"))
+    }
     @Test fun homeKeepsActionsAboveOptionalDiagnostics() {
         val home = appSources.single { it.name == "MainActivity.kt" }.readText().substringAfter("private fun home()").substringBefore("private fun appIcon")
         assertTrue(home.contains("runtime.registry.list()"))
