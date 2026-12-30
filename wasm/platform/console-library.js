@@ -920,7 +920,7 @@ var ConsoleLibrary = (function() {
     }, 26000).then(function() {
         reached = true; reachState = 'online'; afterStream = null;
         if (!hostReady()) throw new Error('Sunshine is still starting.');
-        if (!host.paired) throw new Error('Pair this PC from PCs to access its library.');
+        if (!host.paired) throw new Error('Pair the device to access its library.');
         checking = host.webrtcOnly === true;
         status(phone() ? 'Phone connected · Loading apps...' : 'PC online · Loading games...'); updateSelection();
         return host.getAppListWithCacheFlush(current);
@@ -952,7 +952,9 @@ var ConsoleLibrary = (function() {
         scheduleReturnCheck(token);
         return cached;
       }
-      status(phone() ? 'Phone unavailable. Check the host on your phone and refresh apps.' : closing ? 'Previous stream is still closing. Retry shortly.' : !reached ? 'PC unavailable. Turn it on or use Wake PC, then use Refresh PC and library.' : !host.paired ? 'Pairing required · Open PCs.' : 'Games unavailable · Use Refresh PC and library.');
+      if (reached && !host.paired) status(phone() ? 'Pair the phone in Devices.' : 'Pairing required · Open Devices.');
+      else if (phone()) status('Phone unavailable. Check the host on your phone and refresh apps.');
+      else status(closing ? 'Previous stream is still closing. Retry shortly.' : !reached ? 'PC unavailable. Turn it on or use Wake PC, then use Refresh PC and library.' : 'Games unavailable · Use Refresh PC and library.');
       if (host.webrtcOnly) dropPendingPlay();
       else resumePendingPlay();
       // The PC may have a new IP from the router: search the local network, then check it again.
@@ -1086,7 +1088,7 @@ var ConsoleLibrary = (function() {
   function play(appId) {
     if (!active || isInGame || launchPending || !apps.some(function(app) { return app.id === id(appId); })) return;
     appId = id(appId); select(appId);
-    if (!host.paired) { snackbarLog(phone() ? 'Pair the phone in Devices.' : 'Pair this PC from PCs before playing.'); return; }
+    if (!host.paired) { snackbarLog(phone() ? 'Pair the phone in Devices.' : 'Pair this PC in Devices before playing.'); return; }
     if (wakePlay || pendingPlay) return;
     if ((checking && refreshPending) || (host.webrtcOnly && retryTimer)) {
       // A check is running: wait for its answer. This click is the gesture that lets the audio start.

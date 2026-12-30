@@ -127,7 +127,7 @@ var WebRtcBridge = (function() {
 
   function errorText(code) {
     if (code === 'pairing-busy') return tr('A pairing is already open.');
-    if (code === 'pairing-not-now') return tr('Pairing is available only outside a game.');
+    if (code === 'pairing-not-now') return tr('Stop streaming before pairing another device.');
     var rt = runtime();
     try { return tr(new rt.ConnectionErrors.ConnectionError(code).message); } catch (e) { return tr('Gateway connection failed. Close and reopen the app, then retry.'); }
   }

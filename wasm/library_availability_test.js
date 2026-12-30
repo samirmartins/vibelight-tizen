@@ -68,7 +68,10 @@ function deferred(){let resolve,reject;const promise=new Promise((a,b)=>{resolve
   await f.open();assert.strictEqual(f.host.online,true);assert.strictEqual(f.node('libraryStatus').textContent,'Games unavailable · Use Refresh PC and library.');
   f.suspend();
   f=fixture();f.host.paired=false;await f.open();
-  assert.strictEqual(f.node('libraryStatus').textContent,'Pairing required · Open PCs.');
+  assert.strictEqual(f.node('libraryStatus').textContent,'Pairing required · Open Devices.');
+  f.host.deviceKind='android';
+  await f.open();
+  assert.strictEqual(f.node('libraryStatus').textContent,'Pair the phone in Devices.');
   f.suspend();assert.strictEqual(f.timers.size,0);
   // Delayed discovery cannot restart I/O or repaint after entering gameplay.
   f=fixture();gate=deferred();let lateScope;

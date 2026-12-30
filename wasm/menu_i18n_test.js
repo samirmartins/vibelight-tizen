@@ -42,6 +42,21 @@ for (const [stored,language,expected] of [[null,'pt-BR','pt-BR'],[null,'es-ES','
   vm.runInNewContext(moduleSource,spanish);
   assert.strictEqual(spanish.MenuI18n.text('Controller 2'),'Mando 2');
 }
+const page=fs.readFileSync('wasm/index.html','utf8');
+assert(page.includes('Use a numeric keyboard for the device address.'));
+for (const message of [
+  'Use a numeric keyboard for the device address.',
+  'Change the host address input to numeric (IPv4) mode',
+  'Please enter a valid host address!',
+  'Scanning the local network to discover new hosts...',
+  'Continuing the search for slower gateways. You can select any host already found.',
+  'Stop streaming before pairing another device.',
+  'All apps', 'App library', 'App profile'
+]) {
+  const row=rows.find(r=>r[0]===message);
+  assert(row, message);
+  for (const value of row) assert(!/\b(?:PCs?|games?|jogos?|juegos?)\b/i.test(value), value);
+}
 const failedStorage={MenuTranslations:rows,navigator:{language:'es'},localStorage:{getItem(){throw Error('denied');}},document:{addEventListener(){}}};
 vm.runInNewContext(moduleSource,failedStorage);assert.strictEqual(failedStorage.MenuI18n.locale(),'es');
 console.log('menu_i18n_test: catalog integrity, text-only templates and locale fallback PASS');
