@@ -88,10 +88,10 @@ test('ten Android sessions return to an authenticated Library without manual ref
         const retry=[...f.timers].find(([,timer])=>timer.ms===4000);
         assert(retry,'detect the late disconnect');
         f.timers.delete(retry[0]);retry[1].fn();
-        await until(()=>h.online&&/2 games/.test(f.node('libraryStatus').textContent),'automatic recovery');
+        await until(()=>h.online&&/Phone connected · 2 apps/.test(f.node('libraryStatus').textContent),'automatic recovery');
       }
       assert(h.online&&h.gateway().ready,'authenticated after cycle '+cycle);
-      assert.match(f.node('libraryStatus').textContent,/2 games/);
+      assert.match(f.node('libraryStatus').textContent,/Phone connected · 2 apps/);
     }
     library.hide();assert.equal(await host.settle(0),0);
   }finally{await host.stop();}
