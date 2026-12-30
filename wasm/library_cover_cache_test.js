@@ -3,6 +3,22 @@
 const assert = require('assert');
 const {fixture} = require('./fixtures/console-library.cjs');
 (async()=>{
+  const disk = fixture(), paths = [];
+  const io = disk.c.tizen.filesystem, api = disk.c.NvHTTP.prototype;
+  io.openFile = name => { paths.push(name); throw Error('cold'); };
+  io.deleteDirectory = name => paths.push(name);
+  const host = {serverUid:'fixture/a',hostname:'PC'};
+  for (const pc of [host,{...host,serverUid:'fixture_a'},{...host,hostname:'Renamed'}]) {
+    await assert.rejects(api.getBoxArt.call(pc,7,null,true));
+  }
+  await api.clearBoxArt.call(host);
+  assert.notEqual(paths[0],paths[1],'PCs sharing a name keep separate covers');
+  assert.equal(paths[0],paths[2],'renaming a PC preserves its cache');
+  assert.equal(paths[0],paths[3]+'/boxart-7');
+  assert(/^wgt-private\/[^/]+\/boxart-7$/.test(paths[0]));
+  await assert.rejects(api.getBoxArt.call({hostname:'PC'},7,null,true));
+  assert.equal(paths.length,4,'no disk lookup without an identity');
+
   const f = fixture(); await f.open();
   let before = f.calls.length;
   const cards = f.node('game-grid').children.slice(), images = cards.map(n=>n.querySelector('img'));

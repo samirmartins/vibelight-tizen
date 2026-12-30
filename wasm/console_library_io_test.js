@@ -11,7 +11,7 @@ c.Image=function(){Object.defineProperty(this,'src',{set(value){if(!value)return
 c.window=c;vm.createContext(c);
 vm.runInContext(fs.readFileSync('wasm/platform/menu-tools.js','utf8'),c);
 vm.runInContext(fs.readFileSync('wasm/static/js/utils.js','utf8'),c);
-const host=new c.NvHTTP('fixture.invalid','fixture');host._baseUrlHttps='https://fixture.invalid';
+const host=new c.NvHTTP('fixture.invalid','fixture');host.serverUid='fixture';host._baseUrlHttps='https://fixture.invalid';
 const flush=async()=>{for(let i=0;i<40;i++)await Promise.resolve();};
 (async()=>{
   let scope=c.createMenuRequestScope();

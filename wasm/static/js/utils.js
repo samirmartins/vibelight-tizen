@@ -164,6 +164,11 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports.withTimeout = withTimeout;
 }
 
+// Host names can collide or change. Never reuse an ambiguous legacy directory.
+function boxArtDirectory(host) {
+  return host.serverUid ? 'wgt-private/v2-' + encodeURIComponent(host.serverUid) : null;
+}
+
 NvHTTP.prototype = {
   // Stopping a menu scope clears deadlines and suppresses XML/fallbacks.
   // Never cancel a global HTTP job from a menu timeout during a stream.
@@ -695,10 +700,8 @@ NvHTTP.prototype = {
     var self = this;
     var valid = function() { return !isInGame && (!scope || scope.active); };
     var check = function() { if (!valid()) throw new Error('Menu request cancelled'); };
-    // Keep existing safe cache names; server metadata cannot escape this directory.
-    var name = String(this.hostname || this.serverUid).replace(/[\\/]/g, '_');
-    if (!name || name === '.' || name === '..') name = 'PC';
-    var fileName = 'wgt-private/' + name + '/boxart-' + appId;
+    var directory = boxArtDirectory(this);
+    var fileName = directory && directory + '/boxart-' + appId;
     var decode = function(blob) {
       var read = function() {
         var reader, image, rejectRead;
@@ -739,7 +742,9 @@ NvHTTP.prototype = {
     var cached = function() {
       var handle;
       try {
-        check(); handle = tizen.filesystem.openFile(fileName, 'r');
+        check();
+        if (!fileName) throw new Error('No cover cache identity');
+        handle = tizen.filesystem.openFile(fileName, 'r');
         return decode(handle.readBlob());
       } catch (error) { return Promise.reject(error); }
       finally { if (handle) { try { handle.close(); } catch (e) {} } }
@@ -752,7 +757,9 @@ NvHTTP.prototype = {
       return (scope ? scope.request(request, 10000) : request()).then(function(buffer) {
         check();
         return decode(new Blob([buffer], { type: 'image/png' })).then(function(url) {
-          check(); var handle;
+          check();
+          if (!fileName) return url;
+          var handle;
           try {
             handle = tizen.filesystem.openFile(fileName, 'w'); handle.writeData(buffer);
           } catch (e) {
@@ -770,11 +777,11 @@ NvHTTP.prototype = {
 
   clearBoxArt: function() {
     return new Promise(function(resolve, reject) {
-      var boxArtDir = 'wgt-private/' + this.hostname; // Widget private storage directory is r/w (read/write)
+      var boxArtDir = boxArtDirectory(this);
 
       // Delete the cached box art directory from the storage
       try {
-        tizen.filesystem.deleteDirectory(boxArtDir);
+        if (boxArtDir) tizen.filesystem.deleteDirectory(boxArtDir);
         if (typeof ConsoleLibrary !== 'undefined') ConsoleLibrary.invalidateCovers(this);
         console.log('%c[utils.js, clearBoxArt]', 'color: gray;', 'Operation recorded; private details omitted.');
         resolve();
