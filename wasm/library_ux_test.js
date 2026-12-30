@@ -121,6 +121,10 @@ async function summary() {
   assert.match(f.node('libraryAudio').textContent,/35 Mbps/);
   assert.match(f.node('libraryVideo').textContent,/Auto/);
   assert.equal(f.node('keyAccept').textContent,'OK');
+  f.c.ConsoleLibrary.onThemeLayoutChange('carousel');
+  assert.equal(f.node('keyFilter').textContent,'↓ ↓');
+  f.c.ConsoleLibrary.onThemeLayoutChange('grid-classic');
+  assert.equal(f.node('keyFilter').textContent,'↑');
   f.c.ControllerIdentity = {familyAt:()=> 'playstation', labels:()=>({accept:'✕',back:'○',lb:'L1',rb:'R1',lt:'L2',rt:'R2'})};
   f.c.ConsoleLibrary.input(0);
   assert.equal(f.node('keyAccept').textContent,'✕');

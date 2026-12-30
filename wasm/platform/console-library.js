@@ -349,6 +349,7 @@ var ConsoleLibrary = (function() {
   }
   function syncGridDisplay(explicitMode) {
     var mode = layoutMode(explicitMode);
+    if (!padLabels) setTextIfChanged(el('keyFilter'), mode === 'carousel' ? '↓ ↓' : '↑');
     var horiz = mode === 'showcase-rail' || mode === 'carousel';
     var grid = el('game-grid');
     if (grid && grid.style) grid.style.display = horiz ? 'flex' : 'grid';
@@ -604,7 +605,7 @@ var ConsoleLibrary = (function() {
     var labels = family && ControllerIdentity.labels(family);
     setTextIfChanged(el('keyAccept'), labels ? labels.accept : 'OK');
     setTextIfChanged(el('keyBack'), labels ? labels.back : '↩');
-    setTextIfChanged(el('keyFilter'), labels ? labels.lb + ' ' + labels.rb : '↑');
+    setTextIfChanged(el('keyFilter'), labels ? labels.lb + ' ' + labels.rb : layoutMode() === 'carousel' ? '↓ ↓' : '↑');
     el('pageHint').hidden = !labels;
     if (labels) setTextIfChanged(el('keyPage'), labels.lt + ' ' + labels.rt);
     el('libraryHints').dataset.family = family || 'remote';

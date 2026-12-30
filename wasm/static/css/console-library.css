@@ -52,6 +52,12 @@ html[data-library-layout="showcase-rail"] .console-library #libraryTitle { font-
 html[data-library-layout="showcase-rail"] .console-library .console-button-primary { min-width: 210px; padding: 16px 28px; font-size: 22px; font-weight: 600; }
 html[data-library-layout="showcase-rail"] .console-library #libraryEmpty { order: 4; margin: 0 4vw; }
 
+@media (max-height: 800px) {
+  html[data-library-layout="showcase-rail"] .console-library .console-hero { min-height: 0; margin: 4px 4vw 10px; padding: 12px 24px; gap: 20px; }
+  html[data-library-layout="showcase-rail"] .console-library .console-hero-art:not([hidden]) { height: 208px; width: 156px; }
+}
+html[data-library-layout="grid-classic"] .console-library .console-card { scroll-margin-bottom: 8vh; }
+
 /* Emerald: dashboard-tiles (2-panel split console dashboard: locked viewport with internal #game-grid scroll so header, sidebar and filters stay fixed). */
 html[data-library-layout="dashboard-tiles"] body.console-library { height: 100vh; overflow: hidden; }
 html[data-library-layout="dashboard-tiles"] .console-library #main-content:not(.fullscreen) { display: grid; grid-template-columns: minmax(340px, 31%) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 28px; row-gap: 16px; padding: 22px 3.5vw 24px; height: calc(100vh - 76px); box-sizing: border-box; overflow: hidden; align-items: stretch; }
