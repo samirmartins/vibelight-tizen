@@ -550,6 +550,19 @@ const Views = {
     },
   },
   AddHostDialog: {
+    digit: function(value) {
+      const id = elementId(this.view.current());
+      if (!/^ipAddressField[1-4]$/.test(id)) return;
+      const now = Date.now();
+      if (this.field !== id || now - this.lastDigit > 1500 || this.digits.length === 3) this.digits = '';
+      this.field = id;
+      this.lastDigit = now;
+      const next = this.digits + value;
+      if (Number(next) <= 255) {
+        this.digits = next;
+        resolveElement(id).value = String(Number(next));
+      }
+    },
     view: new ListView(() => {
       if (document.getElementById('ipAddressFieldModeSwitch').checked) {
         return ['ipAddressField1', 'ipAddressField2', 'ipAddressField3', 'ipAddressField4', 'continueAddHost', 'cancelAddHost'];
@@ -558,6 +571,7 @@ const Views = {
       }
     }),
     up: function() {
+      this.digits = '';
       const currentItem = elementId(this.view.current());
       const ipAddressFieldModeSwitch = document.getElementById('ipAddressFieldModeSwitch');
       // If the IP address field mode is enabled and the current item is an IP address numeric field
@@ -571,6 +585,7 @@ const Views = {
       }
     },
     down: function() {
+      this.digits = '';
       const currentItem = elementId(this.view.current());
       const ipAddressFieldModeSwitch = document.getElementById('ipAddressFieldModeSwitch');
       // If the IP address field mode switch is enabled and the current item is an IP address numeric field
@@ -585,10 +600,12 @@ const Views = {
       }
     },
     left: function() {
+      this.digits = '';
       this.view.prev();
       focusElement(this.view.current());
     },
     right: function() {
+      this.digits = '';
       this.view.next();
       focusElement(this.view.current());
     },
@@ -634,6 +651,7 @@ const Views = {
       }
     },
     enter: function(opening) {
+      this.digits = '';
       if (opening) this.view.reset();
       mark(this.view.current());
       setTimeout(() => { if (Navigation.isCurrent(this)) focusElement(this.view.current()); }, 100);

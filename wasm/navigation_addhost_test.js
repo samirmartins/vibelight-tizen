@@ -74,6 +74,11 @@ console.log('navigation_addhost_test: Down on Add PC buttons stays put in both a
   nav.start(); nav.push({enter(){},leave(){}}); nav.push(f.views.AddHostDialog);
   f.el('ipAddressField1').focus(); remote(38);
   assert.equal(f.el('ipAddressField1').value,12);
+  remote(49); remote(50); remote(53);
+  assert.equal(f.el('ipAddressField1').value,125);
+  remote(39); remote(98); remote(101); remote(102);
+  assert.equal(f.el('ipAddressField2').value,25, 'reject overflow');
+  nav.left();
   for(let i=1;i<=4;i++) remote(13);
   remote(13,true);
   assert(!f.log.includes('click:continueAddHost'));

@@ -728,6 +728,13 @@ function addHostDialog() {
   if (typeof clearTimeout === 'function') stopHostDiscoveryTimer();
   if (!cancelPcSearchCard() && typeof stopSubnetScanner === 'function') stopSubnetScanner();
   var closed = false, pending = false, attempt = {};
+  var progress = document.querySelector('#addressProgress');
+  function checking(value) {
+    pending = value;
+    if (progress) progress.hidden = !value;
+    $('#continueAddHost').prop('disabled', value);
+  }
+  checking(false);
   // Find the existing overlay and dialog elements
   var addHostOverlay = document.querySelector('#addHostDialogOverlay');
   var addHostDialog = document.querySelector('#addHostDialog');
@@ -746,8 +753,16 @@ function addHostDialog() {
   $('#cancelAddHost').off('click');
   $('#cancelAddHost').on('click', function() {
     if (closed) return;
+    if (pending) {
+      var cancelled = attempt;
+      attempt = {};
+      checking(false);
+      $('#continueAddHost').removeClass('mdl-button--disabled');
+      if (cancelled.cancel) { cancelled.cancel(); cancelled.cancel = null; }
+      if (Views.AddHostDialog) Views.AddHostDialog.enter(true);
+      return;
+    }
     closed = true;
-    if (attempt.cancel) { attempt.cancel(); attempt.cancel = null; }
     console.log('%c[index.js, addHostDialog]', 'color: green;', 'Closing app dialog and returning.');
     addHostOverlay.style.display = 'none';
     addHostDialog.close();
@@ -791,9 +806,9 @@ function addHostDialog() {
       snackbarLog(parsedHostInput.error);
       return;
     }
-    pending = true;
+    checking(true);
     $('#continueAddHost').addClass('mdl-button--disabled').prop('disabled', true);
-    attempt = {};
+    var current = attempt = {};
     try {
       // Send a connection request to the Host object based on the given IP address
       var _nvhttpHost = new NvHTTP(parsedHostInput.addr, myUniqueid, parsedHostInput.addr);
@@ -846,7 +861,7 @@ function addHostDialog() {
       var rtc = await probeAddHostGateway(parsedHostInput.addr, rtcPort, wasmAttempt, attempt);
       // A phone cannot offer a Sunshine library. Do not wait for its HTTP timeout.
       var wasmOk = rtc && rtc.deviceKind === 'android' ? false : await wasmAttempt;
-      if (closed) return;
+      if (closed || current !== attempt) return;
       if (!rtc && !wasmOk) {
         snackbarLogLong(attempt.error || 'Failed to connect to the host. Check the address and try again.');
         return;
@@ -868,10 +883,12 @@ function addHostDialog() {
         if (result && ['webrtc','wasm','both'].includes(result.status)) resetAddHostDialog();
       }
     } catch (error) {
-      if (!closed || !isDialogOpen) snackbarLogLong('Failed to connect to the host. Check the address and try again.');
+      if (current === attempt && (!closed || !isDialogOpen)) snackbarLogLong('Failed to connect to the host. Check the address and try again.');
     } finally {
-      pending = false;
-      if (!closed) $('#continueAddHost').removeClass('mdl-button--disabled').prop('disabled', false);
+      if (!closed && current === attempt) {
+        checking(false);
+        $('#continueAddHost').removeClass('mdl-button--disabled');
+      }
     }
 
   });

@@ -927,3 +927,5 @@ body {
         transform: translateX(-100%);
     }
 }
+#octetHelp { display: none; margin: 12px 0 0; color: #dae4f1; }
+#ipAddressSelectFields:focus-within #octetHelp { display: block; }

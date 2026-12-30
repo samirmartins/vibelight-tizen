@@ -1,5 +1,8 @@
 // Bundled English, Brazilian Portuguese and Spanish menu text.
 var MenuTranslations = [
+  ["Checking address…", "Verificando endereço…", "Verificando dirección…"],
+  ["↑↓ Change value · ←→ Move · OK Next · 0–9 Type digits", "↑↓ Altera o valor · ←→ Muda de campo · OK Avança · 0–9 Digitar", "↑↓ Cambiar valor · ←→ Mover · OK Avanzar · 0–9 Escribir"],
+
   ["Continuing the search for slower gateways. You can select any host already found.", "Continuando a busca por gateways mais lentos. Você já pode selecionar os PCs encontrados.", "Continúa la búsqueda de gateways más lentos. Ya puedes seleccionar los equipos encontrados."],
   ["Poor network connection", "Conexão de rede ruim", "Conexión de red deficiente"],
   ["Android host capabilities unavailable. Refresh the host and try again.", "Capacidades do host Android indisponíveis. Atualize o host e tente novamente.", "Capacidades del host Android no disponibles. Actualiza el host e inténtalo de nuevo."],

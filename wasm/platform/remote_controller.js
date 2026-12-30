@@ -34,6 +34,11 @@ function remoteControllerHandler(e) {
     (Navigation.isCurrent(Views.AddHostDialog) || Navigation.isCurrent(Views.DualPairingDialog));
   const numeric = pairingDialog && Navigation.isCurrent(Views.AddHostDialog) &&
     document.getElementById('ipAddressFieldModeSwitch').checked;
+  if (numeric && ((keyCode >= 48 && keyCode <= 57) || (keyCode >= 96 && keyCode <= 105))) {
+    if (e.cancelable) e.preventDefault();
+    if (!e.repeat) Views.AddHostDialog.digit(keyCode - (keyCode >= 96 ? 96 : 48));
+    return;
+  }
   if (numeric && e.cancelable && [tvKey.KEY_UP, tvKey.KEY_DOWN, tvKey.KEY_LEFT, tvKey.KEY_RIGHT].includes(keyCode)) {
     e.preventDefault();
   }

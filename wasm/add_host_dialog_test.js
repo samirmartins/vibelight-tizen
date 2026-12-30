@@ -74,10 +74,10 @@ async function retryPairing() {
   submit(); submit();
   assert.strictEqual(pending.length, 1, 'only one probe per attempt');
   handlers['#cancelAddHost']();
-  context.addHostDialog();
+  submit(); assert.equal(pending.length, 2, 'retry without reopening the dialog');
   pending.shift()({}); await flush();
   assert.deepStrictEqual(routes, [], 'ignore late probe after cancel');
-  submit(); pending.shift()(null); await flush();
+  pending.shift()(null); await flush();
   submit(); pending.shift()({}); await flush();
   assert.deepStrictEqual(routes, ['192.0.2.10']);
 }

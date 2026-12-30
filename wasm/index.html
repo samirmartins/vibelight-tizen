@@ -569,9 +569,11 @@
           <select id="ipAddressField2" class="ip-address-select-field" name="ipAddressField2" tabindex="-1"></select>
           <select id="ipAddressField3" class="ip-address-select-field" name="ipAddressField3" tabindex="-1"></select>
           <select id="ipAddressField4" class="ip-address-select-field" name="ipAddressField4" tabindex="-1"></select>
+          <p id="octetHelp">↑↓ Change value · ←→ Move · OK Next · 0–9 Type digits</p>
         </div>
       </div>
       <div class="mdl-dialog__actions">
+        <span id="addressProgress" role="status" hidden>Checking address…</span>
         <button type="button" id="cancelAddHost" class="mdl-button mdl-js-button mdl-button--raised mdl-button--colored mdl-js-ripple-effect">Cancel</button>
         <button type="button" id="continueAddHost" class="mdl-button mdl-js-button mdl-button--raised mdl-button--colored mdl-js-ripple-effect">Continue</button>
       </div>
