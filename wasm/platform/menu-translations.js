@@ -1,5 +1,7 @@
 // Bundled English, Brazilian Portuguese and Spanish menu text.
 var MenuTranslations = [
+  ["App profile", "Perfil do app", "Perfil de la app"],
+
   ["{0} new device(s) found. Select one to pair.", "{0} dispositivo(s) novo(s). Escolha um para parear.", "{0} dispositivo(s) nuevo(s). Elige uno para vincular."],
   ["No new devices found. Check the network or enter an IP address.", "Nenhum dispositivo novo. Confira a rede ou digite o IP.", "No se encontraron dispositivos nuevos. Comprueba la red o introduce la IP."],
   ["{0} new device(s) found. Search incomplete; select one or search again.", "{0} dispositivo(s) novo(s). Busca incompleta. Escolha um ou busque novamente.", "{0} dispositivo(s) nuevo(s). Búsqueda incompleta. Elige uno o vuelve a buscar."],

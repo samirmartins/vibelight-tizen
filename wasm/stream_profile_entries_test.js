@@ -43,6 +43,9 @@ const plain = value => JSON.parse(JSON.stringify(value));
   assert.deepStrictEqual(plain(requests), [
     {scope: 'game', uid: 'pc-a', appId: 7, title: 'Example Game', settings: {resolution: '1920:1080'}, limits: {maxWidth: 2560}, opener: 'libraryProfile'},
     {scope: 'host', uid: 'pc-a', title: 'Fixture PC', settings: {resolution: '1920:1080'}, limits: {maxWidth: 2560}, opener: 'host-container-pc-a'}]);
+  context.openStreamProfileEditor('game', {serverUid: 'phone', deviceKind: 'android'}, {id: 9, title: 'Example App'});
+  assert.strictEqual(requests[2].deviceKind, 'android');
+  assert.strictEqual(requests[2].scope, 'game', 'keep existing per-title settings');
 }
 
 // ---- Deleting PCs and removing all profiles

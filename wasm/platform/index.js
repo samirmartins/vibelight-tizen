@@ -2299,6 +2299,7 @@ function openStreamProfileEditor(scope, host, app) {
     settings: currentStreamSettings(), limits: {maxWidth: maxSupportedWidth},
     opener: scope === 'host' ? 'host-container-' + host.serverUid : 'libraryProfile'
   };
+  if (host.deviceKind) request.deviceKind = host.deviceKind;
   if (scope === 'game') request.appId = app.id;
   return StreamProfileMenu.open(request);
 }
