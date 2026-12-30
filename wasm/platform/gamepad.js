@@ -374,11 +374,17 @@ function startGamepadSnapshot(rumbleEnabled) {
   var canSchedule = typeof window.setTimeout === 'function' && typeof window.clearTimeout === 'function' &&
     typeof performance !== 'undefined' && typeof performance.now === 'function';
   var previousFrame, period = 0, steady = 0, timer = 0, step, slot;
+  var limit = maxExtraReads, retryAt = 0;
+  function backOff() {
+    steady = 0;
+    limit--;
+    retryAt = previousFrame + 1000;
+  }
   function cancelExtraReads() {
     if (!timer) { return; }
     window.clearTimeout(timer);
     timer = 0;
-    steady = 0;
+    backOff();
   }
   _gpCancelExtraReads = cancelExtraReads;
   function scheduleRead() {
@@ -386,7 +392,7 @@ function startGamepadSnapshot(rumbleEnabled) {
     var delay = slot * step - elapsed;
     // Never bunch up reads after a slow callback or a late frame.
     if (!(elapsed >= 0 && delay > step / 2)) {
-      steady = 0;
+      backOff();
       return;
     }
     timer = window.setTimeout(readBetweenFrames, Math.max(1, Math.round(delay)));
@@ -395,12 +401,13 @@ function startGamepadSnapshot(rumbleEnabled) {
     if (!timer) { return; }
     timer = 0;
     var elapsed = performance.now() - previousFrame;
-    if (document.hidden || !(Math.abs(elapsed - slot * step) < step / 2)) {
-      steady = 0;
+    if (document.hidden) { steady = 0; return; }
+    if (!(Math.abs(elapsed - slot * step) < step / 2)) {
+      backOff();
       return;
     }
     sample();
-    if (++slot <= maxExtraReads && _gpLogicalPads.some(Boolean)) { scheduleRead(); }
+    if (++slot <= limit && _gpLogicalPads.some(Boolean)) { scheduleRead(); }
   }
   function tick(frameTime) {
     cancelExtraReads();
@@ -418,7 +425,13 @@ function startGamepadSnapshot(rumbleEnabled) {
     }
     period += (interval - period) / 4;
     if (++steady < 3 || !_gpLogicalPads.some(Boolean) || document.hidden) { return; }
-    step = period / (maxExtraReads + 1);
+    // A clamped timer needs wider slots. Probe one higher rate per second.
+    if (limit < maxExtraReads && frameTime >= retryAt) {
+      limit++;
+      retryAt = frameTime + 1000;
+    }
+    if (!limit) { return; }
+    step = period / (limit + 1);
     slot = 1;
     scheduleRead();
   }

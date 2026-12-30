@@ -5,6 +5,50 @@ const prelude = fs.readFileSync('wasm/fixtures/gamepad-snapshot-prelude.js', 'ut
 for (const hz of [24, 30, 50, 60, 90, 120]) {
   vm.runInNewContext(prelude + '\n(' + scenario + ')();', {require, console, hz});
 }
+// Timer floors on older browsers must reduce the rate, not repeatedly miss deadlines.
+for (const minimum of [1, 4, 8, 16]) {
+  vm.runInNewContext(prelude + '\n(' + clamped + ')();', {require, console, minimum});
+}
+function clamped() {
+  const period = 1000 / 60;
+  let count = 0;
+  context.navigator.getGamepads = () => { count++; return pads; };
+  const run = () => {
+    count = 0;
+    for (let frame = 0; frame < 180; frame++) {
+      const next = now + period;
+      const before = count;
+      rafCallback(now);
+      assert.equal(count, before + 1);
+      while (pending && pending.due < next) {
+        const task = pending;
+        pending = null;
+        now = task.due;
+        task.fn();
+      }
+      assert(count <= before + 5);
+      now = next;
+    }
+    return count / 3;
+  };
+  let pending, serial = 0, floor = minimum;
+  context.document = {hidden: false};
+  context.setTimeout = (fn, delay) => {
+    assert(!pending);
+    pending = {fn, due: now + Math.max(floor, delay)};
+    return ++serial;
+  };
+  context.clearTimeout = () => { pending = null; };
+  context.startGamepadSnapshot(false);
+  const rate = run();
+  assert(rate >= ({1: 290, 4: 220, 8: 105, 16: 60})[minimum], 'timer floor ' + minimum + ' ms: ' + rate + ' Hz');
+  if (minimum === 16) assert.equal(rate, 60);
+  floor = 1;
+  run();
+  assert(run() > 270, 'restore the full rate after the timer recovers');
+  context.stopGamepadSnapshot();
+  assert(!pending);
+}
 function scenario() {
   let reads = 0, serial = 0, frame = 0;
   const period = 1000 / hz;
@@ -44,6 +88,8 @@ function scenario() {
     assert.equal(timers.size, 0, 'at most four extra reads per frame');
   }
   function settle() {
+    // Allow one rate probe after a deliberately missed deadline.
+    frame += 1000;
     for (let i = 0; i < 12; i++) {
       tick();
       if (timers.size) return;
