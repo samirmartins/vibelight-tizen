@@ -3,7 +3,7 @@ var ConsoleLibrary = (function() {
   var key = 'moonlight.console.v1';
   var prefs = { preferred: '', hosts: {} };
   var host = null, apps = [], selected = 0, filter = 'all';
-  var active = false, scope = null, coverScope = null, epoch = 0, busy = false, checking = false;
+  var active = false, scope = null, coverScope = null, epoch = 0, checking = false;
   var settingsReturn = false, wakeScope = null;
   // What the last finished check found: 'online', 'offline' or 'unknown' (not checked, or checking).
   var reachState = 'unknown', wakePlay = null;
@@ -202,7 +202,7 @@ var ConsoleLibrary = (function() {
     if (scope) scope.cancel();
     stopCoverRun();
     scope = null;
-    checking = false; busy = false;
+    checking = false;
     refreshPending = null; refreshCovers = false;
     if (wakeScope) wakeScope.cancel();
     wakeScope = null;
@@ -652,7 +652,7 @@ var ConsoleLibrary = (function() {
     var playDisabled = !app;
     if (playEl.disabled !== playDisabled) playEl.disabled = playDisabled;
     var favEl = el('libraryFavorite');
-    var favDisabled = !app || busy;
+    var favDisabled = !app;
     if (favEl.disabled !== favDisabled) favEl.disabled = favDisabled;
     var isFav = !!app && r.favorites.indexOf(app.id) !== -1;
     setTextIfChanged(el('favoriteLabel'), isFav ? 'Unfavorite' : 'Favorite');
@@ -815,7 +815,7 @@ var ConsoleLibrary = (function() {
     // Two covers at a time, in viewport order. Subsequent scrolling reuses the same menu scope.
     stopCoverRun(true);
     coverScope = createMenuRequestScope();
-    coverRun = {scope: coverScope, token: token, items: items, cacheOnly: cacheOnly === true,
+    coverRun = {scope: coverScope, token: token, cacheOnly: cacheOnly === true,
       force: forceCovers === true, attempted: new Map(), inFlight: new Set(), pending: 0, queue: [], waiters: []};
     return planCovers(true);
   }
@@ -977,7 +977,7 @@ var ConsoleLibrary = (function() {
     status('Checking PC...'); updateSelection();
     // Disk-only artwork is independent of network discovery, including a cold
     // menu/offline PC. Never queue downloads in front of the status request.
-    var cached = render(false, true);
+    var cached = render(false, true), cachedGame = host.currentGame;
     // One bounded startup/return check only. No retry loop or wake intent.
     refreshPending = current.request(function() {
       return connect(current,token);
@@ -991,15 +991,20 @@ var ConsoleLibrary = (function() {
     }).then(function(value) {
       if (!valid(token)) return;
       var fresh = cleanApps(value);
-      if (apps.length !== fresh.length || fresh.some(function(app,i) {
+      var changed = apps.length !== fresh.length || fresh.some(function(app,i) {
         return apps[i].id !== app.id || apps[i].title !== app.title;
-      })) apps = fresh;
+      });
+      if (changed) apps = fresh;
       record().apps = apps; host._memCachedApplist = apps;
       save(); checking = false;
       status('PC online · ' + apps.length + ' games');
+      // Publish the new catalog and its card index together, even on a slow disk.
+      var redraw = changed || cachedGame !== host.currentGame;
+      var rendered = redraw && render(refreshCovers);
       watchGateway(token, returningGateway);
       if (host.online) resumePendingPlay();
       else if (!retryTimer) dropPendingPlay();
+      if (redraw) return rendered;
       return cached.then(function() {
         if (valid(token)) return render(refreshCovers);
       });
@@ -1113,7 +1118,7 @@ var ConsoleLibrary = (function() {
     else move(0, delta * 2);
   }
   function favorite() {
-    if (!active || !picked() || busy || isInGame) return;
+    if (!active || !picked() || isInGame) return;
     var r = record(), at = r.favorites.indexOf(selected);
     if (at === -1) r.favorites.push(selected); else r.favorites.splice(at,1);
     var grid = el('game-grid'), index = positions.get(selected), card = cardsInOrder[index];
@@ -1416,7 +1421,7 @@ var ConsoleLibrary = (function() {
   }
   function openProfile() {
     var app = picked();
-    if (!active || !app || busy || isInGame || isDialogOpen || typeof openStreamProfileEditor !== 'function') return;
+    if (!active || !app || isInGame || isDialogOpen || typeof openStreamProfileEditor !== 'function') return;
     openStreamProfileEditor('game', host, app, section || 'game-container-' + app.id);
   }
   function bind() {
@@ -1438,7 +1443,6 @@ var ConsoleLibrary = (function() {
     el('libraryHomeBtn').onclick = function() { var pc = preferred(); if (pc) showApps(pc); };
     ['All','Favorites','Recent'].forEach(function(name) {
       el('library'+name).onclick = function() {
-        if (busy) return;
         filter = name.toLowerCase(); render();
       };
     });
@@ -1475,7 +1479,7 @@ var ConsoleLibrary = (function() {
     cancelHeroArt();
     byId.clear();
     summarySettings = null;
-    host = pc; api = pc; active = true; busy = checking = false;
+    host = pc; api = pc; active = true; checking = false;
     prefs.preferred = String(pc.serverUid); filter = 'all';
     orderCache = null;
     var r = record(); apps = cleanApps(pc._memCachedApplist || r.apps);
