@@ -73,6 +73,15 @@ async function test() {
             HTMLElement.prototype.focus=focus; Element.prototype.scrollIntoView=scroll;
           }
         },layout);
+        if (layout === 'showcase-rail' || layout === 'carousel') {
+          const title = await page.evaluate(() => {
+            const node = document.getElementById('libraryTitle');
+            const style = getComputedStyle(node);
+            return [style.contain, Math.abs(node.getBoundingClientRect().height-parseFloat(style.lineHeight))];
+          });
+          assert(title[1] < 1, layout+' preserves a single title line');
+          assert(title[0].includes('size') && title[0].includes('layout'), layout+' isolates title layout');
+        }
         const clipped = await page.evaluate(mode => {
           const hidden = [];
           const vertical = mode === 'grid-classic' || mode === 'dashboard-tiles';

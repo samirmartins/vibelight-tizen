@@ -48,6 +48,11 @@ html[data-library-layout="showcase-rail"] .console-library .console-card.hovered
 html[data-library-layout="showcase-rail"] .console-library .console-card:focus { outline-width: 4px; outline-offset: 5px; }
 html[data-library-layout="showcase-rail"] .console-library .console-hero { order: 3; margin: 14px 4vw 36px; padding: 36px 40px; gap: 38px; min-height: 390px; align-items: center; }
 html[data-library-layout="showcase-rail"] .console-library .console-hero-art:not([hidden]) { display: block; width: 340px; height: 320px; object-fit: cover; border-radius: 18px; flex-shrink: 0; border: 1px solid var(--vl-border, #3e4759); }
+/* Keep title changes from reflowing the horizontal strip. Both titles are one line. */
+@supports (contain: size layout) {
+  html[data-library-layout="showcase-rail"] .console-library #libraryTitle,
+  html[data-library-layout="carousel"] .console-library #libraryTitle { contain: size layout; height: 1.2em; }
+}
 html[data-library-layout="showcase-rail"] .console-library #libraryTitle { font-size: clamp(36px, 3.5vw, 56px); font-weight: 600; }
 html[data-library-layout="showcase-rail"] .console-library .console-button-primary { min-width: 210px; padding: 16px 28px; font-size: 22px; font-weight: 600; }
 html[data-library-layout="showcase-rail"] .console-library #libraryEmpty { order: 4; margin: 0 4vw; }
