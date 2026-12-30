@@ -1,28 +1,21 @@
 import {objectFromEntries} from './compatibility.mjs';
-// Permutation and analog-trigger constraints adapted from VibeLight default.
+import rules from '../../controller-rules.js';
 const key='vibelight.webrtc.controller-mapping.v1';
 export const buttonNames=Object.freeze(['Cross / A','Circle / B','Square / X','Triangle / Y',
   'L1 / LB','R1 / RB','L2 / LT','R2 / RT','Create / Back','Options / Start',
   'L3 / LS click','R3 / RS click','D-pad up','D-pad down','D-pad left','D-pad right','PS / Guide']);
-export const families=Object.freeze(['xbox','playstation','nintendo']);
-const identity=()=>Array.from({length:17},(_,i)=>i);
+export const families=rules.families;
+const identity=rules.identity;
 export const mappingDefaults=()=>({version:2,profiles:objectFromEntries(families.map(family=>[family,{map:identity()}]))});
-const trigger=index=>index===6||index===7;
+const trigger=rules.isTrigger;
 function validMap(map){return Array.isArray(map)&&map.length===17&&map[16]===16&&new Set(map).size===17&&
   map.every((target,source)=>Number.isInteger(target)&&target>=0&&target<17&&trigger(source)===trigger(target));}
 export function validMapping(value){return value?.version===2&&families.every(family=>validMap(value.profiles?.[family]?.map));}
 export function assignMapping(value,source,target,family='xbox'){
-  if(!validMapping(value)||!families.includes(family)||!Number.isInteger(source)||!Number.isInteger(target)||source<0||source>15||target<0||target>15||trigger(source)!==trigger(target))return false;
-  const map=value.profiles[family].map,other=map.indexOf(target),previous=map[source];map[source]=target;map[other]=previous;return true;
+  return validMapping(value)&&families.includes(family)&&rules.assign(value.profiles[family].map,source,target);
 }
-// Same structured vendor precedence and family names as the canonical 4.0.4 source.
 export function controllerFamily(pad){
-  const id=String(pad?.id??'').toLowerCase();
-  const vendor=id.match(/\bvendor\s*:\s*(?:0x)?([0-9a-f]{4})\b/)||id.match(/^([0-9a-f]{4})[-:]([0-9a-f]{4})(?:[-:\s]|$)/)||id.match(/\bvid_([0-9a-f]{4})(?:&|\b)/);
-  if(vendor){if(vendor[1]==='054c')return 'playstation';if(vendor[1]==='045e')return 'xbox';if(vendor[1]==='057e')return 'nintendo';}
-  if(/playstation|dualsense|dualshock|sony/.test(id))return 'playstation';
-  if(/xbox|xinput|x-box|microsoft|360/.test(id))return 'xbox';
-  if(/nintendo|switch|joy-con|pro controller/.test(id))return 'nintendo';return null;
+  return rules.detect(pad?.id);
 }
 export class ControllerMapping {
   constructor(storage,canEdit=()=>true){this.storage=storage;this.canEdit=canEdit;}

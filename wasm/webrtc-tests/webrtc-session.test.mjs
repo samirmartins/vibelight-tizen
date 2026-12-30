@@ -31,7 +31,7 @@ test('the TV\'s stream settings become the engine\'s request, and what the engin
 
 test('the WebRTC session uses a snapshot of the common controller profiles without modifying either store',()=>{
   const storage=new MemoryStorage();
-  const {context}=loadTv({scripts:['platform/controller-mapping.js','platform/controller-tuning.js','platform/controller-profiles.js',...SCRIPTS],storage});
+  const {context}=loadTv({scripts:['platform/controller-rules.js','platform/controller-mapping.js','platform/controller-tuning.js','platform/controller-profiles.js',...SCRIPTS],storage});
   const map=context.ControllerMapping.get();
   context.ControllerMapping.assign(map,'xbox',0,1);
   const tune=context.ControllerTuning.get();

@@ -44,6 +44,7 @@ function fixture() {
   c.window = c;
   c.window.addEventListener = (name, handler) => { (events[name] = events[name] || []).push(handler); };
   vm.createContext(c);
+  vm.runInContext(fs.readFileSync('wasm/platform/controller-rules.js', 'utf8'), c);
   vm.runInContext(fs.readFileSync('wasm/platform/controller-identity.js', 'utf8'), c);
   function setPads(value) { pads = value; }
   function dispatch(name, gamepad) {

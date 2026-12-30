@@ -52,6 +52,52 @@
     }
   });
 
+  // wasm/platform/controller-rules.js
+  var require_controller_rules = __commonJS({
+    "wasm/platform/controller-rules.js"(exports, module) {
+      var ControllerRules = (function() {
+        "use strict";
+        var families2 = Object.freeze(["xbox", "playstation", "nintendo"]);
+        function detect(value2) {
+          var id = String(value2 || "").toLowerCase();
+          var vendor = id.match(/\bvendor\s*:\s*(?:0x)?([0-9a-f]{4})\b/) || id.match(/^([0-9a-f]{4})[-:]([0-9a-f]{4})(?:[-:\s]|$)/) || id.match(/\bvid_([0-9a-f]{4})(?:&|\b)/);
+          if (vendor) {
+            if (vendor[1] === "054c") return "playstation";
+            if (vendor[1] === "045e") return "xbox";
+            if (vendor[1] === "057e") return "nintendo";
+          }
+          if (/playstation|dualsense|dualshock|sony/.test(id)) return "playstation";
+          if (/xbox|xinput|x-box|microsoft|360/.test(id)) return "xbox";
+          if (/nintendo|switch|joy-con|pro controller/.test(id)) return "nintendo";
+          return null;
+        }
+        function identity2() {
+          return Array.from({ length: 17 }, function(_, index) {
+            return index;
+          });
+        }
+        function isTrigger(index) {
+          return index === 6 || index === 7;
+        }
+        function assign(map, source, target) {
+          if (!Number.isInteger(source) || !Number.isInteger(target) || source < 0 || source > 15 || target < 0 || target > 15 || isTrigger(source) !== isTrigger(target)) return false;
+          var other = map.indexOf(target), previous = map[source];
+          map[source] = target;
+          map[other] = previous;
+          return true;
+        }
+        return Object.freeze({
+          families: families2,
+          detect,
+          identity: identity2,
+          isTrigger,
+          assign
+        });
+      })();
+      if (typeof module !== "undefined" && module.exports) module.exports = ControllerRules;
+    }
+  });
+
   // wasm/platform/webrtc/src/gateway-client.mjs
   var gateway_client_exports = {};
   __export(gateway_client_exports, {
@@ -1818,6 +1864,7 @@
     physicalShortcut: () => physicalShortcut,
     validMapping: () => validMapping
   });
+  var import_controller_rules = __toESM(require_controller_rules(), 1);
   var key3 = "vibelight.webrtc.controller-mapping.v1";
   var buttonNames = Object.freeze([
     "Cross / A",
@@ -1838,10 +1885,10 @@
     "D-pad right",
     "PS / Guide"
   ]);
-  var families = Object.freeze(["xbox", "playstation", "nintendo"]);
-  var identity = () => Array.from({ length: 17 }, (_, i) => i);
+  var families = import_controller_rules.default.families;
+  var identity = import_controller_rules.default.identity;
   var mappingDefaults = () => ({ version: 2, profiles: objectFromEntries(families.map((family) => [family, { map: identity() }])) });
-  var trigger = (index) => index === 6 || index === 7;
+  var trigger = import_controller_rules.default.isTrigger;
   function validMap(map) {
     return Array.isArray(map) && map.length === 17 && map[16] === 16 && new Set(map).size === 17 && map.every((target, source) => Number.isInteger(target) && target >= 0 && target < 17 && trigger(source) === trigger(target));
   }
@@ -1852,25 +1899,10 @@
     });
   }
   function assignMapping(value2, source, target, family = "xbox") {
-    if (!validMapping(value2) || !families.includes(family) || !Number.isInteger(source) || !Number.isInteger(target) || source < 0 || source > 15 || target < 0 || target > 15 || trigger(source) !== trigger(target)) return false;
-    const map = value2.profiles[family].map, other = map.indexOf(target), previous = map[source];
-    map[source] = target;
-    map[other] = previous;
-    return true;
+    return validMapping(value2) && families.includes(family) && import_controller_rules.default.assign(value2.profiles[family].map, source, target);
   }
   function controllerFamily(pad) {
-    var _a;
-    const id = String((_a = pad == null ? void 0 : pad.id) != null ? _a : "").toLowerCase();
-    const vendor = id.match(/\bvendor\s*:\s*(?:0x)?([0-9a-f]{4})\b/) || id.match(/^([0-9a-f]{4})[-:]([0-9a-f]{4})(?:[-:\s]|$)/) || id.match(/\bvid_([0-9a-f]{4})(?:&|\b)/);
-    if (vendor) {
-      if (vendor[1] === "054c") return "playstation";
-      if (vendor[1] === "045e") return "xbox";
-      if (vendor[1] === "057e") return "nintendo";
-    }
-    if (/playstation|dualsense|dualshock|sony/.test(id)) return "playstation";
-    if (/xbox|xinput|x-box|microsoft|360/.test(id)) return "xbox";
-    if (/nintendo|switch|joy-con|pro controller/.test(id)) return "nintendo";
-    return null;
+    return import_controller_rules.default.detect(pad == null ? void 0 : pad.id);
   }
   var ControllerMapping = class {
     constructor(storage, canEdit = () => true) {

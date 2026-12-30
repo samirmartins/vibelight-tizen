@@ -2,7 +2,7 @@
 // neutral: the native path still uses ClampAxis/ClampTrigger unchanged. No DOM,
 // timer, frame loop or network work exists here.
 var ControllerTuning = (function() {
-  var families = ['xbox', 'playstation', 'nintendo'];
+  var families = ControllerRules.families;
   var DEADZONES = [0, 0.05, 0.1, 0.15, 0.2, 0.25];
   var CURVES = [1, 0.75, 1.5, 2];
   var THRESHOLDS = [0, 0.05, 0.1, 0.15, 0.2, 0.25];

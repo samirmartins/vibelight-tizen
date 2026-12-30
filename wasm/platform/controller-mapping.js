@@ -1,13 +1,10 @@
 // Per-family standard gamepad permutations. No menu, polling, timers or DOM
 // work on load; a session plan is frozen before the stream starts.
 var ControllerMapping = (function() {
-  var families = ['xbox', 'playstation', 'nintendo'];
-  var editable = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15];
+  var families = ControllerRules.families;
+  var identity = ControllerRules.identity;
   var session = null;
 
-  function identity() {
-    return Array.from({length:17}, function(_,i) { return i; });
-  }
   function defaults() {
     var profiles = {};
     families.forEach(function(family) { profiles[family] = {map: identity()}; });
@@ -19,7 +16,7 @@ var ControllerMapping = (function() {
     for (var i=0; i<17; i++) {
       var target = map[i];
       if (!Number.isInteger(target) || target < 0 || target >= 17 || seen.has(target)) return false;
-      if ((i === 6 || i === 7) !== (target === 6 || target === 7)) return false;
+      if (ControllerRules.isTrigger(i) !== ControllerRules.isTrigger(target)) return false;
       seen.add(target);
     }
     return true;
@@ -50,12 +47,7 @@ var ControllerMapping = (function() {
   function get() { return ControllerProfiles.getMapping(); }
   function assign(config, family, source, target) {
     var item = profile(config, family);
-    if (!item || editable.indexOf(source) < 0 || editable.indexOf(target) < 0 ||
-        (source === 6 || source === 7) !== (target === 6 || target === 7)) return false;
-    var other = item.map.indexOf(target), previous = item.map[source];
-    item.map[source] = target;
-    item.map[other] = previous;
-    return true;
+    return !!item && ControllerRules.assign(item.map, source, target);
   }
   function reset(config, family) {
     var item = profile(config, family);

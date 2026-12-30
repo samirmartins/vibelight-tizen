@@ -626,7 +626,7 @@ Promise.all([testWebRtcSession(), testWebRtcHost()]).then(() => {
       makeEl('ul', 'navGuideDialogText');
       makeEl('span', 'navGuideFamily');
       let visCb = null;
-      const ciCtx = loadPlatform(['controller-identity.js'], {
+      const ciCtx = loadPlatform(['controller-rules.js','controller-identity.js'], {
         navigator: { getGamepads: () => [{ index: 0, connected: true, id: 'DualSense Wireless Controller (054c:0ce6)' }] },
         addEventListener() {},
         document: {

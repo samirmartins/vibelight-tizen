@@ -4,22 +4,10 @@
 var ControllerIdentity = (function() {
   var cache = Object.create(null);
   var guideIndex = null;
-  var FAMILIES = ['xbox', 'playstation', 'nintendo'];
+  var FAMILIES = ControllerRules.families;
 
   function detect(value) {
-    var id = String(value || '').toLowerCase();
-    var vendor = id.match(/\bvendor\s*:\s*(?:0x)?([0-9a-f]{4})\b/) ||
-      id.match(/^([0-9a-f]{4})[-:]([0-9a-f]{4})(?:[-:\s]|$)/) ||
-      id.match(/\bvid_([0-9a-f]{4})(?:&|\b)/);
-    if (vendor) {
-      if (vendor[1] === '054c') return 'playstation';
-      if (vendor[1] === '045e') return 'xbox';
-      if (vendor[1] === '057e') return 'nintendo';
-    }
-    if (/playstation|dualsense|dualshock|sony/.test(id)) return 'playstation';
-    if (/xbox|xinput|x-box|microsoft|360/.test(id)) return 'xbox';
-    if (/nintendo|switch|joy-con|pro controller/.test(id)) return 'nintendo';
-    return 'unknown';
+    return ControllerRules.detect(value) || 'unknown';
   }
 
   function familyOf(gamepad) {
