@@ -46,15 +46,15 @@ export function metricsFromGroups(groups,{notes={}}={}){
 }
 
 export function summaryRows(config,m,events={}){
-  const f=fmt,has=number,android=config.deviceKind==='android';
+  const f=fmt,has=number;
   const rows=[];
   rows.push(['Transmission',`${config.stream||'Waiting for stream'} · ${f(config.bitrate)}/${f(m.bitrate)} Mbps cfg/rx`]);
-  rows.push(['FPS',(has(m.fpsHost)?(android?'Android/Rx/Player/Browser ':'PC/Rx/Player/Browser '):'Rx/Player/Browser ')+
+  rows.push(['FPS',(has(m.fpsHost)?'PC/Rx/Player/Browser ':'Rx/Player/Browser ')+
     [...(has(m.fpsHost)?[m.fpsHost]:[]),m.fpsReceived,m.fpsSubmitted,m.fpsPresented].map(v=>f(v)).join('/')]);
   rows.push(['Smoothness',`Browser interval p95/max (recorded) ${f(m.presentP95)}/${f(m.presentMax)} ms`]);
   rows.push(['Network',`RTT ${f(m.rtt)} ms`+(has(m.rttVariation)?` · variation ${f(m.rttVariation)} ms`:'')]);
   rows.push(['Frames',`gaps ${f(m.lossPercent,2)}%`+(has(m.clientRejects)?` · reject ${f(m.clientRejects,0)}`:'')+` · browser drop ${f(m.browserDrops,0)}`]);
-  if(has(m.hostProcessing))rows.push([android?'Android':'PC',`${android?'encode mean/worst window':'processing mean/max'} ${f(m.hostProcessing)}/${f(m.hostProcessingMax)} ms`]);
+  if(has(m.hostProcessing))rows.push(['PC',`processing mean/max ${f(m.hostProcessing)}/${f(m.hostProcessingMax)} ms`]);
   if(has(m.assembly)||has(m.append)){
     rows.push(['TV work',(has(m.assembly)?`assembly ${f(m.assembly,2)} ms`:'')+(has(m.assembly)&&has(m.append)?' · ':'')+(has(m.append)?`submit ${f(m.append,2)} ms`:'')]);
   }
@@ -98,7 +98,6 @@ export function reportFromRecord(record,{tv='TV',tizen='',notes={}}={}){
     rumble:settings.rumble!==false,audio:AUDIO[settings.audioChannels]??null,audioLimitMs:null,
     bitrate:number(settings.bitrateKbps)?settings.bitrateKbps/1000:null,stream:streamText(settings)};
   // What the engine and the gateway reported about the playout mechanisms (media-facts.mjs); absent on older records.
-  if(context.deviceKind==='android')config.deviceKind='android';
   const facts=typeof context.facts==='string'&&context.facts.length<=512?context.facts:null;
   if(facts)config.facts=facts;
   // Decoder, screen and ciphers (0.1.2), with the decode time per frame; absent on older records.
@@ -118,13 +117,13 @@ export function reportFromRecord(record,{tv='TV',tizen='',notes={}}={}){
 }
 
 // The in-game statistics panel: the same nine rows, from the latest window where one exists.
-export function liveSummary(snapshot,settings,deviceKind){
+export function liveSummary(snapshot,settings){
   const groups=snapshot?.groups,live=snapshot?.live??{};
   const m=metricsFromGroups(groups);
   const host=value(groups,'HostRtp','mean');
   Object.assign(m,{fpsHost:host>0?1000/host:null,fpsReceived:live.receivedFps??m.fpsReceived,fpsSubmitted:live.decodedFps??m.fpsSubmitted,
     fpsPresented:live.presentedFps??m.fpsPresented,bitrate:live.bitrateMbps??m.bitrate,rtt:live.rttMs??m.rtt,
     lossPercent:live.lossPercent??m.lossPercent,audioQueue:live.audioBufferMs??m.audioQueue});
-  const config={deviceKind,stream:streamText(settings),bitrate:number(settings?.bitrateKbps)?settings.bitrateKbps/1000:null};
+  const config={stream:streamText(settings),bitrate:number(settings?.bitrateKbps)?settings.bitrateKbps/1000:null};
   return summaryRows(config,m);
 }

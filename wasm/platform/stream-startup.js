@@ -52,7 +52,7 @@ var StreamStartup=(function() {
     var panel=el('streamStartupPanel'),button=el('streamStartupCancel');
     if(panel)panel.hidden=false;if(button){button.onclick=cancelCurrent;button.focus();}
     if(document.addEventListener)document.addEventListener('keydown',key,true);
-    stage(host && host.deviceKind === 'android' ? 'Checking phone...' : 'Checking PC...');
+    stage('Checking PC...');
     return serial;
   }
   function cancelCurrent(){

@@ -1,19 +1,10 @@
 // Bundled English, Brazilian Portuguese and Spanish menu text.
 var MenuTranslations = [
-  ["This app is no longer available on the phone.", "Este app não está mais disponível no celular.", "Esta app ya no está disponible en el móvil."],
-
-  ["App profile", "Perfil do app", "Perfil de la app"],
-
   ["{0} new device(s) found. Select one to pair.", "{0} dispositivo(s) novo(s). Escolha um para parear.", "{0} dispositivo(s) nuevo(s). Elige uno para vincular."],
   ["No new devices found. Check the network or enter an IP address.", "Nenhum dispositivo novo. Confira a rede ou digite o IP.", "No se encontraron dispositivos nuevos. Comprueba la red o introduce la IP."],
   ["{0} new device(s) found. Search incomplete; select one or search again.", "{0} dispositivo(s) novo(s). Busca incompleta. Escolha um ou busque novamente.", "{0} dispositivo(s) nuevo(s). Búsqueda incompleta. Elige uno o vuelve a buscar."],
   ["Search incomplete. Try again or enter an IP address.", "Busca incompleta. Tente de novo ou digite o IP.", "Búsqueda incompleta. Vuelve a intentarlo o introduce la IP."],
 
-  ["Use once", "Usar só desta vez", "Usar solo esta vez"],
-  ["Edit profile", "Editar perfil", "Editar perfil"],
-  ["Android stream settings", "Ajustes para transmitir do Android", "Ajustes para transmitir desde Android"],
-  ["Check the Android stream settings and try again.", "Confira os ajustes do Android e tente novamente.", "Revisa los ajustes de Android e inténtalo de nuevo."],
-  ["No compatible settings available.", "Nenhuma configuração compatível disponível.", "No hay ajustes compatibles disponibles."],
   ["Full range", "Faixa completa", "Rango completo"],
   ["Optimize games", "Otimizar jogos", "Optimizar juegos"],
 
@@ -21,21 +12,6 @@ var MenuTranslations = [
   ["Page", "Página", "Página"],
   ["Filters", "Filtros", "Filtros"],
   ["{0} · Audio {1}", "{0} · Áudio {1}", "{0} · Audio {1}"],
-
-  ["Mirror screen", "Espelhar tela", "Duplicar pantalla"],
-  ["Open app", "Abrir aplicativo", "Abrir aplicación"],
-  ["Checking phone...", "Verificando celular...", "Verificando móvil..."],
-  ["Phone connected · Loading apps...", "Celular conectado · Carregando apps...", "Móvil conectado · Cargando apps..."],
-  ["Phone connected · {0} apps", "Celular conectado · {0} apps", "Móvil conectado · {0} apps"],
-  ["Refresh phone apps", "Atualizar apps", "Actualizar apps"],
-  ["All apps", "Todos os apps", "Todas las apps"],
-  ["App library", "Biblioteca de apps", "Biblioteca de apps"],
-  ["Choose All apps or refresh the phone app list.", "Escolha Todos os apps ou atualize a lista de apps do celular.", "Elige Todas las apps o actualiza la lista de apps del móvil."],
-  ["Phone unavailable. Check the host on your phone and refresh apps.", "Celular indisponível. Confira o host no celular e atualize os apps.", "Móvil no disponible. Comprueba el host del móvil y actualiza las apps."],
-  ["Pair the phone in Devices.", "Pareie o celular em Dispositivos.", "Vincula el móvil en Dispositivos."],
-  ["Starting phone stream...", "Iniciando transmissão do celular...", "Iniciando transmisión del móvil..."],
-  ["Stop streaming", "Encerrar transmissão", "Finalizar transmisión"],
-  ["Keeps the app open on the phone", "Mantém o aplicativo aberto no celular", "Mantiene la aplicación abierta en el móvil"],
 
   ["Paired", "Pareado", "Vinculado"],
   ["Paired · Offline · OK: Wake PC", "Pareado · Offline · OK: Ligar PC", "Vinculado · Sin conexión · OK: Encender PC"],
@@ -73,13 +49,6 @@ var MenuTranslations = [
 
   ["Continuing the search for slower gateways. You can select any host already found.", "Continuando a busca por gateways mais lentos. Você já pode selecionar os dispositivos encontrados.", "Continúa la búsqueda de gateways más lentos. Ya puedes seleccionar los dispositivos encontrados."],
   ["Poor network connection", "Conexão de rede ruim", "Conexión de red deficiente"],
-  ["Android host capabilities unavailable. Refresh the host and try again.", "Capacidades do host Android indisponíveis. Atualize o host e tente novamente.", "Capacidades del host Android no disponibles. Actualiza el host e inténtalo de nuevo."],
-  ["Android host does not support this resolution and frame rate. Change the stream settings.", "O host Android não oferece esta resolução e taxa de quadros. Altere as configurações.", "El host Android no admite esta resolución y frecuencia de cuadros. Cambia los ajustes."],
-  ["Android host does not support HDR. Choose SDR.", "O host Android não suporta HDR. Escolha SDR.", "El host Android no admite HDR. Elige SDR."],
-  ["Android host supports stereo only. Change the audio setting.", "O host Android suporta apenas estéreo. Altere a configuração de áudio.", "El host Android solo admite estéreo. Cambia el ajuste de audio."],
-  ["Android host bitrate range: {0}–{1} Mbps. Choose a supported bitrate.", "Faixa de bitrate do host Android: {0}–{1} Mbps. Escolha um valor suportado.", "Rango de bitrate del host Android: {0}–{1} Mbps. Elige un valor admitido."],
-  ["Android host does not support this video codec. Change the stream settings.", "O host Android não suporta este codec de vídeo. Altere as configurações.", "El host Android no admite este códec de vídeo. Cambia los ajustes."],
-  ["Android could not open the selected app. Open Android Screen to stream what is visible.", "O Android não conseguiu abrir o aplicativo selecionado. Abra Android Screen para transmitir o que estiver visível.", "Android no pudo abrir la aplicación seleccionada. Abre Android Screen para transmitir lo que esté visible."],
   ["Could not save the WebRTC diagnosis on this TV.", "Não foi possível salvar o diagnóstico WebRTC nesta TV.", "No se pudo guardar el diagnóstico WebRTC en este televisor."],
 
   ["Guide and help", "Guia e ajuda", "Guía y ayuda"],
@@ -138,7 +107,6 @@ var MenuTranslations = [
   ["Audio jitter buffer", "Buffer de áudio", "Búfer de audio"],
   ["- Controls how far ahead audio is scheduled. A larger buffer rides out network gaps but adds audio delay. Default is 100 ms.", "- Controla a antecedência do áudio. Um buffer maior absorve falhas da rede, mas aumenta o atraso. Padrão: 100 ms.", "- Controla la anticipación del audio. Un búfer mayor absorbe interrupciones de red, pero aumenta el retraso. Predeterminado: 100 ms."],
   ["Play audio on host", "Reproduzir áudio no dispositivo de origem", "Reproducir audio en el dispositivo de origen"],
-  ["Play audio on phone", "Reproduzir áudio no celular", "Reproducir audio en el móvil"],
   ["Play sound on both the source device and the TV", "Reproduzir som no dispositivo de origem e na TV", "Reproducir sonido en el dispositivo de origen y en el televisor"],
   ["Video codec", "Codec de vídeo", "Códec de vídeo"],
   ["- Increase for better video compression and quality or decrease to improve performance on lower-end devices.", "- Escolha um codec mais avançado para melhor compressão ou um mais simples para dispositivos limitados.", "- Elige un códec más avanzado para mejorar la compresión o uno más sencillo para dispositivos menos potentes."],
@@ -795,8 +763,6 @@ var MenuTranslations = [
   ["The PC did not respond in time. Check the host and network, then try Play again.", "O PC não respondeu a tempo. Verifique o host e a rede; depois tente Jogar novamente.", "El PC no respondió a tiempo. Comprueba el host y la red; después intenta Jugar de nuevo."],
   ["The PC returned an incomplete stream response. Check or restart the host, then try Play again.", "O PC retornou uma resposta de transmissão incompleta. Verifique ou reinicie o host; depois tente Jogar novamente.", "El PC devolvió una respuesta de transmisión incompleta. Comprueba o reinicia el host; después intenta Jugar de nuevo."],
   ["Could not start the stream", "Não foi possível iniciar a transmissão", "No se pudo iniciar la transmisión"],
-  ["Allow screen capture on the phone, then start again", "Permita a captura de tela no celular e inicie de novo", "Permite la captura de pantalla en el móvil y vuelve a iniciar"],
-  ["The phone's encoder does not offer H.264", "O codificador do celular não oferece H.264", "El codificador del móvil no ofrece H.264"],
   ["Delete diagnosis", "Excluir diagnóstico", "Eliminar diagnóstico"],
   ["Delete diagnosis?", "Excluir diagnóstico?", "¿Eliminar diagnóstico?"],
   ["Delete", "Excluir", "Eliminar"],

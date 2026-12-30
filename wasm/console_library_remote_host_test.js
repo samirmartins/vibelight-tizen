@@ -13,7 +13,7 @@ const { fixture } = require('./fixtures/console-library.cjs');
     external: true, serverUid: 'rtc-0123456789abcdef', hostname: 'Pixel 8', online: true, paired: true, currentGame: 0, ppkstr: '', _authenticatedOnline: true,
     close() { closed++; },
     connect() { return remote.reachable === false ? Promise.reject(Object.assign(new Error('gone'), { unreachable: true })) : Promise.resolve('192.0.2.25'); },
-    getAppListWithCacheFlush() { return Promise.resolve([{ id: 1, title: 'Android Screen' }, { id: 2, title: 'A Game' }]); },
+    getAppListWithCacheFlush() { return Promise.resolve([{ id: 1, title: 'Desktop' }, { id: 2, title: 'A Game' }]); },
     getBoxArt() { return Promise.resolve('data:image/png;base64,AAAA'); },
     play(appId) { played.push(appId); return Promise.resolve({ status: 'started' }); }
   };

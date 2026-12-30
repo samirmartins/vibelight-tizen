@@ -42,9 +42,3 @@ f.c.FocusManager.select(5);assert.equal(f.c.StreamOverlay.handleKey({keyCode:653
 f.c.StreamOverlay.close(true);
 assert.deepEqual(f.calls.suppressed,[]);
 console.log('webrtc_stream_overlay_test: native-free WebRTC mask, statistics, shortcuts, text and session actions PASS');
-
-const phone = fixture();
-phone.c.WebRtcBridge = {...f.c.WebRtcBridge, androidSession:()=>true};
-phone.setPad({});
-assert(phone.c.StreamOverlay.open());
-assert.deepEqual(phone.document.getElementById('streamOverlayActions').children.map(node=>node.attrs['data-action']),['resume','volume','stats','disconnect']);

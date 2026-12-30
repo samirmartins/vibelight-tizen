@@ -548,7 +548,7 @@ for (const key of ['#continueAddHost', '#cancelAddHost', '#cancelPairing', '#con
   // WebRTC found -> routeAddHost
   app._nvRefreshFail = false;
   app.WebRtcBridge.enabled = () => true;
-  app.WebRtcBridge.probeForAddHost = () => Promise.resolve({ name: 'Phone', deviceKind: 'android', fingerprint: 'a'.repeat(64) });
+  app.WebRtcBridge.probeForAddHost = () => Promise.resolve({ name: 'PC', deviceKind: 'pc', fingerprint: 'a'.repeat(64) });
   app.WebRtcBridge.routeAddHost = opts => opts.startWasm();
   contAdd();
   await new Promise(r => setTimeout(r, 20));

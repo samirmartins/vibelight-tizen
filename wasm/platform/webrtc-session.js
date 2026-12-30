@@ -14,10 +14,9 @@ var WebRtcSession = (function() {
   ];
 
   // current: the values of the Settings screen (resolution "W:H", frame rate, bitrate in Mbps, codec, HDR, audio name).
-  function settingsFrom(current, defaults, deviceKind, caps) {
+  function settingsFrom(current, defaults) {
     var size = String(current.resolution || '').split(':');
     var options = {};
-    if (deviceKind === "android" && caps && caps.captureBounds === true) options.captureBounds = true;
     ['rumble', 'mouseByStart', 'fullRange', 'playHostAudio', 'optimizeGames', 'disableWarnings', 'sortAppsDescending', 'ipAddressFieldMode'].forEach(function(key) {
       if (typeof current[key] === 'boolean') options[key] = current[key];
     });
@@ -39,58 +38,6 @@ var WebRtcSession = (function() {
       if (valid(fixed)) return FIELD_FIXES[i][0];
     }
     return 'settings';
-  }
-
-  // Android's advertised profile is deliberately narrower than a PC gateway.
-  // Refuse unsupported quality settings. Compatible switches affect this
-  // session only and are always accompanied by an explicit owner-facing notice.
-  function androidPlan(current, caps, defaults) {
-    var values = Object.assign({}, current), notice = [], settings = settingsFrom(current, defaults);
-    function reject(problem) { return { values:values, notice:null, problem:problem }; }
-    if (!caps || !Array.isArray(caps.videoModes)) return reject('Android host capabilities unavailable. Refresh the host and try again.');
-    var mode = caps.videoModes.filter(function(item) { return item.width === settings.width && item.height === settings.height && item.fps === settings.fps; })[0];
-    if (!mode) return reject('Android host does not support this resolution and frame rate. Change the stream settings.');
-    if (settings.hdr && caps.hdr !== true) return reject('Android host does not support HDR. Choose SDR.');
-    if (Array.isArray(caps.audioChannels) && caps.audioChannels.indexOf(settings.audioChannels) === -1) return reject('Android host supports stereo only. Change the audio setting.');
-    var range = caps.bitrateRangeKbps;
-    if (range && (settings.bitrateKbps > range.max || settings.bitrateKbps < range.min)) return reject('Android host bitrate range: ' + range.min / 1000 + '–' + range.max / 1000 + ' Mbps. Choose a supported bitrate.');
-    var codecs = Array.isArray(mode.codecs) ? mode.codecs : caps.codecs;
-    if (!Array.isArray(codecs) || codecs.indexOf(settings.codec) === -1) {
-      if (settings.codec === 'hevc' && !settings.hdr && Array.isArray(codecs) && codecs.indexOf('h264') !== -1) {
-        values.codec = 'H264'; notice.push('H.264 (SDR), same bitrate');
-      } else return reject('Android host does not support this video codec. Change the stream settings.');
-    }
-    [['fullRange','full range'], ['playHostAudio','host audio control'], ['optimizeGames','game optimization']].forEach(function(entry) {
-      if (settings[entry[0]] && caps[entry[0]] === false) {
-        values[entry[0]] = false; notice.push(entry[1] + ' unavailable');
-      }
-    });
-    return {values:values,notice:notice.length ? 'Android host adjustment: ' + notice.join(' · ') + '.' : null,problem:null};
-  }
-
-  // Offer only modes advertised by the phone and accepted by the TV.
-  function androidAlternative(current, caps, preferences) {
-    if (!caps || !Array.isArray(caps.videoModes)) return null;
-    var requested = settingsFrom(current, preferences.defaults);
-    var modes = caps.videoModes.slice().filter(function(mode) {
-      return mode && mode.width <= requested.width && mode.height <= requested.height && mode.fps <= requested.fps;
-    }).sort(function(a,b) { return b.width - a.width || b.fps - a.fps; });
-    for (var i = 0; i < modes.length; i++) {
-      var mode = modes[i], range = caps.bitrateRangeKbps;
-      var codecs = mode.codecs || caps.codecs;
-      if (!Array.isArray(codecs)) continue;
-      var codec = [requested.codec,'hevc','h264'].find(function(c) { return codecs.indexOf(c) !== -1; });
-      if (!codec) continue;
-      var values = Object.assign({}, current, {
-        resolution: mode.width + ':' + mode.height, frameRate: String(mode.fps),
-        codec: codec.toUpperCase(), hdr: requested.hdr && caps.hdr === true && codec !== 'h264'
-      });
-      if (range) values.bitrate = Math.max(range.min, Math.min(range.max, requested.bitrateKbps)) / 1000;
-      if (Array.isArray(caps.audioChannels) && caps.audioChannels.indexOf(requested.audioChannels) < 0) values.audio = 'Stereo';
-      var plan = androidPlan(values, caps, preferences.defaults);
-      if (!plan.problem && !problemWith(plan.values, preferences)) return plan.values;
-    }
-    return null;
   }
 
   // Use the common menu's persisted profiles without copying secrets or changing
@@ -128,7 +75,7 @@ var WebRtcSession = (function() {
       if (!panel || run !== state || !state.sampler) return;
       panel.style.display = state.statsVisible ? 'block' : 'none';
       if (state.statsVisible) {
-        panel.textContent = rt.DiagnosticReport.liveSummary(state.sampler.snapshot(), state.settings, state.host.deviceKind).map(function(row) {
+        panel.textContent = rt.DiagnosticReport.liveSummary(state.sampler.snapshot(), state.settings).map(function(row) {
           return row[0] + ': ' + row[1];
         }).join('\n');
       }
@@ -166,7 +113,6 @@ var WebRtcSession = (function() {
           build:typeof BUILD_COMMIT !== 'undefined' ? BUILD_COMMIT : null,
           variant:'WebRTC',settings:state.settings,title:game ? game.title : '',
           durationMs:Math.max(0,now-state.startedAt),recordedMs:Math.max(0,now-state.statsStarted),
-          deviceKind:state.host.deviceKind,
           facts:rt.describeMediaFacts(Object.assign({}, state.media.mediaFacts ? state.media.mediaFacts() : {}, {
             userAgent:typeof navigator !== 'undefined' ? navigator.userAgent : '', gateway:state.controller.mediaFacts
           })),
@@ -214,7 +160,7 @@ var WebRtcSession = (function() {
         if (typeof deps.onError === 'function') deps.onError('Not connected to this host.', null);
         return Promise.resolve({ status: 'failed', problem: null });
       }
-      var settings = settingsFrom(current, rt.Preferences.defaults, host.deviceKind, gateway.capabilities);
+      var settings = settingsFrom(current, rt.Preferences.defaults);
       // The common DOM overlay owns navigation while open. The WebRTC input
       // loop only opens/toggles it, and sends no controller input while masked.
       var overlay = {
@@ -297,5 +243,5 @@ var WebRtcSession = (function() {
     };
   }
 
-  return { create: create, settingsFrom: settingsFrom, problemWith: problemWith, androidPlan: androidPlan, androidAlternative: androidAlternative, controllerStorage: controllerStorage };
+  return { create: create, settingsFrom: settingsFrom, problemWith: problemWith, controllerStorage: controllerStorage };
 })();

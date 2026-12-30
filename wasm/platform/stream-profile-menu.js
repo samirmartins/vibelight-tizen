@@ -260,7 +260,7 @@ var StreamProfileMenu = (function() {
     if (performance.now() - closedAt < REOPEN_GUARD_MS) return false;
     ensure();
     request = options;
-    var prefix = options.scope === 'host' ? 'PC profile' : options.deviceKind === 'android' ? 'App profile' : 'Game profile';
+    var prefix = options.scope === 'host' ? 'PC profile' : 'Game profile';
     el('streamProfileTitle').textContent = translate(prefix) + ' — ' + options.title;
     var profile = storedProfile();
     existing = !!profile;

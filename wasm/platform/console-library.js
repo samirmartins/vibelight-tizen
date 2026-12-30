@@ -236,7 +236,6 @@ var ConsoleLibrary = (function() {
     }
   }
   function valid(token) { return active && !isInGame && !document.hidden && token === epoch && host && (host.external === true || hosts[host.serverUid] === host); }
-  function phone() { return host && host.deviceKind === 'android'; }
   function status(text) { el('libraryStatus').textContent = text; }
   function cancel() {
     if (typeof ReleaseUpdate !== 'undefined') ReleaseUpdate.cancel();
@@ -664,8 +663,7 @@ var ConsoleLibrary = (function() {
     setTextIfChanged(titleEl, app ? app.title : 'Your library');
     var playEl = el('libraryPlay');
     var label = app && host.online && Number(host.currentGame) === app.id ? 'Resume' : 'Play';
-    if (phone()) label = app && host.appIdFor && host.appIdFor(app.id) === '1' ? 'Mirror screen' : 'Open app';
-    else if (app && !host.online && wakeMode() !== 'play') label = 'Wake and play';
+    if (app && !host.online && wakeMode() !== 'play') label = 'Wake and play';
     setTextIfChanged(playEl, label);
     actionHint();
     profileSummary(app);
@@ -687,13 +685,13 @@ var ConsoleLibrary = (function() {
     updateCardFocus(deferArt);
   }
   function updateDeviceControls() {
-    setTextIfChanged(el('libraryRefresh'), phone() ? 'Refresh phone apps' : 'Refresh PC and library');
+    setTextIfChanged(el('libraryRefresh'), 'Refresh PC and library');
     var wakeEl = el('libraryWake');
     var focusedControl = document.activeElement;
-    wakeEl.hidden = !!(phone() || host.online);
+    wakeEl.hidden = !!host.online;
     if (wakeEl.disabled !== !!wakeScope) wakeEl.disabled = !!wakeScope;
     if (el('libraryRefresh').disabled) el('libraryRefresh').disabled = false;
-    var quitDisplay = !phone() && host.online && Number(host.currentGame) > 0 ? '' : 'none';
+    var quitDisplay = host.online && Number(host.currentGame) > 0 ? '' : 'none';
     if (el('quitRunningAppBtn').style.display !== quitDisplay) el('quitRunningAppBtn').style.display = quitDisplay;
     if (focusedControl && viewIs(Views.AppsNav) && !isDialogOpen) {
       var names = controls(), index = names.indexOf(focusedControl.id);
@@ -787,7 +785,7 @@ var ConsoleLibrary = (function() {
     indexCards(cards, items);
     renderedHost = host;
     el('libraryEmpty').hidden = items.length !== 0;
-    el('libraryEmpty').textContent = phone() ? 'Choose All apps or refresh the phone app list.' : apps.length ? 'No games in this section. Choose All games.' : 'Start the PC and Sunshine, then use Refresh PC and library.';
+    el('libraryEmpty').textContent = apps.length ? 'No games in this section. Choose All games.' : 'Start the PC and Sunshine, then use Refresh PC and library.';
     ['All','Favorites','Recent'].forEach(function(name) {
       el('library'+name).setAttribute('aria-pressed', filter === name.toLowerCase());
     });
@@ -911,7 +909,7 @@ var ConsoleLibrary = (function() {
       host.online = false;
       reachState = 'unknown';
     }
-    status(phone() ? 'Checking phone...' : 'Checking PC...');
+    status('Checking PC...');
     clearTimeout(retryTimer);
     retryTimer = setTimeout(function() {
       retryTimer = 0;
@@ -929,7 +927,7 @@ var ConsoleLibrary = (function() {
       if (returning) scheduleReturnCheck(token);
       else {
         reachState = 'offline';
-        status(phone() ? 'Phone unavailable. Check the host on your phone and refresh apps.' : 'Not connected to this host. Use Refresh PC and library.');
+        status('Not connected to this host. Use Refresh PC and library.');
       }
       updateSelection();
     }
@@ -951,7 +949,7 @@ var ConsoleLibrary = (function() {
     if (returningGateway) afterStream = null;
     refreshCovers = forceCovers === true;
     checking = true; reachState = 'unknown';
-    status(phone() ? 'Checking phone...' : 'Checking PC...'); updateSelection();
+    status('Checking PC...'); updateSelection();
     // Disk-only artwork is independent of network discovery, including a cold
     // menu/offline PC. Never queue downloads in front of the status request.
     var cached = render(false, true);
@@ -963,14 +961,13 @@ var ConsoleLibrary = (function() {
         if (!hostReady()) throw new Error('Sunshine is still starting.');
         if (!host.paired) throw new Error('Pair the device to access its library.');
         checking = host.webrtcOnly === true;
-        status(phone() ? 'Phone connected · Loading apps...' : 'PC online · Loading games...'); updateSelection();
+        status('PC online · Loading games...'); updateSelection();
         return host.getAppListWithCacheFlush(current);
     }).then(function(value) {
       if (!valid(token)) return;
       apps = cleanApps(value); record().apps = apps; host._memCachedApplist = apps;
       save(); checking = false;
-      if (phone() && host.captureRequired) status('Allow screen capture on the phone, then start again');
-      else status(phone() ? 'Phone connected · ' + apps.length + ' apps' : 'PC online · ' + apps.length + ' games');
+      status('PC online · ' + apps.length + ' games');
       watchGateway(token, returningGateway);
       if (host.online) resumePendingPlay();
       else if (!retryTimer) dropPendingPlay();
@@ -993,8 +990,7 @@ var ConsoleLibrary = (function() {
         scheduleReturnCheck(token);
         return cached;
       }
-      if (reached && !host.paired) status(phone() ? 'Pair the phone in Devices.' : 'Pairing required · Open Devices.');
-      else if (phone()) status('Phone unavailable. Check the host on your phone and refresh apps.');
+      if (reached && !host.paired) status('Pairing required · Open Devices.');
       else status(closing ? 'Previous stream is still closing. Retry shortly.' : !reached ? 'PC unavailable. Turn it on or use Wake PC, then use Refresh PC and library.' : 'Games unavailable · Use Refresh PC and library.');
       if (host.webrtcOnly) dropPendingPlay();
       else resumePendingPlay();
@@ -1113,7 +1109,7 @@ var ConsoleLibrary = (function() {
     if (focused) focusCards();
     if (coverRun) planCovers(false);
   }
-  function launch(appId, audioReady, approved) {
+  function launch(appId, audioReady) {
     var chosenHost = host;
     afterStream = chosenHost;
     var r = record();
@@ -1125,13 +1121,13 @@ var ConsoleLibrary = (function() {
     launchTimer = setTimeout(function() { launchPending = false; launchTimer = 0; },2000);
     // Keep the original manual launcher in the user's audio gesture.
     // A host that is not a WASM PC (a WebRTC gateway) starts the stream itself.
-    if (chosenHost.external === true && typeof chosenHost.play === 'function') chosenHost.play(appId, audioReady, approved);
+    if (chosenHost.external === true && typeof chosenHost.play === 'function') chosenHost.play(appId, audioReady);
     else startGame(chosenHost,appId,audioReady);
   }
   function play(appId) {
     if (!active || isInGame || launchPending || !apps.some(function(app) { return app.id === id(appId); })) return;
     appId = id(appId); select(appId);
-    if (!host.paired) { snackbarLog(phone() ? 'Pair the phone in Devices.' : 'Pair this PC in Devices before playing.'); return; }
+    if (!host.paired) { snackbarLog('Pair this PC in Devices before playing.'); return; }
     if (wakePlay || pendingPlay) return;
     if ((checking && refreshPending) || (host.webrtcOnly && retryTimer)) {
       // A check is running: wait for its answer. This click is the gesture that lets the audio start.
@@ -1148,15 +1144,6 @@ var ConsoleLibrary = (function() {
     decidePlay(appId, false);
   }
   function decidePlay(appId, audioPrepared) {
-    if (phone() && host.reviewAndroid) {
-      var owner = host, token = epoch;
-      if (host.reviewAndroid(appId, function(answer) {
-        if (audioPrepared) releasePlayAudio();
-        if (!answer || owner !== host || !valid(token) || !positions.has(appId)) return;
-        if (answer === 'edit') openStreamProfileEditor('game', host, byId.get(appId));
-        else launch(appId, false, answer);
-      })) return;
-    }
     var mode = wakeMode();
     if (mode === 'ask') { askWakePlay(appId, audioPrepared); return; }
     if (mode === 'wake') { if (!audioPrepared) prepareStreamAudio(); startWakePlay(appId, true); return; }
@@ -1187,7 +1174,7 @@ var ConsoleLibrary = (function() {
   // Wake and play. Only a finished check that found the PC off, with a MAC to wake, changes what
   // Play does; everything else starts the game exactly as before. This runs before a stream.
   function wakeMode() {
-    if (phone() || typeof WakeAndPlay === 'undefined') return 'play';
+    if (typeof WakeAndPlay === 'undefined') return 'play';
     return WakeAndPlay.decide({ policy: WakeAndPlay.policy(localStorage), state: reachState,
       mac: normalizeWakeMac(host.wakeMacOverride || host.macAddress) });
   }
@@ -1413,10 +1400,10 @@ var ConsoleLibrary = (function() {
     el('goBackBtn').style.display = 'none';
     document.body.classList.add('console-library');
     el('header-title').textContent = 'Library';
-    el('libraryHost').textContent = host.hostname || (phone() ? 'Android' : 'PC');
-    el('libraryAll').textContent = phone() ? 'All apps' : 'All games';
-    el('console-panel').setAttribute('aria-label', phone() ? 'App library' : 'Game library');
-    el('game-grid').setAttribute('aria-label', phone() ? 'Apps' : 'Games');
+    el('libraryHost').textContent = host.hostname || 'PC';
+    el('libraryAll').textContent = 'All games';
+    el('console-panel').setAttribute('aria-label', 'Game library');
+    el('game-grid').setAttribute('aria-label', 'Games');
   }
   function checkRelease() {
     if (typeof ReleaseUpdate === 'undefined') return;
@@ -1461,7 +1448,7 @@ var ConsoleLibrary = (function() {
     }
     syncGridDisplay(); $('#wasmSpinner').hide();
     // refresh() owns the single initial render/cache pass and its cancellation.
-    status(phone() ? 'Checking phone...' : 'Checking PC...');
+    status('Checking PC...');
     var opening = refresh();
     restoreView(view);
     Navigation.start();

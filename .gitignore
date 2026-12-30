@@ -71,7 +71,7 @@ dir.stamp
 .gradle-cache/
 dist/
 .win-build/
-build-tools/webrtc-fixture/.gradle/
+.gradle/
 build-tools/webrtc-fixture/build/
 *.apk
 *.AppImage

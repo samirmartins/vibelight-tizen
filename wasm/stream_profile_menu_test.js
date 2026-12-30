@@ -41,12 +41,6 @@ const rowText = (e, id) => e.document.getElementById('sp-' + id).children.map(c 
 const active = e => e.document.activeElement.id;
 const stored = e => JSON.parse(e.store.get(KEY) || '{"hosts":{}}');
 
-{
-  const e = env();
-  e.menu.open(request({deviceKind: 'android', title: 'Example App'}));
-  assert.strictEqual(e.document.getElementById('streamProfileTitle').textContent, 'App profile — Example App');
-}
-
 // Opening shows one compact dialog with six rows and three actions.
 {
   const e = env();

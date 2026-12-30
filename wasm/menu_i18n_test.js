@@ -51,10 +51,9 @@ for (const message of [
   'Scanning the local network to discover new hosts...',
   'Continuing the search for slower gateways. You can select any host already found.',
   'Stop streaming before pairing another device.',
-  'Play audio on phone', 'Play audio on host',
+  'Play audio on host',
   'Keep sound on the source device during streaming, if supported.',
-  'Play sound on both the source device and the TV',
-  'All apps', 'App library', 'App profile'
+  'Play sound on both the source device and the TV'
 ]) {
   const row=rows.find(r=>r[0]===message);
   assert(row, message);

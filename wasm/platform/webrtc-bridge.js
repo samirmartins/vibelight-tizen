@@ -699,7 +699,7 @@ var WebRtcBridge = (function() {
   }
 
   var hostsByFingerprint = {};
-  var session = null, androidSession = false;
+  var session = null;
 
   function hostFor(card) {
     var fingerprint = card.webrtc.fingerprint;
@@ -714,8 +714,7 @@ var WebRtcBridge = (function() {
       return existing;
     }
     var host = WebRtcHost.create({ runtime: runtime(), trust: trust(), store: DualHostStore, storage: localStorage, entry: card });
-    host.reviewAndroid = function(id, answer) { return reviewAndroid(host, id, answer); };
-    host.play = function(numericId, audioReady, approved) { return playOn(host, numericId, approved); };
+    host.play = function(numericId) { return playOn(host, numericId); };
     hostsByFingerprint[fingerprint] = host;
     return host;
   }
@@ -779,13 +778,12 @@ var WebRtcBridge = (function() {
     return typeof showApps === 'function' ? showApps(host) : ConsoleLibrary.open(host);
   }
 
-  function sessionFor(host, initialNotice) {
+  function sessionFor(host) {
     if (session) return session;
-    var notices = initialNotice ? [initialNotice] : [];
+    var notices = [];
     session = WebRtcSession.create({
       runtime: runtime(), video: el('webrtcVideo'), storage: localStorage, document: document,
       onState: function(state) {
-        if (state === 'streaming' && host.deviceKind === 'android') host.captureRequired = false;
         if (typeof StreamStartup === 'undefined' || !StreamStartup.active()) return;
         if (state === 'streaming') {
           StreamStartup.finish();
@@ -798,8 +796,6 @@ var WebRtcBridge = (function() {
       },
       onStatus: function(message) { say(tr(message)); },
       onError: function(message, problem) {
-        if (host.deviceKind === 'android' && message === 'Allow screen capture on the phone, then start again')
-          host.captureRequired = true;
         if (typeof StreamStartup !== 'undefined' && StreamStartup.active()) StreamStartup.finish();
         if (problem) say(tr('The chosen {0} cannot be streamed over WebRTC. Change it in Settings.').replace('{0}', tr(problem)));
         else say(tr(String(message)));
@@ -822,50 +818,13 @@ var WebRtcBridge = (function() {
     return Object.assign({}, current, profile && profile.values);
   }
 
-  function reviewAndroid(host, id, answer) {
-    var gateway = host.gateway(), prefs = runtime().Preferences;
-    var current = launchSettings(host, id);
-    if (!gateway || !gateway.ready || !current) return false;
-    var caps = gateway.capabilities;
-    var plan = WebRtcSession.androidPlan(current, caps, prefs.defaults);
-    if (!plan.problem && !plan.notice && !WebRtcSession.problemWith(current, prefs)) return false;
-    var values = WebRtcSession.androidAlternative(current, caps, prefs);
-    var lines = [], actions = [], settled = false;
-    function option(key, label, value) {
-      actions.push({id:key, label:tr(label), onClick:function() {
-        if (settled) return;
-        settled = true;
-        closeDialog();
-        answer(value);
-      }});
-    }
-    if (values) {
-      var fields = {resolution:'Resolution',frameRate:'Frame rate',codec:'Video codec',hdr:'HDR',audio:'Audio',
-        bitrate:'Bitrate',fullRange:'Full range',playHostAudio:'Play audio on phone',optimizeGames:'Optimize games'};
-      function display(key, value) {
-        if (typeof value === 'boolean') return tr(value ? 'On' : 'Off');
-        if (key === 'resolution') return value.replace(':','×');
-        if (key === 'audio') return tr({'51Surround':'5.1','71Surround':'7.1'}[value] || value);
-        return value + (key === 'frameRate' ? ' FPS' : key === 'bitrate' ? ' Mbps' : '');
-      }
-      Object.keys(fields).forEach(function(key) {
-        if (String(current[key]) !== String(values[key])) lines.push(tr(fields[key]) + '   ' +
-          display(key,current[key]) + ' → ' + display(key,values[key]));
-      });
-      option('androidOnce','Use once',values);
-    } else lines.push(tr(plan.problem || 'No compatible settings available.'));
-    option('androidEdit','Edit profile','edit');
-    option('dualPairCancel','Cancel',null);
-    return show({title:tr('Android stream settings'),lines:lines,actions:actions});
-  }
-
-  function playOn(host, numericId, approved) {
+  function playOn(host, numericId) {
     var appId = host.appIdFor(Number(numericId));
     if (appId === null) {
-      say(tr(host.deviceKind === 'android' ? 'This app is no longer available on the phone.' : 'This game is no longer available on the host.'));
+      say(tr('This game is no longer available on the host.'));
       return Promise.resolve({ status: 'failed' });
     }
-    var current = approved || launchSettings(host, numericId);
+    var current = launchSettings(host, numericId);
     if (!current) return Promise.resolve({ status: 'failed' });
     // Everything that can be refused before the screen changes hands is checked first: the Library stays where it is.
     var problem = WebRtcSession.problemWith(current, runtime().Preferences);
@@ -875,28 +834,16 @@ var WebRtcBridge = (function() {
     }
     var gateway = host.gateway();
     if (!gateway || !gateway.ready) {
-      say(tr(host.deviceKind === 'android' ? 'Phone unavailable. Check the host on your phone and refresh apps.' :
-        'Not connected to this host. Use Refresh PC and library.'));
+      say(tr('Not connected to this host. Use Refresh PC and library.'));
       return Promise.resolve({ status: 'failed' });
     }
-    var notice = null;
-    if (host.deviceKind === 'android') {
-      var plan = WebRtcSession.androidPlan(current, gateway.capabilities, runtime().Preferences.defaults);
-      if (plan.notice && !plan.problem) {
-        say(tr('Check the Android stream settings and try again.'));
-        return Promise.resolve({status:'failed'});
-      }
-      if (plan.problem) { say(tr(plan.problem)); return Promise.resolve({status:'failed', problem:plan.problem}); }
-      current = plan.values; notice = plan.notice;
-    }
     session = null;
-    androidSession = host.deviceKind === 'android';
-    var run = sessionFor(host, notice);
+    var run = sessionFor(host);
     enterStreamScreen();
     if (typeof StreamStartup !== 'undefined') {
       StreamStartup.begin(host, function() { run.stop(); });
       StreamStartup.external();
-      StreamStartup.stage(notice || (androidSession ? 'Starting phone stream...' : 'Starting the game on the PC...'));
+      StreamStartup.stage('Starting the game on the PC...');
     }
     return run.start(host, appId, current);
   }
@@ -930,7 +877,6 @@ var WebRtcBridge = (function() {
     streamStatsVisible: function() { return !!session && session.statsVisible(); },
     streamStatsRecording: function() { return !!session && session.statsRecording(); },
     suspendWebRtcStream: function() { if (session) session.suspend(); },
-    androidSession: function() { return androidSession; },
     streamActive: function() { return !!session && session.active(); },
     discoverGateways: discoverGateways,
     cancelDiscovery: cancelDiscovery,

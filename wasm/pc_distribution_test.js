@@ -11,3 +11,6 @@ assert(read('build-tools/run-tests.sh').includes('run-webrtc-tests.sh'));
 assert(read('wasm/index.html').includes('platform/webrtc-bridge.js'));
 assert(read('wasm/index.html').includes('platform/webrtc-session.js'));
 assert(read('res/config.xml').includes('VibeLightT.VibeLight'));
+for(const path of ['console-library','stream-overlay','stream-profile-menu','stream-startup','webrtc-session','menu-translations']) {
+  assert(!/android|\bphone\b/i.test(read('wasm/platform/'+path+'.js').replace(/Scan to open the guide on your phone\./g,'')),path+' contains obsolete phone UI');
+}

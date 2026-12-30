@@ -59,7 +59,7 @@ console.log('automatic_gateway_search_test: discovery order, saved hosts and can
   assert.deepStrictEqual(f.events,['rtc'],'revisit a scan skipped by a dialog');
   setImmediate(()=>{
     f.tick();
-    assert.deepStrictEqual(f.events,['rtc','rtc'],'a phone enabled later is still discoverable');
+    assert.deepStrictEqual(f.events,['rtc','rtc'],'a gateway enabled later is still discoverable');
   });
 }
 
@@ -72,7 +72,7 @@ for (const manual of [false,true]) {
   else f.tick();
   setImmediate(()=>{
     f.tick();
-    assert.equal(scans,2,'one visible candidate must not stop discovery of other phones');
+    assert.equal(scans,2,'one visible candidate must not stop discovery of other gateways');
     f.app.showSettingsMode();
     setImmediate(()=>{f.tick();assert.equal(scans,2,'no stale restart in Settings');});
   });

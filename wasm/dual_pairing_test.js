@@ -11,12 +11,12 @@ const ctx = { console };
 vm.runInNewContext(fs.readFileSync(pairingPath, 'utf8'), ctx);
 const DualPairing = ctx.DualPairing;
 
-// 1. The selector: WASM first and recommended, WebRTC, then both; a WebRTC-only host (a phone) has one choice
+// 1. The selector: WASM first and recommended, WebRTC, then both; a WebRTC-only host (a gateway) has one choice
 {
   const pc = { hasWasm: true, hasWebRtc: true };
   assert.deepStrictEqual(Array.from(DualPairing.modeOptions(pc).map(o => o.id)), ['wasm', 'webrtc', 'both']);
-  const phone = { hasWasm: false, hasWebRtc: true };
-  assert.deepStrictEqual(Array.from(DualPairing.modeOptions(phone).map(o => o.id)), ['webrtc']);
+  const gateway = { hasWasm: false, hasWebRtc: true };
+  assert.deepStrictEqual(Array.from(DualPairing.modeOptions(gateway).map(o => o.id)), ['webrtc']);
 }
 
 // 2. Direct flow decisions: WASM-only -> direct wasm; WebRTC-only -> direct webrtc; Both -> selector

@@ -4049,14 +4049,14 @@
   }
   function summaryRows(config, m, events = {}) {
     var _a, _b, _c, _d, _e;
-    const f = fmt, has = number, android = config.deviceKind === "android";
+    const f = fmt, has = number;
     const rows = [];
     rows.push(["Transmission", `${config.stream || "Waiting for stream"} · ${f(config.bitrate)}/${f(m.bitrate)} Mbps cfg/rx`]);
-    rows.push(["FPS", (has(m.fpsHost) ? android ? "Android/Rx/Player/Browser " : "PC/Rx/Player/Browser " : "Rx/Player/Browser ") + [...has(m.fpsHost) ? [m.fpsHost] : [], m.fpsReceived, m.fpsSubmitted, m.fpsPresented].map((v) => f(v)).join("/")]);
+    rows.push(["FPS", (has(m.fpsHost) ? "PC/Rx/Player/Browser " : "Rx/Player/Browser ") + [...has(m.fpsHost) ? [m.fpsHost] : [], m.fpsReceived, m.fpsSubmitted, m.fpsPresented].map((v) => f(v)).join("/")]);
     rows.push(["Smoothness", `Browser interval p95/max (recorded) ${f(m.presentP95)}/${f(m.presentMax)} ms`]);
     rows.push(["Network", `RTT ${f(m.rtt)} ms` + (has(m.rttVariation) ? ` · variation ${f(m.rttVariation)} ms` : "")]);
     rows.push(["Frames", `gaps ${f(m.lossPercent, 2)}%` + (has(m.clientRejects) ? ` · reject ${f(m.clientRejects, 0)}` : "") + ` · browser drop ${f(m.browserDrops, 0)}`]);
-    if (has(m.hostProcessing)) rows.push([android ? "Android" : "PC", `${android ? "encode mean/worst window" : "processing mean/max"} ${f(m.hostProcessing)}/${f(m.hostProcessingMax)} ms`]);
+    if (has(m.hostProcessing)) rows.push(["PC", `processing mean/max ${f(m.hostProcessing)}/${f(m.hostProcessingMax)} ms`]);
     if (has(m.assembly) || has(m.append)) {
       rows.push(["TV work", (has(m.assembly) ? `assembly ${f(m.assembly, 2)} ms` : "") + (has(m.assembly) && has(m.append) ? " · " : "") + (has(m.append) ? `submit ${f(m.append, 2)} ms` : "")]);
     }
@@ -4106,7 +4106,6 @@
       bitrate: number(settings.bitrateKbps) ? settings.bitrateKbps / 1e3 : null,
       stream: streamText(settings)
     };
-    if (context.deviceKind === "android") config.deviceKind = "android";
     const facts = typeof context.facts === "string" && context.facts.length <= 512 ? context.facts : null;
     if (facts) config.facts = facts;
     const engine = typeof context.engine === "string" && context.engine && context.engine.length <= 512 ? context.engine : null;
@@ -4135,7 +4134,7 @@
       foot: FOOT
     };
   }
-  function liveSummary(snapshot, settings, deviceKind) {
+  function liveSummary(snapshot, settings) {
     var _a, _b, _c, _d, _e, _f, _g, _h;
     const groups = snapshot == null ? void 0 : snapshot.groups, live = (_a = snapshot == null ? void 0 : snapshot.live) != null ? _a : {};
     const m = metricsFromGroups(groups);
@@ -4150,7 +4149,7 @@
       lossPercent: (_g = live.lossPercent) != null ? _g : m.lossPercent,
       audioQueue: (_h = live.audioBufferMs) != null ? _h : m.audioQueue
     });
-    const config = { deviceKind, stream: streamText(settings), bitrate: number(settings == null ? void 0 : settings.bitrateKbps) ? settings.bitrateKbps / 1e3 : null };
+    const config = { stream: streamText(settings), bitrate: number(settings == null ? void 0 : settings.bitrateKbps) ? settings.bitrateKbps / 1e3 : null };
     return summaryRows(config, m);
   }
 

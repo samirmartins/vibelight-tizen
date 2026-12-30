@@ -306,7 +306,7 @@ async function testWebRtcHost() {
   const host = ctx.WebRtcHost.create({
     runtime, storage,
     trust: { load: () => cred },
-    entry: { id: 'dual-1', hostname: 'Phone', deviceKind: 'android', webrtc: { fingerprint: fp, address: '192.168.1.9', port: 8000 } }
+    entry: { id: 'dual-1', hostname: 'PC', deviceKind: 'pc', webrtc: { fingerprint: fp, address: '192.168.1.9', port: 8000 } }
   });
 
   await assert.rejects(() => host.connect(), /no longer holds the credential/);
