@@ -135,7 +135,7 @@ const seed = {version: 1, hosts: {'pc-a': {host: {bitrate: 20}, games: {7: {code
   await f.open();
   const button = f.node('libraryProfile');
   assert.strictEqual(button.disabled, false);
-  assert.strictEqual(button.textContent, 'Profile');
+  assert.strictEqual(f.node('profileLabel').textContent, 'Profile');
   button.onclick();
   assert.strictEqual(opened.length, 1);
   assert.strictEqual(opened[0][0], 'game');
@@ -145,13 +145,13 @@ const seed = {version: 1, hosts: {'pc-a': {host: {bitrate: 20}, games: {7: {code
   // A PC-only profile does not mark every game; a game with its own profile is marked.
   assert(f.c.StreamProfiles.setHost(uid, {bitrate: 20}));
   f.suspend(); await f.open();
-  assert.strictEqual(f.node('libraryProfile').textContent, 'Profile');
+  assert.strictEqual(f.node('profileLabel').textContent, 'Profile');
   assert(f.c.StreamProfiles.setGame(uid, app.id, {bitrate: 25}));
   f.suspend(); await f.open();
-  assert.strictEqual(f.node('libraryProfile').textContent, 'Profile ●');
-  // The button is in the controller order right after Favorite.
+  assert.strictEqual(f.node('profileLabel').textContent, 'Profile ●');
+  // The button is in the controller order immediately before Favorite.
   const library = fs.readFileSync('wasm/platform/console-library.js', 'utf8');
-  assert(/'libraryFavorite','libraryProfile','libraryAll'/.test(library));
+  assert(/'libraryProfile','libraryFavorite'/.test(library));
   assert(html.includes('id="libraryProfile"'));
   // Scripts and stylesheet are loaded once, in dependency order.
   const profilesAt = html.indexOf('platform/stream-profiles.js'), menuAt = html.indexOf('platform/stream-profile-menu.js'), indexAt = html.indexOf('platform/index.js');

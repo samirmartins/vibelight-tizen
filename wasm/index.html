@@ -402,8 +402,6 @@
           <div class="console-actions">
             <button type="button" id="libraryWake" class="console-button">Wake PC</button>
             <button type="button" id="libraryPlay" class="console-button console-button-primary">Play</button>
-            <button type="button" id="libraryFavorite" class="console-button" aria-pressed="false">☆ Favorite</button>
-            <button type="button" id="libraryProfile" class="console-button">Profile</button>
           </div>
         </div>
         <div class="console-filters" aria-label="Library filters">
@@ -417,10 +415,18 @@
         </div>
         <p id="libraryEmpty" hidden></p>
         <div id="libraryHints">
-          <span><kbd id="keyAccept">OK</kbd> <span id="keyAction"></span></span>
-          <span><kbd id="keyBack">↩</kbd> <span>Back</span></span>
-          <span><kbd id="keyFilter">↑</kbd> <span>Filters</span></span>
-          <span id="pageHint" hidden><kbd id="keyPage"></kbd> <span>Page</span></span>
+          <div class="hint-group">
+            <span class="hint"><kbd id="keyAccept">OK</kbd><span id="keyAction"></span></span>
+            <span class="hint"><kbd id="keyBack">↩</kbd><span>Back</span></span>
+          </div>
+          <div class="hint-group">
+            <button type="button" class="hint" id="libraryProfile"><kbd id="keyProfile">CH−</kbd><span id="profileLabel">Profile</span></button>
+            <button type="button" class="hint" id="libraryFavorite"><kbd id="keyFavorite">CH+</kbd><span id="favoriteLabel">Favorite</span></button>
+          </div>
+          <div class="hint-group">
+            <span class="hint"><kbd id="keyFilter">↑</kbd><kbd id="keyFilterNext" hidden></kbd><span id="filterHint">Go to filters</span></span>
+            <span class="hint" id="pageHint" hidden><kbd id="keyPage"></kbd><kbd id="keyPageNext"></kbd><span>Page</span></span>
+          </div>
         </div>
       </section>
       <div id="game-grid" aria-label="Games"></div>

@@ -40,7 +40,7 @@ async function setup(options = {}) {
     t.at('libraryPCsBtn'); t.lib.navMove('down'); assert.strictEqual(t.last(), 'libraryPlay', 'header to the actions row');
     t.at('languageBtn'); t.lib.navMove('down'); assert.strictEqual(t.last(), 'libraryPlay');
     t.at('libraryPlay'); t.lib.navMove('down'); assert.strictEqual(t.last(), 'libraryRefresh', 'actions to the filters row, nearest on the screen');
-    t.at('libraryProfile'); t.lib.navMove('down'); assert.strictEqual(t.last(), 'libraryRefresh');
+    t.at('libraryProfile'); t.lib.navMove('down'); assert.strictEqual(t.last(), 'libraryProfile');
     t.at('libraryFavorites'); t.lib.navMove('down'); assert.deepStrictEqual(t.changes, ['grid'], 'filters to the grid');
     t.at('libraryRefresh'); t.lib.navMove('down'); assert.deepStrictEqual(t.changes, ['grid']);
   }
@@ -63,9 +63,10 @@ async function setup(options = {}) {
     t.at('libraryAll'); t.lib.navMove('left'); assert.strictEqual(t.last(), 'libraryAll', 'the row starts here');
     t.at('quitRunningAppBtn'); t.lib.navMove('right'); assert.strictEqual(t.last(), 'quitRunningAppBtn', 'not Wake PC, which is another row');
     t.at('libraryPlay'); t.lib.navMove('left'); assert.strictEqual(t.last(), 'libraryPlay', 'not the header');
+    t.lib.navMove('right'); assert.strictEqual(t.last(), 'libraryPlay');
+    t.at('libraryFavorite'); t.lib.navMove('left'); assert.strictEqual(t.last(), 'libraryProfile');
     t.lib.navMove('right'); assert.strictEqual(t.last(), 'libraryFavorite');
-    t.lib.navMove('right'); assert.strictEqual(t.last(), 'libraryProfile');
-    t.lib.navMove('right'); assert.strictEqual(t.last(), 'libraryProfile');
+    t.lib.navMove('right'); assert.strictEqual(t.last(), 'libraryFavorite');
   }
 
   // Without a running game the quit button is not shown, and the header ends at Settings.

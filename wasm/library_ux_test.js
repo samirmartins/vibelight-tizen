@@ -113,13 +113,14 @@ async function summary() {
   assert.match(f.node('libraryVideo').textContent,/Auto/);
   assert.equal(f.node('keyAccept').textContent,'OK');
   f.c.ConsoleLibrary.onThemeLayoutChange('carousel');
-  assert.equal(f.node('keyFilter').textContent,'↓ ↓');
+  assert.equal(f.node('keyFilter').textContent,'↓');
   f.c.ConsoleLibrary.onThemeLayoutChange('grid-classic');
   assert.equal(f.node('keyFilter').textContent,'↑');
   f.c.ControllerIdentity = {familyAt:()=> 'playstation', labels:()=>({accept:'✕',back:'○',lb:'L1',rb:'R1',lt:'L2',rt:'R2'})};
   f.c.ConsoleLibrary.input(0);
   assert.equal(f.node('keyAccept').textContent,'✕');
-  assert.equal(f.node('keyPage').textContent,'L2 R2');
+  assert.equal(f.node('keyPage').textContent,'L2');
+  assert.equal(f.node('keyPageNext').textContent,'R2');
 }
 
 Promise.all([pending(), favorites(), browse(), deviceLabels(), summary()]).then(() => {

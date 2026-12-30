@@ -326,13 +326,13 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   assert(libCss.includes('html[data-library-layout="showcase-rail"] .console-library #game-grid:empty'), 'Midnight hides empty rail');
   assert(libCss.includes('html[data-library-layout="carousel"] .console-library #game-grid:empty'), 'Prism hides empty carousel');
 
-  // Bottom-row Down clamp in Midnight (actions) and Prism (filters)
+  // Footer access in Midnight (actions) and Prism (filters)
   const mid = loadLibraryHarness('midnight', 4, 3);
   mid.lib.move(0, 1); // -> libraryPlay (bottom row)
   assert.strictEqual(mid.getFocused(), 'libraryPlay');
   mid.lib.navMove('down');
   assert.strictEqual(mid.getView(), 'AppsNav', 'Midnight Down on bottom row does not jump back up to rail');
-  assert.strictEqual(mid.getFocused(), 'libraryPlay');
+  assert.strictEqual(mid.getFocused(), 'libraryProfile');
 
   const pr = loadLibraryHarness('prism', 4, 3);
   pr.lib.move(0, 1); // -> libraryPlay
@@ -340,7 +340,7 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
   assert.strictEqual(pr.getFocused(), 'libraryAll');
   pr.lib.navMove('down');
   assert.strictEqual(pr.getView(), 'AppsNav', 'Prism Down on bottom row does not jump back up to carousel');
-  assert.strictEqual(pr.getFocused(), 'libraryAll');
+  assert.strictEqual(pr.getFocused(), 'libraryProfile');
 
   // Empty filter in Prism: Down from header reaches filters instead of bouncing back to header
   const emptyPrism = loadLibraryHarness('prism', 0, 3);

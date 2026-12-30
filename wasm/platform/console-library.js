@@ -332,7 +332,8 @@ var ConsoleLibrary = (function() {
     return values.length === 1 ? values[0] : null;
   }
   var HEADER_CONTROLS = ['libraryPCsBtn', 'transportBadge', 'themeBtn', 'languageBtn', 'settingsBtn', 'quitRunningAppBtn'];
-  var ACTION_CONTROLS = ['libraryWake', 'libraryPlay', 'libraryFavorite', 'libraryProfile'];
+  var ACTION_CONTROLS = ['libraryWake', 'libraryPlay'];
+  var FOOTER_CONTROLS = ['libraryProfile','libraryFavorite'];
   var FILTER_CONTROLS = ['libraryAll', 'libraryFavorites', 'libraryRecent', 'librarySearch', 'libraryAZ', 'libraryVisibility', 'libraryRefresh'];
   var preferredCol = null;
   var cachedColumns = null;
@@ -366,7 +367,7 @@ var ConsoleLibrary = (function() {
   }
   function syncGridDisplay(explicitMode) {
     var mode = layoutMode(explicitMode);
-    if (!padLabels) setTextIfChanged(el('keyFilter'), mode === 'carousel' ? '↓ ↓' : '↑');
+    if (!padLabels) setTextIfChanged(el('keyFilter'), mode === 'carousel' ? '↓' : '↑');
     var horiz = mode === 'showcase-rail' || mode === 'carousel';
     var grid = el('game-grid');
     if (grid && grid.style) grid.style.display = horiz ? 'flex' : 'grid';
@@ -401,7 +402,7 @@ var ConsoleLibrary = (function() {
         if (names.indexOf(FILTER_CONTROLS[f2]) !== -1) return FILTER_CONTROLS[f2];
       }
     } else if (group === 'actions') {
-      var order = ['libraryPlay', 'libraryWake', 'libraryFavorite', 'libraryProfile'];
+      var order = ['libraryPlay', 'libraryWake'];
       for (var a = 0; a < order.length; a++) {
         if (names.indexOf(order[a]) !== -1) return order[a];
       }
@@ -415,11 +416,12 @@ var ConsoleLibrary = (function() {
   function controlGroup(name) {
     if (HEADER_CONTROLS.indexOf(name) !== -1) return 'header';
     if (ACTION_CONTROLS.indexOf(name) !== -1) return 'actions';
+    if (FOOTER_CONTROLS.indexOf(name) !== -1) return 'footer';
     if (FILTER_CONTROLS.indexOf(name) !== -1) return 'filters';
     return 'other';
   }
   function controls() {
-    return ['libraryPCsBtn','transportBadge','themeBtn','languageBtn','settingsBtn','quitRunningAppBtn','libraryWake','libraryPlay','libraryFavorite','libraryProfile','libraryAll','libraryFavorites','libraryRecent','librarySearch','libraryAZ','libraryVisibility','libraryRefresh'].filter(function(name) {
+    return ['libraryPCsBtn','transportBadge','themeBtn','languageBtn','settingsBtn','quitRunningAppBtn','libraryWake','libraryPlay','libraryAll','libraryFavorites','libraryRecent','librarySearch','libraryAZ','libraryVisibility','libraryRefresh'].concat(FOOTER_CONTROLS).filter(function(name) {
       var node = el(name); return node && !node.disabled && node.style.display !== 'none' && !node.hidden;
     });
   }
@@ -437,24 +439,38 @@ var ConsoleLibrary = (function() {
   // Screen position of every visible control, or null when the page cannot be measured (then the old
   // linear order is used).
   function stops() {
-    var items = controls().map(function(name) {
+    // Fixed footer actions are outside the grid's spatial navigation.
+    var items = controls().filter(function(name) { return controlGroup(name) !== 'footer'; }).map(function(name) {
       var node = el(name), r = node && typeof node.getBoundingClientRect === 'function' ? node.getBoundingClientRect() : null;
       return r && r.width > 0 && r.height > 0 ? { name: name, cx: r.left + r.width / 2, cy: r.top + r.height / 2, h: r.height } : null;
     });
     return items.length && items.every(Boolean) ? items : null;
   }
-  // Remote directions in the bar: up/down go to the nearest control of the row above/below (down from
-  // the last row enters the grid), left/right stay in the row.
+  function returnToCards() {
+    Navigation.change(Views.Apps);
+    focusCards();
+  }
+  function enterFooter() {
+    if (controls().indexOf('libraryProfile') === -1) return;
+    if (!section || !viewIs(Views.AppsNav)) Navigation.change(Views.AppsNav);
+    focusNav(0, 'libraryProfile');
+  }
   function navMove(direction) {
     var names = controls();
     if (!names.length) return;
     var mode = layoutMode();
     var current = names[Math.max(0, Math.min(navIndex, names.length - 1))];
     var group = controlGroup(current);
+    if (group === 'footer') {
+      if (direction === 'up') returnToCards();
+      if (direction === 'left') focusNav(0, 'libraryProfile');
+      if (direction === 'right') focusNav(0, 'libraryFavorite');
+      return;
+    }
     var items = stops();
     var hasCards = !!(el('game-grid') && el('game-grid').children && el('game-grid').children.length);
     if (mode === 'showcase-rail') {
-      if (direction === 'down' && group === 'actions') return;
+      if (direction === 'down' && group === 'actions') return enterFooter();
       if (direction === 'up' && group === 'actions') {
         if (hasCards) { Navigation.change(Views.Apps); focusCards(); }
         else focusNav(0, pickControlInGroup('filters'));
@@ -466,7 +482,7 @@ var ConsoleLibrary = (function() {
         return;
       }
     } else if (mode === 'carousel') {
-      if (direction === 'down' && group === 'filters') return;
+      if (direction === 'down' && group === 'filters') return enterFooter();
       if (direction === 'up' && group === 'actions') {
         if (hasCards) { Navigation.change(Views.Apps); focusCards(); }
         else focusNav(0, pickControlInGroup('header'));
@@ -484,6 +500,7 @@ var ConsoleLibrary = (function() {
         return;
       }
     } else if (mode === 'dashboard-tiles') {
+      if (direction === 'down' && current === 'libraryPlay') return enterFooter();
       if (direction === 'right' && group === 'actions') {
         if (hasCards) { Navigation.change(Views.Apps); focusCards(); }
         else focusNav(0, pickControlInGroup('filters'));
@@ -628,9 +645,17 @@ var ConsoleLibrary = (function() {
     var labels = family && ControllerIdentity.labels(family);
     setTextIfChanged(el('keyAccept'), labels ? labels.accept : 'OK');
     setTextIfChanged(el('keyBack'), labels ? labels.back : '↩');
-    setTextIfChanged(el('keyFilter'), labels ? labels.lb + ' ' + labels.rb : layoutMode() === 'carousel' ? '↓ ↓' : '↑');
+    setTextIfChanged(el('keyProfile'), labels ? labels.face2 : 'CH−');
+    setTextIfChanged(el('keyFavorite'), labels ? labels.face3 : 'CH+');
+    setTextIfChanged(el('filterHint'), labels ? 'Switch filters' : 'Go to filters');
+    setTextIfChanged(el('keyFilter'), labels ? labels.lb : layoutMode() === 'carousel' ? '↓' : '↑');
+    el('keyFilterNext').hidden = !labels;
+    if (labels) setTextIfChanged(el('keyFilterNext'), labels.rb);
     el('pageHint').hidden = !labels;
-    if (labels) setTextIfChanged(el('keyPage'), labels.lt + ' ' + labels.rt);
+    if (labels) {
+      setTextIfChanged(el('keyPage'), labels.lt);
+      setTextIfChanged(el('keyPageNext'), labels.rt);
+    }
     el('libraryHints').dataset.family = family || 'remote';
   }
   function actionHint() {
@@ -674,12 +699,12 @@ var ConsoleLibrary = (function() {
     var favDisabled = !app || busy;
     if (favEl.disabled !== favDisabled) favEl.disabled = favDisabled;
     var isFav = !!app && r.favorites.indexOf(app.id) !== -1;
-    setTextIfChanged(favEl, isFav ? '★ Favorite' : '☆ Favorite');
+    setTextIfChanged(el('favoriteLabel'), isFav ? 'Unfavorite' : 'Favorite');
     if (!favEl.getAttribute || favEl.getAttribute('aria-pressed') !== String(isFav))
       favEl.setAttribute('aria-pressed', isFav);
     var profEl = el('libraryProfile');
     if (profEl.disabled !== favDisabled) profEl.disabled = favDisabled;
-    setTextIfChanged(profEl, app && typeof StreamProfiles !== 'undefined' &&
+    setTextIfChanged(el('profileLabel'), app && typeof StreamProfiles !== 'undefined' &&
       StreamProfiles.hasGame(String(host.serverUid), app.id) ? 'Profile ●' : 'Profile');
     if (!selectionOnly) updateDeviceControls();
     updateCardFocus(deferArt);
@@ -1053,6 +1078,7 @@ var ConsoleLibrary = (function() {
       return;
     }
     var columns = gridColumns(grid);
+    if (dy === 1 && Math.floor(index / columns) === Math.floor((cards.length - 1) / columns)) return enterFooter();
     if (mode === 'dashboard-tiles') {
       if (dy < 0 && index < columns) { navFromGrid(cards[index], 'filters'); return; }
       if (dx < 0 && index % columns === 0) { navFromGrid(cards[index], 'actions'); return; }
@@ -1476,7 +1502,11 @@ var ConsoleLibrary = (function() {
     accept: function() { play(selected); }, favorite: favorite,
     showHomeButton: function() { if (preferred()) { bind(); el('libraryHomeBtn').style.display = 'inline-flex'; } },
     settings: function() { settingsReturn = active; hide(); },
-    backAction: function() { if (pendingPlay) return dropPendingPlay(); exitAppDialog(); },
+    backAction: function() {
+      if (pendingPlay) return dropPendingPlay();
+      if (controlGroup(section) === 'footer') return returnToCards();
+      exitAppDialog();
+    },
     back: function() { if (!settingsReturn) return false; settingsReturn = false; var pc = preferred(); if (!pc) return false; Navigation.pop(); open(pc); return true; }
   };
 })();

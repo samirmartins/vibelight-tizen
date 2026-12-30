@@ -10,6 +10,10 @@ var MenuTranslations = [
 
   ["Select", "Selecionar", "Seleccionar"],
   ["Page", "Página", "Página"],
+  ["Go to filters", "Ir aos filtros", "Ir a los filtros"],
+  ["Switch filters", "Alternar filtros", "Cambiar filtros"],
+  ["Favorite", "Favoritar", "Añadir a favoritos"],
+  ["Unfavorite", "Desfavoritar", "Quitar de favoritos"],
   ["Filters", "Filtros", "Filtros"],
   ["{0} · Audio {1}", "{0} · Áudio {1}", "{0} · Audio {1}"],
 
