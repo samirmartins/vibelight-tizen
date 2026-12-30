@@ -626,7 +626,8 @@
         <p id="pairingDialogText"></p>
       </div>
       <div class="mdl-dialog__actions">
-        <button type="button" id="cancelPairing" class="mdl-button mdl-js-button mdl-button--raised mdl-button--colored mdl-js-ripple-effect">Cancel</button>
+        <!-- Keep the only PIN action focused when the pointer leaves it. MDL's JS button blurs on mouseleave. -->
+        <button type="button" id="cancelPairing" class="mdl-button mdl-button--raised mdl-button--colored">Cancel</button>
       </div>
     </dialog>
   </div>

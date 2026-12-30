@@ -268,6 +268,18 @@ async function test() {
       return issues;
     });
     assert.deepEqual(collisions,[],'the device icon, status, name and transport must occupy separate rows');
+    await page.evaluate(() => {
+      pairingCert = 'synthetic';
+      pairingDialog({online:true, paired:false, currentGame:0, pollServer(cb){cb(this);},
+        pair(){return new Promise(()=>{});}}, () => {});
+    });
+    const cancel = page.locator('#cancelPairing');
+    await cancel.hover();
+    await page.mouse.move(1, 1);
+    assert(await cancel.evaluate(button => document.activeElement === button),
+      'leaving the only PIN action with the pointer must not blur Cancel');
+    await page.evaluate(() => Navigation.accept());
+    assert.equal(await page.locator('#pairingDialog').isVisible(), false);
     assert.deepEqual(errors,[]);
   } finally {await browser.close();}
 }
