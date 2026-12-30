@@ -1009,7 +1009,9 @@ var ConsoleLibrary = (function() {
     var grid = el('game-grid');
     var card = cardsInOrder[positions.get(selected)];
     if (!card) { Navigation.change(Views.AppsNav); focusNav(0); return; }
-    focusElement(card);
+    if (typeof card.focus === 'function' && typeof card.scrollIntoView === 'function') {
+      try { card.focus({preventScroll:true}); } catch (e) { focusElement(card); }
+    } else focusElement(card);
     if (typeof card.scrollIntoView === 'function') {
       if (isHorizontalLayout()) {
         if (!(typeof grid.clientWidth === 'number' && grid.clientWidth > 0 && typeof grid.scrollWidth === 'number' && grid.scrollWidth <= grid.clientWidth)) {

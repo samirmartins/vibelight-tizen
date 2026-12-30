@@ -27,3 +27,9 @@ check((f, lib) => {
   lib.select(2);
   assert.equal(writes, 0);
 });
+check((f, lib) => {
+  let options;
+  f.card(1).focus = value => {options = value;};
+  lib.focusCards();
+  assert(options && options.preventScroll);
+});
