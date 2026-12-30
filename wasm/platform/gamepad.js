@@ -100,7 +100,7 @@ const Controller = (function() {
 })();
 
 // Streaming gamepad publisher. navigator.getGamepads() is main-thread-only on
-// Emscripten. Frame and midpoint reads share one snapshot builder and only
+// Emscripten. Frame and intermediate reads share one snapshot builder and only
 // wake the native input worker when the published state changes.
 var _GP_MAX_AXES = 8;
 var _GP_DEFAULT_MAX_PADS = 4;
@@ -118,7 +118,7 @@ var _gpButtonCount = 0;
 var _gpStride = 0;
 var _gpWordCount = 0;
 var _gpRafHandle = 0;
-var _gpCancelMidpoint = null;
+var _gpCancelExtraReads = null;
 var _gpNextWords = null;
 var _gpNextFloats = null;
 var _gpLastWords = null;
@@ -369,31 +369,46 @@ function startGamepadSnapshot(rumbleEnabled) {
     _gpPublishIfChanged();
   }
 
-  // One optional read per stable frame. Use the rAF clock, not the stream FPS.
-  var previousFrame, period = 0, steady = 0, timer = 0;
-  function cancelMidpoint() {
+  // One outstanding timer, with absolute deadlines relative to the rAF timestamp.
+  var maxExtraReads = 4;
+  var canSchedule = typeof window.setTimeout === 'function' && typeof window.clearTimeout === 'function' &&
+    typeof performance !== 'undefined' && typeof performance.now === 'function';
+  var previousFrame, period = 0, steady = 0, timer = 0, step, slot;
+  function cancelExtraReads() {
     if (!timer) { return; }
     window.clearTimeout(timer);
     timer = 0;
     steady = 0;
   }
-  _gpCancelMidpoint = cancelMidpoint;
-  function midpoint() {
+  _gpCancelExtraReads = cancelExtraReads;
+  function scheduleRead() {
+    var elapsed = performance.now() - previousFrame;
+    var delay = slot * step - elapsed;
+    // Never bunch up reads after a slow callback or a late frame.
+    if (!(elapsed >= 0 && delay > step / 2)) {
+      steady = 0;
+      return;
+    }
+    timer = window.setTimeout(readBetweenFrames, Math.max(1, Math.round(delay)));
+  }
+  function readBetweenFrames() {
     if (!timer) { return; }
     timer = 0;
-    // Reserve the last quarter for the next frame. Never catch up a late read.
-    if (performance.now() - previousFrame >= period * 0.75 || document.hidden) {
+    var elapsed = performance.now() - previousFrame;
+    if (document.hidden || !(Math.abs(elapsed - slot * step) < step / 2)) {
       steady = 0;
       return;
     }
     sample();
+    if (++slot <= maxExtraReads && _gpLogicalPads.some(Boolean)) { scheduleRead(); }
   }
   function tick(frameTime) {
-    cancelMidpoint();
+    cancelExtraReads();
     sample();
     if (_rumbleEnabled) { _rumbleMaybeSchedule(); }
     _gpRafHandle = window.requestAnimationFrame(tick);
 
+    if (!canSchedule) { return; }
     var interval = frameTime - previousFrame;
     previousFrame = frameTime;
     if (!(interval > 0) || Math.abs(interval - period) > period * 0.2) {
@@ -403,20 +418,17 @@ function startGamepadSnapshot(rumbleEnabled) {
     }
     period += (interval - period) / 4;
     if (++steady < 3 || !_gpLogicalPads.some(Boolean) || document.hidden) { return; }
-    var elapsed = performance.now() - frameTime;
-    if (elapsed < 0 || elapsed >= period / 4) {
-      steady = 0;
-      return;
-    }
-    timer = window.setTimeout(midpoint, Math.round(period / 2 - elapsed));
+    step = period / (maxExtraReads + 1);
+    slot = 1;
+    scheduleRead();
   }
   _gpRafHandle = window.requestAnimationFrame(tick);
 }
 
 function stopGamepadSnapshot() {
-  if (_gpCancelMidpoint) {
-    _gpCancelMidpoint();
-    _gpCancelMidpoint = null;
+  if (_gpCancelExtraReads) {
+    _gpCancelExtraReads();
+    _gpCancelExtraReads = null;
   }
   _rumbleStop();
   _rumbleEnabled = false;

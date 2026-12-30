@@ -18,7 +18,7 @@
     "wasm/platform/audio.js": "e926dcc8fcab0fad9114f4089022eb35c26505b494468b960f1682b351f1cbd5",
     "wasm/platform/diagnostics.js": "bd7afe11923a5bb454837d3f51f211a91285ada1e2a37d1cb4d60f0ecf61cc40",
     "wasm/platform/display.js": "ac2f74e915d363aa6c5116212186a1d11162b51fed5b1be44bdba4d1ba1c50a8",
-    "wasm/platform/gamepad.js": "63b56f573146d950c307064f51300b99eef1ca1c119b3de84808136c6704892f",
+    "wasm/platform/gamepad.js": "fea120e17a7e2e54d2ee3c5ab230f1c7237cac5aa2a32c3af61d2ec8442d36e7",
     "wasm/session_lifecycle.hpp": "a7cdc6dad041eec15b68994212f699db5dc7920488150883738528a80ef516e5",
     "wasm/video_telemetry.hpp": "a0b5bcf59afa0196da2f7bbbaee5e7d03967cddec2bd86d14df6eeb0b1fec840",
     "wasm/video_timing.hpp": "a7e75aa76954219bf94ef3512205f2f6952023778828d298d0c4b53363cda5cc",
