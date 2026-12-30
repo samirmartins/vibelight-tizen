@@ -103,9 +103,17 @@ console.log('navigation_addhost_test: Down on Add PC buttons stays put in both a
   const f = load({});
   const dialog = f.views.PairingDialog;
   dialog.enter(true);
-  dialog.left();
-  assert.equal(dialog.view.current(), 'pairOptions');
-  dialog.right();
-  assert.equal(dialog.view.current(), 'cancelPairing');
+  for (const direction of ['left', 'right', 'up', 'down']) {
+    dialog[direction]();
+    assert.equal(dialog.view.current(), 'cancelPairing', direction + ' stays on Cancel');
+  }
+  dialog.back();
+  assert.equal(f.log.at(-1), 'click:cancelPairing');
+  const html = require('fs').readFileSync('wasm/index.html', 'utf8');
+  const pin = html.match(/<dialog id="pairingDialog"[\s\S]*?<\/dialog>/)[0];
+  assert.match(pin, /id="pairingDialogText"/);
+  assert.equal(pin.match(/<button\b/g).length, 1);
+  assert.match(pin, /<button[^>]*id="cancelPairing"/);
+  assert.doesNotMatch(pin, /GeForce Experience|GameStream/);
   assert.match(require('fs').readFileSync('wasm/static/css/webrtc-ui.css','utf8'), /\.pairing-fingerprint .*repeat\(4,/);
 }

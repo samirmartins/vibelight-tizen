@@ -963,14 +963,6 @@ function pairingDialog(nvhttpHost, onSuccess, onFailure) {
       'Enter this PIN in the VibeShine or Sunshine web interface on your PC.' +
       '<b class="pair-pin">' + randomNumber + '</b>'
     );
-    const extra = document.getElementById('pairExtra');
-    const options = document.getElementById('pairOptions');
-    extra.hidden = true;
-    options.setAttribute('aria-expanded', 'false');
-    options.onclick = function() {
-      extra.hidden = !extra.hidden;
-      options.setAttribute('aria-expanded', String(!extra.hidden));
-    };
 
     // Show the dialog and push the view
     pairingOverlay.style.display = 'flex';

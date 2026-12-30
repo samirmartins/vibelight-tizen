@@ -671,17 +671,11 @@ const Views = {
     },
   },
   PairingDialog: {
-    view: new ListView(() => [
-      'cancelPairing', 'pairOptions'
-    ]),
-    up: function() {
-      this.view.reset(); focusElement('cancelPairing');
-    },
-    down: function() {
-      this.view.reset(); focusElement('cancelPairing');
-    },
-    left: function() { this.view.next(); focusElement(this.view.current()); },
-    right: function() { this.view.prev(); focusElement(this.view.current()); },
+    view: new ListView(() => ['cancelPairing']),
+    up: function() { focusElement('cancelPairing'); },
+    down: function() { focusElement('cancelPairing'); },
+    left: function() {},
+    right: function() {},
     accept: function() {
       clickElement(this.view.current());
     },
