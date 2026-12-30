@@ -94,6 +94,29 @@ async function browse() {
   assert(f.card(3));
   f.node('libraryFavorites').click();
   assert(f.card(3));
+  // Hiding the last favorite falls back to All. A second PC may reuse its ID.
+  f.node('libraryVisibility').click();
+  f.node('pickerHide').click();
+  assert(!f.card(3) && f.card(1));
+  f.node('librarySearch').click();
+  input.value = 'agua'; input.oninput();
+  assert.equal(buttons().length, 0);
+  assert.equal(f.node('pickerEmpty').hidden, false);
+  f.node('pickerClose').click();
+  const other = {...f.host, serverUid:'second'};
+  f.c.hosts.second = other;
+  await lib.open(other);
+  assert(f.card(3));
+  f.node('libraryVisibility').click();
+  assert.equal(buttons().length, 0);
+  f.node('pickerClose').click();
+  await f.open();
+  assert(!f.card(3));
+  f.node('libraryVisibility').click();
+  buttons()[0].click();
+  f.node('libraryFavorites').click();
+  assert(f.card(3));
+  assert(!f.c.isInGame);
 }
 
 async function deviceLabels() {
