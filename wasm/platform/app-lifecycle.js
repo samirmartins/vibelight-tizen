@@ -97,7 +97,8 @@ var AppLifecycle = (function() {
     Controller.startWatching();
     Navigation.start();
     startDisplayRefreshEstimator();
-    if (!isDialogOpen) Navigation.switch();
+    // The library restores its own control and scroll offset after focusing.
+    if (!isDialogOpen && !ConsoleLibrary.visible()) Navigation.switch();
   }
   document.addEventListener('visibilitychange', changed);
   return { epoch: function() { return epoch; }, current: current, deferMenu: deferMenu,

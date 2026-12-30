@@ -267,6 +267,21 @@ var ConsoleLibrary = (function() {
       save();
     }
   }
+  function restoreView(view) {
+    if (isDialogOpen) {
+      if (document.activeElement === document.body && el('libraryPicker').open && viewIs(Views.UtilityDialog))
+        Views.UtilityDialog.switch();
+    } else {
+      var nav = view[1] && controls().indexOf(view[1]) !== -1;
+      Navigation.change(nav ? Views.AppsNav : Views.Apps);
+      if (nav) focusNav(0, view[1]); else focusCards();
+    }
+    if (view[0] === filter && positions.has(selected)) {
+      scrollNode().scrollLeft = Number(view[2]) || 0;
+      scrollNode().scrollTop = Number(view[3]) || 0;
+      scheduleCovers();
+    }
+  }
   function hide(preserveLaunch) {
     rememberView();
     flushFocus();
@@ -302,8 +317,11 @@ var ConsoleLibrary = (function() {
   }
   function resume() {
     if (document.hidden) return;
-    if (active) { refresh(); focusCards(); checkRelease(); }
-    else if (!started && runtimeReady && hostsReady) ready('runtime');
+    if (active) {
+      refresh();
+      restoreView(record().view || []);
+      checkRelease();
+    } else if (!started && runtimeReady && hostsReady) ready('runtime');
   }
   function preferred() {
     if (Object.prototype.hasOwnProperty.call(hosts, prefs.preferred)) return hosts[prefs.preferred];
@@ -1419,15 +1437,8 @@ var ConsoleLibrary = (function() {
     // refresh() owns the single initial render/cache pass and its cancellation.
     status(phone() ? 'Checking phone...' : 'Checking PC...');
     var opening = refresh();
-    var nav = view[1] && controls().indexOf(view[1]) !== -1;
-    Navigation.change(nav ? Views.AppsNav : Views.Apps);
+    restoreView(view);
     Navigation.start();
-    if (nav) focusNav(0, view[1]); else focusCards();
-    if (view[0] === filter && positions.has(selected)) {
-      scrollNode().scrollLeft = Number(view[2]) || 0;
-      scrollNode().scrollTop = Number(view[3]) || 0;
-      scheduleCovers();
-    }
     checkRelease();
     return opening;
   }

@@ -63,6 +63,42 @@ function scenarios() {
    assert.strictEqual(f.launched.length,0);assert.strictEqual(f.timers.size,0);
    f.visibility(false);await f.flush();assert.strictEqual(f.launched.length,0);assert.strictEqual(f.calls.wake,1);
    f.c.ConsoleLibrary.suspend();
+   // Restoring a library view owns the last scroll adjustment, after any focus event.
+   for (const target of ['libraryProfile','libraryFavorites','game-container-2','dialog']) {
+    f=fixture();
+    const {ConsoleLibrary:lib,Navigation:nav,Views:views}=f.c;
+    const grid=f.node('game-grid'),focusLog=[];
+    f.c.focusElement=item=>{
+     focusLog.push(typeof item==='string'?item:item.id);
+     grid.scrollTop=0;
+    };
+    nav.switch=()=>focusLog.push('generic switch');
+    await lib.open(f.host);await f.flush();
+    lib.select(2);lib.favorite();f.node('libraryFavorites').click();
+    if(target==='game-container-2')lib.focusCards();
+    else {nav.change(views.AppsNav);lib.focusNav(0,target==='dialog'?'libraryProfile':target);}
+    f.c.isDialogOpen=target==='dialog';
+    if(f.c.isDialogOpen){
+     views.UtilityDialog={switch:()=>focusLog.push('pickerInput')};
+     nav.change(views.UtilityDialog);
+     f.node('libraryPicker').open=true;
+     f.c.document.activeElement=f.c.document.body;
+    }
+    grid.scrollTop=73;
+    f.visibility(true);
+    grid.scrollTop=0;focusLog.length=0;
+    f.visibility(false);await f.flush();
+    assert.equal(lib.selectedId(),2);
+    assert.equal(grid.scrollTop,73,'restore scroll after focusing');
+    if(target==='dialog')assert.deepStrictEqual(focusLog,['pickerInput'],'restore the open picker, not its opener');
+    else {
+     assert.equal(focusLog.at(-1),target,'resume the selected control or card');
+     assert(nav.isCurrent(target==='game-container-2'?views.Apps:views.AppsNav));
+    }
+    assert.equal(f.calls.connect,2,'one refresh on resume');
+    assert.equal(f.launched.length,0);
+    lib.suspend();
+   }
    // Foregrounding the host grid schedules exactly one new discovery.
    for(const view of ['Hosts','Apps']) {
     f=fixture();
