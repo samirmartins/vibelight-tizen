@@ -61,8 +61,7 @@ All three paths use the same TV app. Under **PCs**, choose **Find PCs** or
 
 ### v5.0.2 preview packages
 
-- `VibeLight-v5.0.2-samirmartins.wgt` — update the Normal TV app for PC streaming over WASM.
-- `VibeLight-Android-Kit-v5.0.2.zip` — install the APK on Android 10+ and the phone-badge Game Mode WGT on a Samsung TV from 2022 or later. Both TV apps can coexist and pair independently.
+- `VibeLight-v5.0.2-samirmartins.wgt` — update the Normal TV app for PC streaming over WASM or WebRTC.
 
 ### WebRTC on PC
 
@@ -74,17 +73,6 @@ All three paths use the same TV app. Under **PCs**, choose **Find PCs** or
    use the address shown in the gateway.
 4. Open the library. On a dual PC, **Open via WebRTC** in the PC menu opens the
    WebRTC library. Its header badge identifies the active transport.
-
-### WebRTC on Android
-
-1. Install and open the VibeLight Host APK on an Android 10 or newer phone.
-2. Open **TVs and settings** and select **Pair a TV**. In the TV app, choose the
-   phone under **Find PCs**, or type the address shown on the phone under **Add Host**.
-3. Compare the pairing code on both screens and approve it on the phone. Choose
-   the phone on the TV to open its library.
-4. Pick the apps to expose under **Apps**. In **Home**, turn on the host and
-   grant screen capture when you are ready to stream. On the TV, select
-   **Android screen** or an allowed app.
 
 Check your installed version against the [release notes](RELEASE_NOTES.md). Building from source uses the separate
 [local compilation and packaging guide](build-tools/README.md#local-compilation-and-packaging).

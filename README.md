@@ -31,13 +31,11 @@ device on the same network.
    updating; uninstalling can remove pairing and preferences.
 3. [WASM on PC](INSTALLATION.md#wasm-on-pc) connects directly to VibeShine or Sunshine.
    The v5.0.2 preview also supports [WebRTC on PC](INSTALLATION.md#webrtc-on-pc) through the
-   Windows or Linux gateway and [WebRTC on Android](INSTALLATION.md#webrtc-on-android)
-   for the phone's screen and selected apps.
+   Windows or Linux gateway.
 
 ## v5.0.2 preview packages
 
-- `VibeLight-v5.0.2-samirmartins.wgt` — update the Normal TV app for PC streaming over WASM.
-- `VibeLight-Android-Kit-v5.0.2.zip` — install the APK on Android 10+ and the phone-badge Game Mode WGT on a Samsung TV from 2022 or later. Both TV apps can coexist and pair independently.
+- `VibeLight-v5.0.2-samirmartins.wgt` — update the Normal TV app for PC streaming over WASM or WebRTC.
 
 The PC WebRTC gateway is available in source only for this preview.
 

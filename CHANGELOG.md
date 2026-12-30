@@ -11,26 +11,21 @@ that reason: the two lines are separate and should never be read as one.
 
 - Unified Normal WGT (WASM + WebRTC v0.1.2 ES2018), parallel discovery, dual-sync pairing, 1-card Hosts and Library connection badge.
 - Centered TV launcher icon (res/icon.png) and updated bundled guide QR to https://vibelight.samirmartins.com.br/.
-- `VibeLight-v5.0.2-samirmartins.wgt` — update the Normal TV app for PC streaming over WASM.
-- `VibeLight-Android-Kit-v5.0.2.zip` — install the APK on Android 10+ and the phone-badge Game Mode WGT on a Samsung TV from 2022 or later. Both TV apps can coexist and pair independently.
-- The Android host requests low-delay video playback and negotiates capture bounds across rotations with compatible receivers. Older clients keep fixed signaling.
-- WebRTC diagnosis shows video buffering and distinguishes Android from PC encoding statistics. The PC gateway remains available as source.
+- `VibeLight-v5.0.2-samirmartins.wgt` — update the Normal TV app for PC streaming over WASM or WebRTC.
+- WebRTC diagnosis shows video buffering and PC processing statistics. The PC gateway remains available as source.
 - The TV app no longer stays on "Loading VibeLight..." when the TV refuses to report its model code (the Samsung TV emulator does).
 - When the host refuses to start a WebRTC stream, the TV now says why instead of silently returning to the library.
 - "Forget this host" returns the focus to the first card instead of leaving the remote on a card that no longer exists.
 - Linux gateway: Wake-on-LAN no longer stays "Not ready" when Sunshine runs on the same PC; the network card's MAC is found, and container or tunnel adapters are ignored.
-- Android host: the VibeLight icon replaces the coloured square beside the app name.
 - Portuguese and Spanish for the messages that were still in English: Sunshine answers in the gateway window, its startup error box on Windows, and the errors the gateway sends to the TV. The no-network notice now fits the address field.
 - Gateway window: the settings texts and messages that stayed in English are translated, and theme names follow the chosen language.
 - Gateway window: the "Gateway running" chip is centred above Exit (Windows and Linux).
 - "Quit Running App" works on WebRTC hosts; it only answered that the running game could not be identified.
 - After pairing a WebRTC host, the selection moves to its new card and stays visible (no card showed the focus).
-- Android host redesign: bottom navigation, status and pairing cards, app icons with a full-width switch per row, and a guided pairing that says what to do on the TV.
 - Corrected WebRTC video visibility, older-browser initialization, common controller settings, Smart Hub lifecycle, keyboard/mouse and stream-menu routing.
 - Made the transport selector navigable in all four layouts; restored paired WebRTC libraries after leaving them and released stale gateway connections.
 - Added progressive, bounded discovery and explicit PC identity association, without merging hosts solely by IP.
 - Bounded thumbnail retention and prioritized the viewport without reducing cover dimensions or hero quality.
-- Hardened Android socket admission, pairing expiry, media lifecycle and capability/launch reporting; added repeatable release signing.
 - Restored locked Windows source builds, verified Linux AppImage dependencies, consolidated duplicate diagnostic and bitrate sources and added explicit acceptance gates.
 
 
