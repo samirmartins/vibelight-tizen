@@ -531,15 +531,18 @@ var ConsoleLibrary = (function() {
   function viewIs(view) { return typeof Navigation.isCurrent !== 'function' || Navigation.isCurrent(view); }
   function followFocus(event) {
     if (!active || isInGame || isDialogOpen) return;
-    var node = event && event.target, names = controls(), at = node && node.id ? names.indexOf(node.id) : -1;
     if (!viewIs(Views.Apps) && !viewIs(Views.AppsNav)) return;
+    var node = event && event.target;
+    if (node && node.dataset && node.dataset.appId && node.parentNode === el('game-grid')) {
+      if (viewIs(Views.AppsNav)) Navigation.change(Views.Apps);
+      return;
+    }
+    var names = controls(), at = node && node.id ? names.indexOf(node.id) : -1;
     if (at !== -1) {
       section = node.id;
       actionHint();
       navIndex = at;
       if (!viewIs(Views.AppsNav)) Navigation.change(Views.AppsNav);
-    } else if (node && node.dataset && node.dataset.appId && node.parentNode === el('game-grid') && viewIs(Views.AppsNav)) {
-      Navigation.change(Views.Apps);
     }
   }
   // Up/down from the grid: respects per-theme control placement (rail filters/actions, carousel header/dock, or classic nearest row).

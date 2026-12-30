@@ -33,3 +33,13 @@ check((f, lib) => {
   lib.focusCards();
   assert(options && options.preventScroll);
 });
+(async () => {
+  const f = fixture();
+  let focus, reads = 0;
+  f.c.document.addEventListener = (name, fn) => { if (name === 'focusin') focus = fn; };
+  await f.open();
+  Object.defineProperty(f.node('libraryRefresh'), 'hidden', {get(){reads++;return false;}});
+  f.c.Navigation.isCurrent = view => view === f.c.Views.Apps;
+  focus({target:f.card(1)});
+  assert.equal(reads, 0);
+})();
