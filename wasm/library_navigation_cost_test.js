@@ -69,3 +69,16 @@ check((f, lib) => {
   fire(160); await f.flush();
   assert(f.calls.some(call => call.appId === 7));
 })();
+check((f,lib) => {
+  let writes = 0;
+  for (const name of ['libraryTitle','libraryFavorite']) {
+    const node = f.node(name);
+    node.getAttribute = key => String(node[key]);
+    const set = node.setAttribute.bind(node);
+    node.setAttribute = (key,value) => {writes++;set(key,value);};
+  }
+  lib.select(2);
+  assert.equal(writes,0);
+  lib.favorite();
+  assert.equal(writes,1);
+});

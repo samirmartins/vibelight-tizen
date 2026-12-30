@@ -642,7 +642,8 @@ var ConsoleLibrary = (function() {
   function profileSummary(app) {
     var summary = el('librarySummary');
     if (!summary) return;
-    summary.hidden = !app || typeof currentStreamSettings !== 'function';
+    var hidden = !app || typeof currentStreamSettings !== 'function';
+    if (summary.hidden !== hidden) summary.hidden = hidden;
     if (summary.hidden) return;
     if (!summarySettings) summarySettings = currentStreamSettings();
     var current = summarySettings;
@@ -658,7 +659,8 @@ var ConsoleLibrary = (function() {
   function updateSelection(deferArt, selectionOnly) {
     var app = picked(), r = record();
     var titleEl = el('libraryTitle');
-    titleEl.setAttribute('data-i18n-skip', String(!!app));
+    if (!titleEl.getAttribute || titleEl.getAttribute('data-i18n-skip') !== String(!!app))
+      titleEl.setAttribute('data-i18n-skip', String(!!app));
     setTextIfChanged(titleEl, app ? app.title : 'Your library');
     var playEl = el('libraryPlay');
     var label = app && host.online && Number(host.currentGame) === app.id ? 'Resume' : 'Play';
@@ -675,7 +677,8 @@ var ConsoleLibrary = (function() {
     if (favEl.disabled !== favDisabled) favEl.disabled = favDisabled;
     var isFav = !!app && r.favorites.indexOf(app.id) !== -1;
     setTextIfChanged(favEl, isFav ? '★ Favorite' : '☆ Favorite');
-    favEl.setAttribute('aria-pressed', isFav);
+    if (!favEl.getAttribute || favEl.getAttribute('aria-pressed') !== String(isFav))
+      favEl.setAttribute('aria-pressed', isFav);
     var profEl = el('libraryProfile');
     if (profEl.disabled !== favDisabled) profEl.disabled = favDisabled;
     setTextIfChanged(profEl, app && typeof StreamProfiles !== 'undefined' &&
