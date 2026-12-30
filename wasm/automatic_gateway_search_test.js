@@ -82,7 +82,7 @@ for (const manual of [false,true]) {
   f.app.document.getElementById = id => labels[id] || (labels[id] = {});
   f.app.restoreUiAfterWasmLoad();
   f.tick();
-  assert.equal(labels.discoveryStatus.textContent, 'Searching for devices…');
+  assert.equal(labels.discoveryStatus.textContent, 'Searching for devices...');
   setImmediate(() => {
     assert.equal(labels.scanDeviceLabel.textContent, 'Search again');
     assert.equal(labels.addDeviceLabel.textContent, 'Enter IP');

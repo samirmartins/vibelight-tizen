@@ -354,7 +354,7 @@ function discoveryFeedback(searching, empty) {
   if (!document.getElementById) return;
   var status = document.getElementById('discoveryStatus');
   if (!status) return;
-  status.textContent = searching ? 'Searching for devices…' : '';
+  status.textContent = searching ? 'Searching for devices...' : '';
   if (searching) return;
   function label(id, card, value) {
     var node = document.getElementById(id), parent = document.getElementById(card);

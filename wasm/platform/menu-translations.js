@@ -7,14 +7,14 @@ var MenuTranslations = [
 
   ["Mirror screen", "Espelhar tela", "Duplicar pantalla"],
   ["Open app", "Abrir aplicativo", "Abrir aplicación"],
-  ["Checking phone…", "Verificando celular…", "Verificando móvil…"],
-  ["Phone connected · Loading apps…", "Celular conectado · Carregando apps…", "Móvil conectado · Cargando apps…"],
+  ["Checking phone...", "Verificando celular...", "Verificando móvil..."],
+  ["Phone connected · Loading apps...", "Celular conectado · Carregando apps...", "Móvil conectado · Cargando apps..."],
   ["Phone connected · {0} apps", "Celular conectado · {0} apps", "Móvil conectado · {0} apps"],
-  ["Refresh apps", "Atualizar apps", "Actualizar apps"],
+  ["Refresh phone apps", "Atualizar apps", "Actualizar apps"],
   ["Choose All games or refresh apps on the phone.", "Escolha Todos os jogos ou atualize os apps do celular.", "Elige Todos los juegos o actualiza las apps del móvil."],
   ["Phone unavailable. Check the host on your phone and refresh apps.", "Celular indisponível. Confira o host no celular e atualize os apps.", "Móvil no disponible. Comprueba el host del móvil y actualiza las apps."],
   ["Pair the phone in Devices.", "Pareie o celular em Dispositivos.", "Vincula el móvil en Dispositivos."],
-  ["Starting phone stream…", "Iniciando transmissão do celular…", "Iniciando transmisión del móvil…"],
+  ["Starting phone stream...", "Iniciando transmissão do celular...", "Iniciando transmisión del móvil..."],
   ["Stop streaming", "Encerrar transmissão", "Finalizar transmisión"],
   ["Keeps the app open on the phone", "Mantém o aplicativo aberto no celular", "Mantiene la aplicación abierta en el móvil"],
 
@@ -23,7 +23,7 @@ var MenuTranslations = [
 
   ["Devices", "Dispositivos", "Dispositivos"],
   ["Devices and library", "Dispositivos e biblioteca", "Dispositivos y biblioteca"],
-  ["Searching for devices…", "Procurando dispositivos…", "Buscando dispositivos…"],
+  ["Searching for devices...", "Procurando dispositivos...", "Buscando dispositivos..."],
   ["Enter IP", "Digitar IP", "Introducir IP"],
   ["Find devices", "Buscar dispositivos", "Buscar dispositivos"],
   ["Add device", "Adicionar dispositivo", "Añadir dispositivo"],
@@ -49,7 +49,7 @@ var MenuTranslations = [
   ["More options", "Mais opções", "Más opciones"],
   ["For NVIDIA GameStream, enter the PIN in GeForce Experience.", "Para NVIDIA GameStream, digite o PIN no GeForce Experience.", "Para NVIDIA GameStream, introduce el PIN en GeForce Experience."],
 
-  ["Checking address…", "Verificando endereço…", "Verificando dirección…"],
+  ["Checking address...", "Verificando endereço...", "Verificando dirección..."],
   ["↑↓ Change value · ←→ Move · OK Next · 0–9 Type digits", "↑↓ Altera o valor · ←→ Muda de campo · OK Avança · 0–9 Digitar", "↑↓ Cambiar valor · ←→ Mover · OK Avanzar · 0–9 Escribir"],
 
   ["Continuing the search for slower gateways. You can select any host already found.", "Continuando a busca por gateways mais lentos. Você já pode selecionar os PCs encontrados.", "Continúa la búsqueda de gateways más lentos. Ya puedes seleccionar los equipos encontrados."],

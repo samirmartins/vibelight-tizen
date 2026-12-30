@@ -640,7 +640,7 @@ var ConsoleLibrary = (function() {
     setTextIfChanged(playEl, label);
     actionHint();
     profileSummary(app);
-    setTextIfChanged(el('libraryRefresh'), phone() ? 'Refresh apps' : 'Refresh PC and library');
+    setTextIfChanged(el('libraryRefresh'), phone() ? 'Refresh phone apps' : 'Refresh PC and library');
     // Availability is advisory. Play never wakes a PC or waits for a probe.
     var playDisabled = !app;
     if (playEl.disabled !== playDisabled) playEl.disabled = playDisabled;
@@ -869,7 +869,7 @@ var ConsoleLibrary = (function() {
       host.online = false;
       reachState = 'unknown';
     }
-    status(phone() ? 'Checking phone…' : 'Checking PC...');
+    status(phone() ? 'Checking phone...' : 'Checking PC...');
     clearTimeout(retryTimer);
     retryTimer = setTimeout(function() {
       retryTimer = 0;
@@ -909,7 +909,7 @@ var ConsoleLibrary = (function() {
     if (returningGateway) afterStream = null;
     refreshCovers = forceCovers === true;
     checking = true; reachState = 'unknown';
-    status(phone() ? 'Checking phone…' : 'Checking PC...'); updateSelection();
+    status(phone() ? 'Checking phone...' : 'Checking PC...'); updateSelection();
     // Disk-only artwork is independent of network discovery, including a cold
     // menu/offline PC. Never queue downloads in front of the status request.
     var cached = render(false, true);
@@ -921,7 +921,7 @@ var ConsoleLibrary = (function() {
         if (!hostReady()) throw new Error('Sunshine is still starting.');
         if (!host.paired) throw new Error('Pair this PC from PCs to access its library.');
         checking = host.webrtcOnly === true;
-        status(phone() ? 'Phone connected · Loading apps…' : 'PC online · Loading games...'); updateSelection();
+        status(phone() ? 'Phone connected · Loading apps...' : 'PC online · Loading games...'); updateSelection();
         return host.getAppListWithCacheFlush(current);
     }).then(function(value) {
       if (!valid(token)) return;
@@ -1400,7 +1400,7 @@ var ConsoleLibrary = (function() {
     }
     syncGridDisplay(); $('#wasmSpinner').hide();
     // refresh() owns the single initial render/cache pass and its cancellation.
-    status(phone() ? 'Checking phone…' : 'Checking PC...');
+    status(phone() ? 'Checking phone...' : 'Checking PC...');
     var opening = refresh();
     var nav = view[1] && controls().indexOf(view[1]) !== -1;
     Navigation.change(nav ? Views.AppsNav : Views.Apps);

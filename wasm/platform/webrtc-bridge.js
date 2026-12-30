@@ -843,7 +843,7 @@ var WebRtcBridge = (function() {
     if (typeof StreamStartup !== 'undefined') {
       StreamStartup.begin(host, function() { run.stop(); });
       StreamStartup.external();
-      StreamStartup.stage(notice || (androidSession ? 'Starting phone stream…' : 'Starting the game on the PC...'));
+      StreamStartup.stage(notice || (androidSession ? 'Starting phone stream...' : 'Starting the game on the PC...'));
     }
     return run.start(host, appId, current);
   }
