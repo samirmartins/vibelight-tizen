@@ -69,8 +69,8 @@
     <string name="pair_detail">Abre VibeLight en la TV y ten el teléfono cerca para comprobar el código.</string>
     <string name="btn_pair_tv">Vincular TV</string>
     <string name="pair_wait_title">Esperando la TV · %1$s</string>
-    <string name="pair_wait_detail">En la TV, selecciona Buscar PCs y elige este teléfono. Si no aparece, usa Añadir PC y escribe %1$s.</string>
-    <string name="pair_wait_no_address">En la TV, selecciona Buscar PCs y elige este teléfono.</string>
+    <string name="pair_wait_detail">En la TV, selecciona Buscar dispositivos y elige este teléfono. Si no aparece, usa Introducir IP y escribe %1$s.</string>
+    <string name="pair_wait_no_address">En la TV, selecciona Buscar dispositivos y elige este teléfono.</string>
     <string name="pair_compare_title">Compara el código</string>
     <string name="pair_compare_detail">Comprueba que la TV muestra el mismo código. Autoriza solo si coinciden.</string>
     <string name="pair_done_title">TV autorizada</string>
@@ -88,4 +88,9 @@
     <string name="pair_identity">Antes del código, la TV pide comprobar este SHA-256:</string>
     <string name="pair_full">Lista llena. Elimina una TV que ya no uses para vincular otra.</string>
     <string name="pair_exhausted">Se agotaron los intentos. Inicia un nuevo período de vinculación.</string>
+    <string name="pair_first">Vincular mi primera TV</string>
+    <string name="paired_count">TVs vinculadas · %1$d</string>
+    <string name="shared_count">Apps compartidas · %1$d</string>
+    <string name="technical_details">Detalles técnicos</string>
+    <string name="hide_details">Ocultar detalles</string>
 </resources>

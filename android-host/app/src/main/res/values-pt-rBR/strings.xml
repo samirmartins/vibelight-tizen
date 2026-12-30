@@ -69,8 +69,8 @@
     <string name="pair_detail">Abra o VibeLight na TV e mantenha o celular por perto para conferir o código.</string>
     <string name="btn_pair_tv">Parear TV</string>
     <string name="pair_wait_title">Aguardando a TV · %1$s</string>
-    <string name="pair_wait_detail">Na TV, selecione Buscar PCs e escolha este celular. Se ele não aparecer, use Adicionar PC e digite %1$s.</string>
-    <string name="pair_wait_no_address">Na TV, selecione Buscar PCs e escolha este celular.</string>
+    <string name="pair_wait_detail">Na TV, selecione Buscar dispositivos e escolha este celular. Se ele não aparecer, use Digitar IP e digite %1$s.</string>
+    <string name="pair_wait_no_address">Na TV, selecione Buscar dispositivos e escolha este celular.</string>
     <string name="pair_compare_title">Compare o código</string>
     <string name="pair_compare_detail">Confira se o mesmo código aparece na TV. Autorize somente se os códigos coincidirem.</string>
     <string name="pair_done_title">TV autorizada</string>
@@ -88,4 +88,9 @@
     <string name="pair_identity">Antes do código, a TV pede para conferir este SHA-256:</string>
     <string name="pair_full">Lista cheia. Remova uma TV que não usa mais para parear outra.</string>
     <string name="pair_exhausted">Limite de tentativas atingido. Inicie um novo pareamento.</string>
+    <string name="pair_first">Parear minha primeira TV</string>
+    <string name="paired_count">TVs pareadas · %1$d</string>
+    <string name="shared_count">Apps compartilhados · %1$d</string>
+    <string name="technical_details">Detalhes técnicos</string>
+    <string name="hide_details">Ocultar detalhes</string>
 </resources>

@@ -63,6 +63,9 @@ class MainActivity : AppCompatActivity() {
     private var tab = 0
     private var query = ""
     private var filter = AppFilter.ALL
+    private var detailsOpen = false
+    private var sharedCount: Int? = null
+    private var countButton: android.widget.Button? = null
     private var pendingStart = false
     private val handler = Handler(Looper.getMainLooper())
     private val listener: () -> Unit = { runOnUiThread {
@@ -103,7 +106,24 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); if (intent.getBooleanExtra(EXTRA_ALLOW_CAPTURE, false)) requestCapture() }
 
-    override fun onStart() { super.onStart(); runtime.setScreenVisible(true); runtime.addListener(listener); render(); handler.post(ticker) }
+    override fun onStart() {
+        super.onStart()
+        runtime.setScreenVisible(true)
+        runtime.addListener(listener)
+        render()
+        handler.post(ticker)
+        // Querying all launcher labels can be expensive on large phones.
+        Thread {
+            val installed = runtime.catalog.installed()
+            runOnUiThread {
+                if (!isDestroyed && !isFinishing) {
+                    val chosen = runtime.prefs.chosenApps
+                    sharedCount = installed.count { AppCatalogModel.isShown(it, chosen) }
+                    countButton?.text = getString(R.string.shared_count, sharedCount)
+                }
+            }
+        }.start()
+    }
 
     override fun onStop() { runtime.removeListener(listener); handler.removeCallbacks(ticker); runtime.setScreenVisible(false); super.onStop() }
 
@@ -214,6 +234,7 @@ class MainActivity : AppCompatActivity() {
         val running = runtime.running
         val streaming = running && runtime.streaming()
         val badge = getString(if (streaming) R.string.status_streaming else if (running) R.string.status_running else R.string.status_stopped)
+        val paired = runtime.registry.list().size
         val status = ui.card(
             ui.text((if (running) "● " else "○ ") + badge, 14f, bold = true).apply { setTextColor(ui.color(ui.palette.accent)) },
             ui.text(getString(if (streaming) R.string.host_streaming_detail else if (running) R.string.host_on_detail else R.string.host_off_detail), muted = true))
@@ -224,6 +245,12 @@ class MainActivity : AppCompatActivity() {
                 StartResult.REFUSED -> getString(R.string.error_refused, runtime.refusal)
                 else -> getString(R.string.error_storage)
             }, bold = true))
+        }
+        if (running && paired == 0) {
+            status.addView(ui.button(getString(R.string.pair_first), Ui.Style.PRIMARY) {
+                showTab(2)
+                if (pairingStep() == PairingStep.CLOSED) runtime.openPairing()
+            })
         }
         status.addView(ui.button(getString(if (running) R.string.btn_stop else R.string.btn_start), if (running) Ui.Style.SECONDARY else Ui.Style.PRIMARY) {
             if (runtime.running) stopHost() else startHost()
@@ -236,26 +263,34 @@ class MainActivity : AppCompatActivity() {
         })
         body.addView(status)
 
-        val trace = runtime.prefs.startTrace
-        if (!running && trace.isNotEmpty()) body.addView(ui.card(ui.text(getString(R.string.last_attempt), 12f, muted = true), ui.text(trace)))
-        val streamLog = runtime.prefs.streamLog
-        if (streamLog.isNotEmpty()) body.addView(ui.card(ui.text(getString(R.string.last_stream), 12f, muted = true), ui.text(streamLog, 12f)))
-
         val captureText = when (runtime.gate.state) {
             ProjectionGate.State.NEEDED -> if (running) R.string.capture_needed else R.string.capture_idle
             ProjectionGate.State.ARMED -> R.string.capture_ready
             ProjectionGate.State.IN_USE -> R.string.capture_in_use
         }
         val capture = ui.card(ui.heading(getString(R.string.capture_title)), ui.text(getString(captureText), muted = true))
-        if (running && runtime.gate.state == ProjectionGate.State.NEEDED)
+        if (running && paired > 0 && runtime.gate.state == ProjectionGate.State.NEEDED)
             capture.addView(ui.button(getString(R.string.btn_allow_capture), Ui.Style.PRIMARY) { requestCapture() })
         if (!granted(Manifest.permission.RECORD_AUDIO)) {
             capture.addView(ui.text(getString(R.string.mic_hint), 12f, muted = true))
             capture.addView(ui.button(getString(R.string.btn_allow_mic)) { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) })
         }
         body.addView(capture)
+        val count = ui.button(sharedCount?.let { getString(R.string.shared_count, it) } ?: getString(R.string.tab_apps)) { showTab(1) }
+        countButton = count
+        body.addView(ui.buttons(ui.button(getString(R.string.paired_count, paired)) { showTab(2) }, count))
         body.addView(ui.text(getString(R.string.unlocked_hint), 12f, muted = true))
         body.addView(ui.text(getString(R.string.controller_notice), 12f, muted = true))
+        body.addView(ui.button(getString(if (detailsOpen) R.string.hide_details else R.string.technical_details)) {
+            detailsOpen = !detailsOpen
+            render()
+        })
+        if (detailsOpen) {
+            val trace = runtime.prefs.startTrace
+            if (!running && trace.isNotEmpty()) body.addView(ui.card(ui.text(getString(R.string.last_attempt), 12f, muted = true), ui.text(trace)))
+            val streamLog = runtime.prefs.streamLog
+            if (streamLog.isNotEmpty()) body.addView(ui.card(ui.text(getString(R.string.last_stream), 12f, muted = true), ui.text(streamLog, 12f)))
+        }
     }
 
     private fun appIcon(packageName: String): Drawable = icons.getOrPut(packageName) {

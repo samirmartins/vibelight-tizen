@@ -69,8 +69,8 @@
     <string name="pair_detail">Open VibeLight on the TV and keep the phone nearby to check the code.</string>
     <string name="btn_pair_tv">Pair TV</string>
     <string name="pair_wait_title">Waiting for the TV · %1$s</string>
-    <string name="pair_wait_detail">On the TV, choose Find PCs and select this phone. If it does not appear, use Add Host and type %1$s.</string>
-    <string name="pair_wait_no_address">On the TV, choose Find PCs and select this phone.</string>
+    <string name="pair_wait_detail">On the TV, choose Find devices and select this phone. If it does not appear, use Enter IP and type %1$s.</string>
+    <string name="pair_wait_no_address">On the TV, choose Find devices and select this phone.</string>
     <string name="pair_compare_title">Compare the code</string>
     <string name="pair_compare_detail">Check that the TV shows the same code. Approve only if they match.</string>
     <string name="pair_done_title">TV authorized</string>
@@ -88,4 +88,9 @@
     <string name="pair_identity">The TV first asks you to compare this SHA-256:</string>
     <string name="pair_full">TV list full. Remove an unused TV before pairing another.</string>
     <string name="pair_exhausted">Pairing attempt limit reached. Start a new pairing window.</string>
+    <string name="pair_first">Pair my first TV</string>
+    <string name="paired_count">Paired TVs · %1$d</string>
+    <string name="shared_count">Shared apps · %1$d</string>
+    <string name="technical_details">Technical details</string>
+    <string name="hide_details">Hide details</string>
 </resources>

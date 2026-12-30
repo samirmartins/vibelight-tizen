@@ -10,6 +10,13 @@ import java.io.File
  * and the resources it names are there. Not a compiler, but it catches the slips that would cost a long build to find.
  */
 class AppSourceAuditTest {
+    @Test fun homeKeepsActionsAboveOptionalDiagnostics() {
+        val home = appSources.single { it.name == "MainActivity.kt" }.readText().substringAfter("private fun home()").substringBefore("private fun appIcon")
+        assertTrue(home.contains("runtime.registry.list()"))
+        assertTrue(home.contains("showTab(1)") && home.contains("showTab(2)"))
+        assertTrue(home.indexOf("runtime.lastError") in 0 until home.indexOf("if (detailsOpen)"))
+        assertTrue(home.indexOf("runtime.prefs.streamLog") > home.indexOf("if (detailsOpen)"))
+    }
     @Test fun factoryRequestsImmediateVideoWithBoundedPlayout() {
         val engine = appSources.single { it.name == "AndroidMediaEngine.kt" }.readText()
         assertTrue(engine.substringBefore(".createPeerConnectionFactory()").contains(".setFieldTrials(\"WebRTC-ForceSendPlayoutDelay/min_ms:0,max_ms:50/\")"))
