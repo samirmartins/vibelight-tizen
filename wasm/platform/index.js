@@ -1759,83 +1759,35 @@ function restartApplication() {
   restartApplication.reload(true);
 }
 
-// Show the Restart Moonlight dialog
 function restartAppDialog() {
-  // Find the existing overlay and dialog elements
-  var restartAppDialogOverlay = document.querySelector('#restartAppDialogOverlay');
-  var restartAppDialog = document.querySelector('#restartAppDialog');
-
-  // Change the dialog text element to confirm whether the user wants to restart the application
-  document.getElementById('restartAppDialogText').innerHTML = 'Are you sure you want to restart VibeLight?';
-
-  // Show the dialog and push the view
-  restartAppDialogOverlay.style.display = 'flex';
-  if (typeof MenuDialogs !== 'undefined') MenuDialogs.prepare(restartAppDialog, 'cancelRestartApp', Views.RestartMoonlightDialog, {opener:'restartAppBtn'});
-  restartAppDialog.showModal();
-  isDialogOpen = true;
-  Navigation.push(Views.RestartMoonlightDialog);
-
-  // Cancel the operation if the Cancel button is pressed
-  $('#cancelRestartApp').off('click');
-  $('#cancelRestartApp').on('click', function() {
-    console.log('%c[index.js, restartAppDialog]', 'color: green;', 'Closing app dialog and returning.');
-    restartAppDialogOverlay.style.display = 'none';
-    restartAppDialog.close();
-    isDialogOpen = false;
-    Navigation.pop();
-    Navigation.switch();
-  });
-
-  // Restart the application if the Restart button is pressed
-  $('#continueRestartApp').off('click');
-  $('#continueRestartApp').on('click', function() {
-    console.log('%c[index.js, restartAppDialog]', 'color: green;', 'Closing app dialog, restarting application, and returning.');
-    restartAppDialogOverlay.style.display = 'none';
-    restartAppDialog.close();
-    isDialogOpen = false;
-    Navigation.pop();
-    restartApplication();
-  });
+  showRestartDialog('Are you sure you want to restart VibeLight?');
 }
 
-// Show the required Restart Moonlight dialog
 function requiredRestartAppDialog() {
-  // Find the existing overlay and dialog elements
-  var restartAppDialogOverlay = document.querySelector('#restartAppDialogOverlay');
-  var restartAppDialog = document.querySelector('#restartAppDialog');
+  showRestartDialog('In order for your changes to take effect, a restart of the application is required.' +
+    '<br><br>Would you like to proceed with the restart?');
+}
 
-  // Change the dialog text element to inform the user that a restart is required
-  document.getElementById('restartAppDialogText').innerHTML = 'In order for your changes to take effect, a restart of the application is required.'
-  + '<br><br>' + 'Would you like to proceed with the restart?';
-
-  // Show the dialog and push the view
-  restartAppDialogOverlay.style.display = 'flex';
-  if (typeof MenuDialogs !== 'undefined') MenuDialogs.prepare(restartAppDialog, 'cancelRestartApp', Views.RestartMoonlightDialog, {opener:'restartAppBtn'});
-  restartAppDialog.showModal();
+function showRestartDialog(message) {
+  const overlay = document.querySelector('#restartAppDialogOverlay');
+  const dialog = document.querySelector('#restartAppDialog');
+  document.getElementById('restartAppDialogText').innerHTML = message;
+  overlay.style.display = 'flex';
+  if (typeof MenuDialogs !== 'undefined') MenuDialogs.prepare(dialog, 'cancelRestartApp', Views.RestartMoonlightDialog, {opener:'restartAppBtn'});
+  dialog.showModal();
   isDialogOpen = true;
   Navigation.push(Views.RestartMoonlightDialog);
 
-  // Cancel the operation if the Cancel button is pressed
-  $('#cancelRestartApp').off('click');
-  $('#cancelRestartApp').on('click', function() {
-    console.log('%c[index.js, restartAppDialog]', 'color: green;', 'Closing app dialog and returning.');
-    restartAppDialogOverlay.style.display = 'none';
-    restartAppDialog.close();
+  function finish(restart) {
+    overlay.style.display = 'none';
+    dialog.close();
     isDialogOpen = false;
     Navigation.pop();
-    Navigation.switch();
-  });
-
-  // Restart the application if the Restart button is pressed
-  $('#continueRestartApp').off('click');
-  $('#continueRestartApp').on('click', function() {
-    console.log('%c[index.js, restartAppDialog]', 'color: green;', 'Closing app dialog, restarting application, and returning.');
-    restartAppDialogOverlay.style.display = 'none';
-    restartAppDialog.close();
-    isDialogOpen = false;
-    Navigation.pop();
-    restartApplication();
-  });
+    if (restart) restartApplication();
+    else Navigation.switch();
+  }
+  $('#cancelRestartApp').off('click').on('click', () => finish(false));
+  $('#continueRestartApp').off('click').on('click', () => finish(true));
 }
 
 // Exit the application

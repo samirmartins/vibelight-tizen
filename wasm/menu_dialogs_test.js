@@ -1,6 +1,47 @@
 'use strict';
 const assert=require('assert'),fs=require('fs'),vm=require('vm');
+async function restartDialogs() {
+ const parent={},modal={},stack=[parent],events=new Map();
+ let restarts=0,focus=0,switches=0;
+ const dialog={open:false,showModal(){this.open=true;},close(){this.open=false;this.onclose();}};
+ const opener={isConnected:true,getClientRects:()=>[{}],focus(){focus++;}};
+ const overlay={style:{}},message={};
+ const nodes={restartAppDialog:dialog,restartAppDialogOverlay:overlay,restartAppDialogText:message,restartAppBtn:opener};
+ for(const id of ['cancelRestartApp','continueRestartApp'])nodes[id]={click(){events.get('#'+id)();}};
+ const app=require('./fixtures/index-app.cjs')({
+   document:{querySelector:selector=>nodes[selector.slice(1)],getElementById:id=>nodes[id]},
+   Views:{RestartMoonlightDialog:modal},restartApplication(){restarts++;},
+   Navigation:{current:()=>stack.at(-1),isCurrent:view=>stack.at(-1)===view,
+     push(view){stack.push(view);},pop(){assert.strictEqual(stack.pop(),modal);},switch(){switches++;}},
+   $:selector=>({off(){events.delete(selector);return this;},on(type,fn){
+     assert.strictEqual(type,'click');assert(!events.has(selector),'one handler per button');events.set(selector,fn);
+   }})
+ },['wasm/platform/menu-dialogs.js']);
+ for(const required of [false,true]) {
+   for(const action of ['escape','cancel','confirm']) {
+     if(required)app.requiredRestartAppDialog();else app.restartAppDialog();
+     assert.strictEqual(stack.at(-1),modal);
+     assert.strictEqual(overlay.style.display,'flex');
+     assert.strictEqual(dialog.open,true);
+     assert.strictEqual(message.innerHTML,required?
+       'In order for your changes to take effect, a restart of the application is required.<br><br>Would you like to proceed with the restart?':
+       'Are you sure you want to restart VibeLight?');
+     const previous=focus;
+     if(action==='escape')dialog.oncancel({preventDefault(){}});
+     else nodes[action==='cancel'?'cancelRestartApp':'continueRestartApp'].click();
+     await Promise.resolve();
+     assert.strictEqual(app.isDialogOpen,false);
+     assert.strictEqual(dialog.open,false);
+     assert.strictEqual(overlay.style.display,'none');
+     assert.deepStrictEqual(stack,[parent]);
+     if(action!=='confirm')assert.strictEqual(focus,previous+1);
+   }
+ }
+ assert.strictEqual(switches,4);
+ assert.strictEqual(restarts,2);
+}
 async function run(){
+ await restartDialogs();
  let view={},current=view,pops=0,cancels=0,focused=0;const modal={};
  const opener={id:'origin',isConnected:true,getClientRects:()=>[{}],focus(){focused++;}};
  view.view={index:0,func:()=>({0:opener,length:1})};
