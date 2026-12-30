@@ -187,6 +187,7 @@ var StreamProfileMenu = (function() {
     document.removeEventListener('visibilitychange', hidden);
     closedAt = performance.now();
     closeUtilityDialog('streamProfileDialog');
+    if (typeof ConsoleLibrary !== 'undefined' && ConsoleLibrary.profileChanged) ConsoleLibrary.profileChanged();
     root.style.display = 'none';
     var opener = request && request.opener;
     editor = null;

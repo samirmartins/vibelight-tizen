@@ -103,3 +103,16 @@ html[data-library-layout="carousel"] .console-library #libraryEmpty { order: 5; 
 #pickerResults.letters { flex-direction: row; }
 #pickerPreview { color: #7fedff; font-size: 22px; }
 .console-filters { flex-wrap: wrap; }
+#librarySummary { border-left: 4px solid var(--vl-focus, #63e3f4); padding-left: 14px; margin: 12px 0; font-size: 21px; line-height: 1.38; font-weight: 600; color: white; }
+#libraryHints { position: fixed; bottom: 0; left: 0; right: 0; z-index: 25; height: 7vh; display: flex; align-items: center; justify-content: center; gap: 6vw; color: white; background: var(--vl-header-color, #202633); border-top: 1px solid #71849c; font-size: 22px; }
+#libraryHints kbd { display: inline-block; font: inherit; font-weight: bold; border: 2px solid #eee; padding: 4px 9px; border-radius: 9px; margin-right: 6px; }
+#libraryHints[data-family="xbox"] #keyAccept { background: #147432; border-radius: 50%; }
+#libraryHints[data-family="xbox"] #keyBack { background: #ba2424; border-radius: 50%; }
+.console-library #main-content:not(.fullscreen) { padding-bottom: 8vh; scroll-padding-bottom: 8vh; }
+html[data-library-layout="dashboard-tiles"] .console-library #main-content:not(.fullscreen) { padding-bottom: 8vh; }
+html[data-library-layout="dashboard-tiles"] .console-library .console-hero { max-height: 100%; box-sizing: border-box; overflow-y: auto; }
+html[data-library-layout="dashboard-tiles"] .console-library .console-hero-art:not([hidden]) { height: min(25vh,290px); }
+.console-filters [aria-pressed="true"]::before { content: "✓ "; }
+.console-library #console-panel button:focus, .console-library #game-grid button:focus { outline: 4px solid white !important; outline-offset: 3px; }
+.console-library #game-grid .console-card.hovered:not(:focus) { outline: none; box-shadow: none; }
+.console-library #libraryStatus, .console-library #libraryEmpty, #settings-list .setting-option .mdl-list__item-text-body { color: #d4ddec; }

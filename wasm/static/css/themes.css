@@ -25,7 +25,7 @@ html[data-theme="midnight"] {
   --vl-border: #2a3d6e;
   --vl-glint: inset 0 1px 0 rgba(165, 208, 255, .22);
   --vl-text: #eef4ff;
-  --vl-text-dim: #a9b9d6;
+  --vl-text-dim: #c6d3eb;
   --vl-accent-text: #7fb5ff;
   --vl-primary-color: #0058c7;
   --vl-primary-image: linear-gradient(180deg, #0070f3, #0047ab);
@@ -66,7 +66,7 @@ html[data-theme="emerald"] {
   --vl-border: #2c3731;
   --vl-glint: inset 0 1px 0 rgba(92, 255, 118, .16);
   --vl-text: #f3f7f4;
-  --vl-text-dim: #9fb2a6;
+  --vl-text-dim: #c3d9cd;
   --vl-accent-text: #6ee27f;
   --vl-primary-color: #148a1a;
   --vl-primary-image: linear-gradient(180deg, #169b1e, #107c10);
@@ -107,7 +107,7 @@ html[data-theme="prism"] {
   --vl-border: #343c50;
   --vl-glint: inset 0 1px 0 rgba(255, 255, 255, .07);
   --vl-text: #f5f7fb;
-  --vl-text-dim: #a7b0c4;
+  --vl-text-dim: #c9d1e3;
   --vl-accent-text: #5fe3f7;
   --vl-primary-color: #f0132f;
   --vl-primary-image: linear-gradient(180deg, #ff4757, #e60023);

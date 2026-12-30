@@ -30,6 +30,7 @@ function remoteControllerHandler(e) {
     return;
   }
 
+  if (typeof ConsoleLibrary !== 'undefined' && ConsoleLibrary.input && !isInGame) ConsoleLibrary.input(null);
   const pairingDialog = typeof Views !== 'undefined' && Navigation.isCurrent &&
     (Navigation.isCurrent(Views.AddHostDialog) || Navigation.isCurrent(Views.DualPairingDialog));
   const numeric = pairingDialog && Navigation.isCurrent(Views.AddHostDialog) &&

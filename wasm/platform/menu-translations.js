@@ -1,5 +1,10 @@
 // Bundled English, Brazilian Portuguese and Spanish menu text.
 var MenuTranslations = [
+  ["Select", "Selecionar", "Seleccionar"],
+  ["Page", "Página", "Página"],
+  ["Filters", "Filtros", "Filtros"],
+  ["{0} · Audio {1}", "{0} · Áudio {1}", "{0} · Audio {1}"],
+
   ["Mirror screen", "Espelhar tela", "Duplicar pantalla"],
   ["Open app", "Abrir aplicativo", "Abrir aplicación"],
   ["Checking phone…", "Verificando celular…", "Verificando móvil…"],

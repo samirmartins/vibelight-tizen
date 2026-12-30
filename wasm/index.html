@@ -397,6 +397,7 @@
             <h1 id="libraryTitle">Your library</h1>
             <div id="libraryWaiting" role="status" hidden></div>
             <div id="libraryStatus" role="status" aria-live="polite"></div>
+            <div id="librarySummary" hidden><div id="libraryVideo"></div><div id="libraryAudio"></div></div>
           </div>
           <div class="console-actions">
             <button type="button" id="libraryWake" class="console-button">Wake PC</button>
@@ -415,6 +416,12 @@
           <button type="button" id="libraryRefresh" class="console-button">Refresh PC and library</button>
         </div>
         <p id="libraryEmpty" hidden></p>
+        <div id="libraryHints">
+          <span><kbd id="keyAccept">OK</kbd> <span id="keyAction"></span></span>
+          <span><kbd id="keyBack">↩</kbd> <span>Back</span></span>
+          <span><kbd id="keyFilter">↑</kbd> <span>Filters</span></span>
+          <span id="pageHint" hidden><kbd id="keyPage"></kbd> <span>Page</span></span>
+        </div>
       </section>
       <div id="game-grid" aria-label="Games"></div>
       <div id="listener"></div>

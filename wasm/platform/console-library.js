@@ -413,6 +413,7 @@ var ConsoleLibrary = (function() {
     names.forEach(function(name) { el(name).classList.remove('hovered'); });
     el(names[navIndex]).classList.add('hovered');
     section = names[navIndex];
+    actionHint();
     focusElement(section);
   }
   // Screen position of every visible control, or null when the page cannot be measured (then the old
@@ -515,6 +516,7 @@ var ConsoleLibrary = (function() {
     if (!viewIs(Views.Apps) && !viewIs(Views.AppsNav)) return;
     if (at !== -1) {
       section = node.id;
+      actionHint();
       navIndex = at;
       if (!viewIs(Views.AppsNav)) Navigation.change(Views.AppsNav);
     } else if (node && node.dataset && node.dataset.appId && node.parentNode === el('game-grid') && viewIs(Views.AppsNav)) {
@@ -593,6 +595,39 @@ var ConsoleLibrary = (function() {
   function setTextIfChanged(node, text) {
     if (node && node.textContent !== text) node.textContent = text;
   }
+  var padLabels;
+  function input(index) {
+    var family = index == null || typeof ControllerIdentity === 'undefined' ? null : ControllerIdentity.familyAt(index);
+    if (family === padLabels) return;
+    padLabels = family;
+    if (!el('keyAccept')) return;
+    var labels = family && ControllerIdentity.labels(family);
+    setTextIfChanged(el('keyAccept'), labels ? labels.accept : 'OK');
+    setTextIfChanged(el('keyBack'), labels ? labels.back : '↩');
+    setTextIfChanged(el('keyFilter'), labels ? labels.lb + ' ' + labels.rb : '↑');
+    el('pageHint').hidden = !labels;
+    if (labels) setTextIfChanged(el('keyPage'), labels.lt + ' ' + labels.rt);
+    el('libraryHints').dataset.family = family || 'remote';
+  }
+  function actionHint() {
+    var play = el('libraryPlay');
+    setTextIfChanged(el('keyAction'), section || !selected ? 'Select' : play.textContent);
+  }
+  function profileSummary(app) {
+    var summary = el('librarySummary');
+    if (!summary) return;
+    summary.hidden = !app || typeof currentStreamSettings !== 'function';
+    if (summary.hidden) return;
+    var current = currentStreamSettings();
+    var profile = typeof effectiveStreamProfile === 'function' && effectiveStreamProfile(host, app.id, current);
+    var s = Object.assign({}, current, profile && profile.values);
+    var size = String(s.resolution).split(':');
+    var resolution = s.resolution === '3840:2160' ? '4K' : size[1] ? size[1] + 'p' : 'Auto';
+    var audio = {Stereo:'Stereo', '51Surround':'5.1', '71Surround':'7.1'}[s.audio] || 'Auto';
+    setTextIfChanged(el('libraryVideo'), [resolution, s.frameRate ? s.frameRate + ' FPS' : 'Auto',
+      s.codec || 'Auto', s.hdr ? 'HDR' : 'SDR'].join(' · '));
+    setTextIfChanged(el('libraryAudio'), (s.bitrate ? s.bitrate + ' Mbps' : 'Auto') + ' · Audio ' + audio);
+  }
   function updateSelection(deferArt) {
     var app = picked(), r = record();
     var titleEl = el('libraryTitle');
@@ -603,6 +638,8 @@ var ConsoleLibrary = (function() {
     if (phone()) label = app && host.appIdFor && host.appIdFor(app.id) === '1' ? 'Mirror screen' : 'Open app';
     else if (app && !host.online && wakeMode() !== 'play') label = 'Wake and play';
     setTextIfChanged(playEl, label);
+    actionHint();
+    profileSummary(app);
     setTextIfChanged(el('libraryRefresh'), phone() ? 'Refresh apps' : 'Refresh PC and library');
     // Availability is advisory. Play never wakes a PC or waits for a probe.
     var playDisabled = !app;
@@ -934,6 +971,7 @@ var ConsoleLibrary = (function() {
   }
   function focusCards() {
     section = '';
+    actionHint();
     var grid = el('game-grid');
     var card = cardsInOrder[positions.get(selected)];
     if (!card) { Navigation.change(Views.AppsNav); focusNav(0); return; }
@@ -1346,6 +1384,7 @@ var ConsoleLibrary = (function() {
     section = '';
     selected = r.focus || id(pc.currentGame) || r.recent[0] || 0;
     save(); bind();
+    if (padLabels === undefined) input(null);
     showAppsMode(); decorate();
     if (pc.external === true && typeof DualHostStore !== 'undefined' && typeof TransportRouter !== 'undefined') {
       TransportRouter.setHost(DualHostStore.get(pc.dualId) || { id: String(pc.serverUid), defaultTransport: 'webrtc', canSwitch: false }, 'webrtc');
@@ -1386,6 +1425,8 @@ var ConsoleLibrary = (function() {
     invalidateCovers: invalidateCovers,
     pause: pause, resume: resume,
     open: open, ready: ready, hide: hide, suspend: suspend, visible: function() { return active; },
+    input: input,
+    profileChanged: function() { if (active && !isInGame) updateSelection(); },
     move: move, pageStep: pageStep, select: select, selectedId: function() { return selected; },
     onThemeLayoutChange: onThemeLayoutChange, flushHeroArt: syncHeroArtNow,
     focusCards: focusCards, focusNav: focusNav, navMove: navMove,

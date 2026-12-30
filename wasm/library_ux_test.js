@@ -108,3 +108,21 @@ async function android() {
   assert(!/PC|Sunshine/.test(f.node('libraryStatus').textContent));
 }
 android().catch(e => {console.error(e); process.exitCode = 1;});
+
+async function summary() {
+  const f = fixture();
+  f.c.currentStreamSettings = () => ({resolution:'3840:2160',frameRate:'60',bitrate:80,codec:'HEVC',audio:'51Surround',hdr:true});
+  f.c.effectiveStreamProfile = (host,id) => id === 2 ? {values:{bitrate:35,codec:'Auto'}} : null;
+  await f.open();
+  assert.match(f.node('libraryVideo').textContent,/4K.*60 FPS.*HEVC.*HDR/);
+  assert.match(f.node('libraryAudio').textContent,/80 Mbps.*5.1/);
+  f.c.ConsoleLibrary.select(2);
+  assert.match(f.node('libraryAudio').textContent,/35 Mbps/);
+  assert.match(f.node('libraryVideo').textContent,/Auto/);
+  assert.equal(f.node('keyAccept').textContent,'OK');
+  f.c.ControllerIdentity = {familyAt:()=> 'playstation', labels:()=>({accept:'✕',back:'○',lb:'L1',rb:'R1',lt:'L2',rt:'R2'})};
+  f.c.ConsoleLibrary.input(0);
+  assert.equal(f.node('keyAccept').textContent,'✕');
+  assert.equal(f.node('keyPage').textContent,'L2 R2');
+}
+summary().catch(e => {console.error(e); process.exitCode = 1;});

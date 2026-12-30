@@ -164,6 +164,8 @@ var LibraryNavigation = (function() {
     var previous = pad.direction || null;
     var next = choose(pad, previous);
     pad.direction = next;
+    if ((action || extra || (next && next !== previous)) && typeof ConsoleLibrary !== 'undefined' && ConsoleLibrary.input)
+      ConsoleLibrary.input(index);
     if (action) {
       // Gamepad events already carry edges; act in the same poll. The remote
       // controller calls Navigation directly and keeps that behavior.
