@@ -74,11 +74,12 @@ async function run() {
   assert.strictEqual(f.requests.length,2);f.suspend();
 
   // Delayed focus restoration from the old stream cannot interrupt a new one.
-  for (const phase of ['startup', 'connected']) {
+  for (const phase of ['startup', 'connected', 'controls']) {
     f=fixture();f.state='on';await f.open();
     f.c.handleMessage('streamTerminated: 0');await f.flush();
     let switches=0;
     f.c.Navigation.switch=()=>switches++;
+    f.c.Navigation.isCurrent=view=>phase==='controls' && view===f.c.Views.AppsNav;
     f.c.isInGame=phase==='connected';
     f.c.StreamStartup={active:()=>phase==='startup'};
     f.fire(1500);

@@ -164,12 +164,8 @@ function handleMessage(msg) {
     setTimeout(() => {
       // A previous return must not steal focus from a new launch or stream.
       if (isInGame || typeof StreamStartup !== 'undefined' && StreamStartup.active()) return;
-      // Scroll to the current game row
+      if (window.isDialogOpen || (Navigation.isCurrent && !Navigation.isCurrent(Views.Apps))) return;
       Navigation.switch();
-      // Switch to Apps view
-      if (!window.isDialogOpen) {
-        Navigation.change(Views.Apps);
-      }
     }, 1500);
   } else if (msg === 'Connection Established') {
     if (typeof AppLifecycle !== 'undefined' && (!isInGame || document.hidden)) return;

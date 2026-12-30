@@ -444,7 +444,7 @@ function hostChosen(host) {
     try { opened = showApps(host); } catch (error) { finish(); console.error('Operation failed; private details omitted.'); return; }
     opened.then(function() {
       if (!current() || !ConsoleLibrary.visible() || api !== host || isDialogOpen) return;
-      Navigation.switch(); Navigation.change(Views.Apps);
+      if (!Navigation.isCurrent || !Navigation.isCurrent(Views.AppsNav)) Navigation.change(Views.Apps);
     }).catch(function() { console.error('Library request failed.'); }).then(finish, finish);
   };
 
@@ -2260,7 +2260,7 @@ function startGame(host, appID, audioPrepared) {
       if (typeof isDialogOpen !== 'undefined' && isDialogOpen) return;
       if (startGame.pending || isInGame || (typeof api !== 'undefined' && api !== host) ||
           (typeof AppLifecycle !== 'undefined' && !AppLifecycle.current(lifecycleEpoch))) return;
-      Navigation.switch(); Navigation.change(Views.Apps);
+      if (!Navigation.isCurrent || !Navigation.isCurrent(Views.AppsNav)) Navigation.change(Views.Apps);
     }).catch(function() { snackbarLogLong('Could not restore the game library.'); });
   });
 }

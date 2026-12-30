@@ -741,7 +741,8 @@ var WebRtcBridge = (function() {
     if (typeof Navigation !== 'undefined' && typeof Views !== 'undefined') Navigation.push(Views.Apps);
     var opened = typeof showApps === 'function' ? showApps(host) : ConsoleLibrary.open(host);
     return Promise.resolve(opened).then(function() {
-      if (typeof Navigation !== 'undefined' && typeof Views !== 'undefined' && ConsoleLibrary.visible()) { Navigation.switch(); Navigation.change(Views.Apps); }
+      if (typeof Navigation !== 'undefined' && typeof Views !== 'undefined' && ConsoleLibrary.visible() &&
+          (typeof isDialogOpen === 'undefined' || !isDialogOpen) && (!Navigation.isCurrent || !Navigation.isCurrent(Views.AppsNav))) Navigation.change(Views.Apps);
       return true;
     }, function() { return false; });
   }

@@ -42,6 +42,7 @@ async function favorites() {
   lib.focusNav(0,'libraryFavorite');
   grid.scrollLeft = 120;
   f.suspend();
+  grid.scrollLeft = 0;
   await f.open();
   assert.equal(grid.children.length,2);
   assert.equal(grid.scrollLeft,120);

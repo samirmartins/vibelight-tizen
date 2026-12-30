@@ -11,8 +11,13 @@ const c=loadIndexApp({console:{error(){}},Promise,isInGame:false,isDialogOpen:fa
   pairingDialog(h,ok,bad){pairSuccess=ok;pairFailure=bad;}});
 const flush=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
 (async()=>{
+  let changes=0;
+  c.Views.AppsNav={};
+  c.Navigation.isCurrent=view=>view===c.Views.AppsNav;
+  c.Navigation.change=()=>changes++;
   next=deferred();c.hostChosen(host);c.hostChosen(host);assert.strictEqual(opens,1);
   next.resolve();await flush();assert.strictEqual(c.hostOpenRequest,null);
+  assert.equal(changes,0,'a late refresh must preserve the selected library section');
   next=deferred();c.hostChosen(host);next.reject(Error('failure'));await flush();assert.strictEqual(c.hostOpenRequest,null);
   c.showApps=()=>{throw Error('sync failure');};c.hostChosen(host);assert.strictEqual(c.hostOpenRequest,null);
   c.showApps=()=>{opens++;return next.promise;};
