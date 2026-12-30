@@ -82,6 +82,11 @@ console.log('navigation_addhost_test: Down on Add PC buttons stays put in both a
   for(let i=1;i<=4;i++) remote(13);
   remote(13,true);
   assert(!f.log.includes('click:continueAddHost'));
+  f.views.AddHostDialog.enter(true);
+  assert(!f.el('continueAddHost').classList.contains('hovered'), 'clear the previous button on retry');
+  assert(f.el('ipAddressField1').classList.contains('hovered'));
+  const css=require('fs').readFileSync(__dirname+'/static/css/style.css','utf8');
+  assert.match(css,/\.ip-address-select-field\.hovered\s*~\s*#octetHelp\s*\{\s*display: block/, 'show hints with delegated focus');
   nav.pop(); nav.push(f.views.AddHostDialog);
   assert.equal(nav.current().view.current(),'ipAddressField1');
   nav.pop();

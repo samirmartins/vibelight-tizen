@@ -928,6 +928,7 @@ body {
     }
 }
 #octetHelp { display: none; margin: 12px 0 0; color: #dae4f1; }
-#ipAddressSelectFields:focus-within #octetHelp { display: block; }
+#ipAddressSelectFields:focus-within #octetHelp,
+.ip-address-select-field.hovered ~ #octetHelp { display: block; }
 .pair-pin { display: block; text-align: center; font-size: 56px; letter-spacing: 0.18em; line-height: 1.5; }
 #discoveryStatus { position: absolute; top: 12px; left: 0; width: 100%; font-size: 17px; text-align: center; color: white; }

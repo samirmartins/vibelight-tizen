@@ -652,7 +652,10 @@ const Views = {
     },
     enter: function(opening) {
       this.digits = '';
-      if (opening) this.view.reset();
+      if (opening) {
+        if (this.view.current()) unmark(this.view.current());
+        this.view.reset();
+      }
       mark(this.view.current());
       setTimeout(() => { if (Navigation.isCurrent(this)) focusElement(this.view.current()); }, 100);
     },
