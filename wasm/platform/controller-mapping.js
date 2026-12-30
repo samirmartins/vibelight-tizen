@@ -108,6 +108,8 @@ var ControllerMapping = (function() {
     };
     if (!plans.xbox.sources.length && !plans.playstation.sources.length &&
         !plans.nintendo.sources.length) return legacy;
+    // Slots are mapped sequentially. Reuse one analog/digital pair per button.
+    var scratch = new Int32Array(_gpButtonCount * 2);
     return function(pads) {
       legacy(pads);
       var words = _gpNextWords, stride = _gpStride >> 2;
@@ -125,7 +127,6 @@ var ControllerMapping = (function() {
           if (mask === ((1<<8)|(1<<9)|(1<<4)|(1<<5)) ||
               mask === ((1<<8)|(1<<4)|(1<<5)|(1<<2))) continue;
         }
-        var scratch = new Int32Array(item.sources.length * 2);
         for (var j=0; j<item.sources.length; j++) {
           scratch[j*2] = words[analog+item.sources[j]];
           scratch[j*2+1] = words[digital+item.sources[j]];
