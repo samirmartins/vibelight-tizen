@@ -9,25 +9,35 @@ that reason: the two lines are separate and should never be read as one.
 
 ## v5.0.2
 
-- Unified Normal WGT (WASM + WebRTC v0.1.2 ES2018), parallel discovery, dual-sync pairing, 1-card Hosts and Library connection badge.
-- Centered TV launcher icon (res/icon.png) and updated bundled guide QR to https://vibelight.samirmartins.com.br/.
-- `VibeLight-v5.0.2-samirmartins.wgt` — update the Normal TV app for PC streaming over WASM or WebRTC.
-- WebRTC diagnosis shows video buffering and PC processing statistics. The PC gateway remains available as source.
-- The TV app no longer stays on "Loading VibeLight..." when the TV refuses to report its model code (the Samsung TV emulator does).
-- When the host refuses to start a WebRTC stream, the TV now says why instead of silently returning to the library.
-- "Forget this host" returns the focus to the first card instead of leaving the remote on a card that no longer exists.
-- Linux gateway: Wake-on-LAN no longer stays "Not ready" when Sunshine runs on the same PC; the network card's MAC is found, and container or tunnel adapters are ignored.
-- Portuguese and Spanish for the messages that were still in English: Sunshine answers in the gateway window, its startup error box on Windows, and the errors the gateway sends to the TV. The no-network notice now fits the address field.
-- Gateway window: the settings texts and messages that stayed in English are translated, and theme names follow the chosen language.
-- Gateway window: the "Gateway running" chip is centred above Exit (Windows and Linux).
-- "Quit Running App" works on WebRTC hosts; it only answered that the running game could not be identified.
-- After pairing a WebRTC host, the selection moves to its new card and stays visible (no card showed the focus).
-- Corrected WebRTC video visibility, older-browser initialization, common controller settings, Smart Hub lifecycle, keyboard/mouse and stream-menu routing.
-- Made the transport selector navigable in all four layouts; restored paired WebRTC libraries after leaving them and released stale gateway connections.
-- Added progressive, bounded discovery and explicit PC identity association, without merging hosts solely by IP.
-- Bounded thumbnail retention and prioritized the viewport without reducing cover dimensions or hero quality.
-- Restored locked Windows source builds, verified Linux AppImage dependencies, consolidated duplicate diagnostic and bitrate sources and added explicit acceptance gates.
+### New features
 
+- Added WebRTC streaming for PCs alongside the default WASM transport, with automatic discovery, unified host cards and transport switching.
+- Added game search, alphabetical navigation and per-PC hidden games.
+- Added a navigable library action bar with controller-specific shortcuts for favorites and game profiles.
+- Added a stream settings summary for the selected game and contextual Play, Resume and Wake and Play actions.
+- Added per-PC restoration of library filters, selection, focus and scroll position.
+
+### Performance and usability
+
+- Improved D-pad and analog stick responsiveness across all four library layouts.
+- Optimized cover caching, preloading and memory usage, avoiding unnecessary decoding during rapid navigation.
+- Reduced redundant rendering, storage writes and catalog rebuilds.
+- Improved pairing with numeric IPv4 entry, clearer PIN instructions, discovery progress and cancellable connection attempts.
+- Improved focus visibility, contrast and navigation consistency across themes.
+
+### Fixes and compatibility
+
+- Fixed library restoration after streaming, Smart Hub suspension and network reconnection.
+- Fixed overlapping interface elements, misplaced focus and settings navigation issues.
+- Fixed startup failures on TVs that restrict access to model information.
+- Extended WebRTC diagnostics, controller support and localized error messages.
+- Preserved the v5.0.1 WASM gameplay pipeline unchanged.
+
+### Important installation change
+
+- Adopted a dedicated VibeLight application identity. Users upgrading from earlier releases must pair their PCs again and reconfigure preferences.
+
+`VibeLight-v5.0.2-samirmartins.wgt`
 
 ## v5.0.1
 
