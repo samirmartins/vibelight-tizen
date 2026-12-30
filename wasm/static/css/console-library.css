@@ -21,7 +21,7 @@
 #libraryRefresh { margin-left: auto; }
 #libraryEmpty { color: #c4ccdb; padding: 22px 0; font-size: 22px; }
 .console-library #game-grid { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 22px; margin: 0 4vw 36px; width: auto; padding: 0; }
-.console-library .console-card { position: relative; display: flex; flex-direction: column; min-width: 0; width: 100%; height: auto; margin: 0; padding: 0; overflow: hidden; border: 2px solid #465169; border-radius: 10px; background: #222b3b; color: #fff; box-shadow: none; cursor: pointer; text-align: left; font-family: inherit; }
+.console-library .console-card { scroll-margin-bottom: 8vh; position: relative; display: flex; flex-direction: column; min-width: 0; width: 100%; height: auto; margin: 0; padding: 0; overflow: hidden; border: 2px solid #465169; border-radius: 10px; background: #222b3b; color: #fff; box-shadow: none; cursor: pointer; text-align: left; font-family: inherit; }
 .console-library .console-card img { position: static; display: block; width: 100%; height: 16vw; max-height: 330px; object-fit: cover; opacity: 1; border-radius: 0; animation: none; }
 .console-card-title { display: block; padding: 14px 12px; font-size: 19px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .console-card-badge { position: absolute; top: 10px; right: 10px; background: #142636; color: #fff; padding: 4px 8px; border-radius: 5px; font-size: 17px; }
@@ -56,7 +56,6 @@ html[data-library-layout="showcase-rail"] .console-library #libraryEmpty { order
   html[data-library-layout="showcase-rail"] .console-library .console-hero { min-height: 0; margin: 4px 4vw 10px; padding: 12px 24px; gap: 20px; }
   html[data-library-layout="showcase-rail"] .console-library .console-hero-art:not([hidden]) { height: 208px; width: 156px; }
 }
-html[data-library-layout="grid-classic"] .console-library .console-card { scroll-margin-bottom: 8vh; }
 
 /* Emerald: dashboard-tiles (2-panel split console dashboard: locked viewport with internal #game-grid scroll so header, sidebar and filters stay fixed). */
 html[data-library-layout="dashboard-tiles"] body.console-library { height: 100vh; overflow: hidden; }
