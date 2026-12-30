@@ -95,6 +95,27 @@ async function test() {
         assert.deepEqual(counts,{moves:[120,0],toBar:1,back:1,selected:'game-container-1'});
       }
     }
+    const refresh = await page.evaluate(async () => {
+      const grid = document.getElementById('game-grid');
+      ConsoleLibrary.select(2);
+      ConsoleLibrary.focusCards();
+      await new Promise(resolve=>setTimeout(resolve,350));
+      const card = document.activeElement;
+      const changes = [];
+      const mutations = new MutationObserver(batch=>changes.push(...batch));
+      mutations.observe(grid,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-label','src']});
+      document.getElementById('libraryRefresh').click();
+      await new Promise(resolve=>setTimeout(resolve,160));
+      const rewrites = changes.length;
+      changes.length = 0;
+      api.getAppListWithCacheFlush = async()=>api._memCachedApplist.concat({id:501,title:'Game 501'});
+      document.getElementById('libraryRefresh').click();
+      await new Promise(resolve=>setTimeout(resolve,160));
+      mutations.disconnect();
+      return [rewrites,grid.children.length,document.activeElement === card,
+        changes.reduce((count,record)=>count+record.removedNodes.length,0)];
+    });
+    assert.deepEqual(refresh,[0,501,true,0],'metadata refresh and one insertion keep existing cards intact');
     assert.deepEqual(errors,[]);
   } finally {await browser.close();}
 }

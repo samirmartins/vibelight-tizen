@@ -748,13 +748,18 @@ var ConsoleLibrary = (function() {
     var r = record(), items = list(), grid = el('game-grid'), token = epoch, fragment = document.createDocumentFragment();
     if (renderedHost !== host) dropThumbs(); // another PC: its covers never reuse this one's thumbnails
     prepareCovers();
-    var previous = new Map(), cards = [];
+    var previous = new Map(), cards = [], favorites = new Set(r.favorites);
     if (renderedHost === host) {
       Array.from(grid.children).forEach(function(card) { previous.set(Number(card.dataset.appId), card); });
     }
     if (!items.some(function(app) { return app.id === selected; })) selected = items.length ? items[0].id : 0;
     items.forEach(function(app) {
       var card = previous.get(app.id), image, label, badge;
+      var badgeText = host.online && Number(host.currentGame) === app.id ? 'Resume' : favorites.has(app.id) ? '★' : '';
+      if (card && card._mlLabel === app.title && card._mlBadge === badgeText) {
+        cards.push(card);
+        return;
+      }
       if (!card) {
         card = document.createElement('button');
         card.type = 'button'; card.id = 'game-container-' + app.id;
@@ -776,9 +781,9 @@ var ConsoleLibrary = (function() {
         card._mlLabel = app.title;
       }
       if (label.textContent !== app.title) label.textContent = app.title;
-      var badgeText = host.online && Number(host.currentGame) === app.id ? 'Resume' : r.favorites.indexOf(app.id) !== -1 ? '★' : '';
+      card._mlBadge = badgeText;
       if (badge.textContent !== badgeText) badge.textContent = badgeText;
-      if (card._mlCoverTitle !== app.title) {
+      if (!previous.has(app.id) || (card._mlCoverTitle && card._mlCoverTitle !== app.title)) {
         dropThumb(app.id);
         card._mlFullCover = null;
         card._mlCoverTitle = null;
@@ -788,7 +793,14 @@ var ConsoleLibrary = (function() {
     });
     // Status-only refreshes retain the exact cards/images and their decoding.
     var unchanged = grid.children.length === cards.length && cards.every(function(card, index) { return grid.children[index] === card; });
-    if (!unchanged) {
+    if (!unchanged && previous.size && grid.insertBefore) {
+      var keep = new Set(cards), focused = document.activeElement;
+      previous.forEach(function(card) { if (!keep.has(card)) grid.removeChild(card); });
+      cards.forEach(function(card,i) {
+        if (grid.children[i] !== card) grid.insertBefore(card,grid.children[i] || null);
+      });
+      if (keep.has(focused) && document.activeElement !== focused) focused.focus({preventScroll:true});
+    } else if (!unchanged) {
       cards.forEach(function(card) { fragment.appendChild(card); });
       grid.textContent = ''; grid.appendChild(fragment);
     }
@@ -1118,8 +1130,10 @@ var ConsoleLibrary = (function() {
       grid.removeChild(card);
       dropThumb(Number(card.dataset.appId));
     } else {
-      if (Number(host.currentGame) !== selected || !host.online)
-        card.querySelector('.console-card-badge').textContent = at === -1 ? '★' : '';
+      if (Number(host.currentGame) !== selected || !host.online) {
+        card._mlBadge = at === -1 ? '★' : '';
+        card.querySelector('.console-card-badge').textContent = card._mlBadge;
+      }
       if (index !== target) grid.insertBefore(card, cardsInOrder[target > index ? target + 1 : target] || null);
     }
     indexCards(cards, items);
