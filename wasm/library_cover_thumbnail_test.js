@@ -75,7 +75,7 @@ const img = (f, id) => f.card(id).querySelector('img').src;
   // A large library initially loads only the viewport and adjacent row; scrolling automatically loads the new cards.
   const scrolling = fixture(100);
   const st = withThumbnails(scrolling, () => [600, 900], 1920, {blobSize: 4 * 1024 * 1024});
-  let top = 0;
+  let top = 0, measured = 0;
   scrolling.c.innerHeight = 800;
   const grid = scrolling.node('game-grid');
   grid.getBoundingClientRect = () => ({left: 0, top: 0, right: 1920, bottom: 800, width: 1920, height: 800});
@@ -83,6 +83,7 @@ const img = (f, id) => f.card(id).querySelector('img').src;
   scrolling.c.document.createElement = tag => {
     const card = make(tag);
     if (tag === 'button') card.getBoundingClientRect = () => {
+      measured++;
       const index = Number(card.dataset.appId) - 1, y = Math.floor(index / 4) * 400 - top;
       return {left: (index % 4) * 400, top: y, right: (index % 4) * 400 + 400, bottom: y + 400, width: 400, height: 400};
     };
@@ -101,7 +102,9 @@ const img = (f, id) => f.card(id).querySelector('img').src;
   assert(!scrolling.calls.some(c => c.appId > 16), 'far offscreen art is not fetched');
   assert(st.made.filter(m => !st.revoked.includes(m.url)).reduce((n, m) => n + m.blob.size, 0) <= 32 * 1024 * 1024,
     'retained thumbnail blobs never exceed 32 MiB');
+  measured = 0;
   top = 8000; listeners.scroll(); await stepTimers();
+  assert(measured < 40, "scroll only measures the viewport, buffer and binary search probes");
   assert(scrolling.calls.some(c => c.appId === 81), 'scrolling alone loads the new viewport');
   scrolling.c.ConsoleLibrary.select(81); await stepTimers();
   assert(scrolling.calls.some(c => c.appId === 81), 'newly selected and scrolled art loads without manual refresh');

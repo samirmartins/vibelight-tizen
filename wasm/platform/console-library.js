@@ -704,30 +704,41 @@ var ConsoleLibrary = (function() {
     var frame = geometry && grid.getBoundingClientRect();
     var left = frame ? Math.max(0, frame.left) : 0, right = frame ? Math.min(window.innerWidth, frame.right) : 0;
     var top = frame ? Math.max(0, frame.top) : 0, bottom = frame ? Math.min(window.innerHeight, frame.bottom) : 0;
-    cards.forEach(function(card) {
-      var appId = Number(card.dataset.appId);
-      if (appId === selected) { wanted.set(appId, 0); return; }
+    // All four layouts advance monotonically along the scrolling axis.
+    var rail = isHorizontalLayout(), low = 0, high = cards.length;
+    if (geometry && frame.width && frame.height) {
+      while (low < high) {
+        var mid = (low + high) >> 1;
+        var rect = cards[mid].getBoundingClientRect();
+        if (rail ? rect.right + rect.width < left : rect.bottom + rect.height < top) low = mid + 1;
+        else high = mid;
+      }
+    }
+    if (positions.has(selected)) wanted.set(selected, 0);
+    for (var index = low; index < cards.length; index++) {
+      var card = cards[index], appId = Number(card.dataset.appId);
+      if (appId === selected) continue;
       var r = geometry && card.getBoundingClientRect && card.getBoundingClientRect();
-      if (!r || !r.width || !r.height) { wanted.set(appId, 1); return; }
+      if (!r || !r.width || !r.height) { wanted.set(appId, 1); continue; }
+      if (rail ? r.left - r.width > right : r.top - r.height > bottom) break;
       var dx = Math.max(left - r.right, r.left - right, 0);
       var dy = Math.max(top - r.bottom, r.top - bottom, 0);
       if (r.right > left && r.left < right && r.bottom > top && r.top < bottom) wanted.set(appId, 1);
       else if (dx <= r.width && dy <= r.height) wanted.set(appId, 2);
-    });
+    }
     return wanted;
   }
   function planCovers(waitForBatch) {
     var run = coverRun;
     if (!run || !valid(run.token) || !run.scope.active) return Promise.resolve();
-    var cards = Array.from(el('game-grid').children), wanted = coverPriorities(cards);
+    var wanted = coverPriorities(cardsInOrder);
+    var previous = coverWanted || positions;
     coverWanted = wanted;
-    // Avoid retaining original data URLs or decoded images for an unbounded offscreen library.
-    cards.forEach(function(card) {
-      var appId = Number(card.dataset.appId);
+    previous.forEach(function(priority, appId) {
       if (!wanted.has(appId)) { dropThumb(appId, true); run.attempted.delete(appId); }
     });
     thumbs.forEach(function(entry, appId) { if (!wanted.has(appId)) dropThumb(appId); });
-    var remaining = run.items.filter(function(app) { return wanted.has(app.id); });
+    var remaining = Array.from(wanted.keys(), function(appId) { return byId.get(appId); });
     remaining.sort(function(a, b) { return wanted.get(a.id) - wanted.get(b.id); });
     run.queue = [];
     remaining.forEach(function(app) {
