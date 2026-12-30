@@ -49,30 +49,51 @@ async function test() {
       Navigation.switch();
       await document.fonts.ready;
     });
-    for (const layout of ['dashboard-tiles','grid-classic','showcase-rail','carousel']) {
-      const counts = await page.evaluate(async mode => {
-        VibeLightThemes.chooseLayout(mode);
-        ConsoleLibrary.select(1); ConsoleLibrary.focusCards();
-        await new Promise(resolve=>requestAnimationFrame(resolve));
-        const focus = HTMLElement.prototype.focus, scroll = Element.prototype.scrollIntoView;
-        let calls=0, scrolls=0;
-        HTMLElement.prototype.focus = function(...args){calls++;return focus.apply(this,args);};
-        Element.prototype.scrollIntoView = function(...args){scrolls++;return scroll.apply(this,args);};
-        try {
-          for(let i=0;i<60;i++){Navigation.right(); Navigation.left();}
-          const moves = [calls,scrolls];
-          calls=scrolls=0;
-          Navigation.up();
-          const toBar=calls;
-          calls=scrolls=0;
-          Navigation.down();
-          return {moves,toBar,back:calls,selected:document.activeElement.id};
-        } finally {
-          HTMLElement.prototype.focus=focus; Element.prototype.scrollIntoView=scroll;
-        }
-      },layout);
-      console.log(layout,counts);
-      assert.deepEqual(counts,{moves:[120,0],toBar:1,back:1,selected:'game-container-1'});
+    for (const width of [1280,1920]) {
+      await page.setViewportSize({width,height:width*9/16});
+      for (const layout of ['dashboard-tiles','grid-classic','showcase-rail','carousel']) {
+        const counts = await page.evaluate(async mode => {
+          VibeLightThemes.chooseLayout(mode);
+          ConsoleLibrary.select(1); ConsoleLibrary.focusCards();
+          await new Promise(resolve=>requestAnimationFrame(resolve));
+          const focus = HTMLElement.prototype.focus, scroll = Element.prototype.scrollIntoView;
+          let calls=0, scrolls=0;
+          HTMLElement.prototype.focus = function(...args){calls++;return focus.apply(this,args);};
+          Element.prototype.scrollIntoView = function(...args){scrolls++;return scroll.apply(this,args);};
+          try {
+            for(let i=0;i<60;i++){Navigation.right(); Navigation.left();}
+            const moves = [calls,scrolls];
+            calls=scrolls=0;
+            Navigation.up();
+            const toBar=calls;
+            calls=scrolls=0;
+            Navigation.down();
+            return {moves,toBar,back:calls,selected:document.activeElement.id};
+          } finally {
+            HTMLElement.prototype.focus=focus; Element.prototype.scrollIntoView=scroll;
+          }
+        },layout);
+        const clipped = await page.evaluate(mode => {
+          const hidden = [];
+          const vertical = mode === 'grid-classic' || mode === 'dashboard-tiles';
+          const path = vertical ? ['down','up'] : ['right','left'];
+          for (const step of path) {
+            for (let i=0;i<12;i++) {
+              Navigation[step]();
+              const card = document.activeElement;
+              const box = card.getBoundingClientRect();
+              const top = document.getElementById('main-header').getBoundingClientRect().bottom;
+              const bottom = document.getElementById('libraryHints').getBoundingClientRect().top;
+              if (box.top < top-1 || box.bottom > bottom+1 || box.left < -1 || box.right > innerWidth+1)
+                hidden.push([card.id,Math.round(box.top),Math.round(box.bottom),Math.round(top),Math.round(bottom)]);
+            }
+          }
+          return hidden;
+        },layout);
+        assert.deepEqual(clipped,[],layout+' must keep the selection clear of the header and footer');
+        console.log(layout,counts);
+        assert.deepEqual(counts,{moves:[120,0],toBar:1,back:1,selected:'game-container-1'});
+      }
     }
     assert.deepEqual(errors,[]);
   } finally {await browser.close();}

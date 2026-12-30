@@ -338,7 +338,6 @@ var ConsoleLibrary = (function() {
     syncGridDisplay(explicitMode);
     updateSelection();
     scheduleCovers();
-    syncHeroArtNow();
     var card = el('game-container-' + selected);
     if (card && card.parentNode === el('game-grid') && typeof card.scrollIntoView === 'function') {
       card.scrollIntoView(isHorizontalLayout(explicitMode)
@@ -482,25 +481,8 @@ var ConsoleLibrary = (function() {
       else focusNav(direction === 'right' ? 1 : -1);
       return;
     }
-    var here = items.filter(function(item) { return item.name === current; })[0] || items[0];
-    var tolerance = here.h / 2, target = null;
-    function closer(item) { return !target || Math.abs(item.cx - here.cx) < Math.abs(target.cx - here.cx); }
-    if (direction === 'left' || direction === 'right') {
-      items.forEach(function(item) {
-        var d = item.cx - here.cx;
-        if (Math.abs(item.cy - here.cy) <= tolerance && (direction === 'right' ? d > 0 : d < 0) && closer(item)) target = item;
-      });
-    } else {
-      var sign = direction === 'down' ? 1 : -1, rowDistance = null;
-      items.forEach(function(item) {
-        var dy = (item.cy - here.cy) * sign;
-        if (dy > tolerance && (rowDistance === null || dy < rowDistance)) rowDistance = dy;
-      });
-      if (rowDistance === null) { if (direction === 'down' && !isHorizontalLayout() && hasCards) Navigation.change(Views.Apps); return; }
-      items.forEach(function(item) {
-        if (Math.abs((item.cy - here.cy) * sign - rowDistance) <= tolerance && closer(item)) target = item;
-      });
-    }
+    var target = LibraryGeometry.nearest(items, current, direction);
+    if (!target && direction === 'down' && !isHorizontalLayout() && hasCards) return returnToCards();
     if (target) focusNav(0, target.name);
   }
   // The bar and the remote's view follow the control that really got the focus, by pointer or by code:
@@ -1055,24 +1037,7 @@ var ConsoleLibrary = (function() {
     if (typeof card.focus === 'function' && typeof card.scrollIntoView === 'function') {
       try { card.focus({preventScroll:true}); } catch (e) { focusElement(card); }
     } else focusElement(card);
-    if (typeof card.scrollIntoView === 'function') {
-      // Focus has already flushed the layout. Read only the target and its clipping frame.
-      if (card.getBoundingClientRect && grid.getBoundingClientRect && window.innerHeight) {
-        var box = card.getBoundingClientRect(), frame = grid.getBoundingClientRect();
-        var header = layoutMode() === 'grid-classic' && el('main-header');
-        var top = header && header.getBoundingClientRect ? header.getBoundingClientRect().bottom : 0;
-        if (box.width && box.height && box.left >= Math.max(0, frame.left) &&
-            box.right <= Math.min(window.innerWidth, frame.right) && box.top >= Math.max(top, frame.top) &&
-            box.bottom <= Math.min(window.innerHeight * 0.92, frame.bottom)) return;
-      }
-      if (isHorizontalLayout()) {
-        if (!(typeof grid.clientWidth === 'number' && grid.clientWidth > 0 && typeof grid.scrollWidth === 'number' && grid.scrollWidth <= grid.clientWidth)) {
-          card.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'auto' });
-        }
-      } else {
-        card.scrollIntoView({ block: 'nearest', behavior: 'auto' });
-      }
-    }
+    LibraryGeometry.reveal(card, grid, layoutMode());
   }
   function canWrapHorizontal(grid, count) {
     if (count <= 1 || !grid) return false;
