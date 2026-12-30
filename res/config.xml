@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="https://vibelight.samirmartins.com.br/tizen" version="5.0.2" viewmodes="fullscreen">
+<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="https://vibelight.samirmartins.com.br/tizen" version="5.0.3" viewmodes="fullscreen">
     <access origin="*"></access>
     <tizen:application id="VibeLightT.VibeLight" package="VibeLightT" required_version="5.5" launch_mode="caller"/>
     <content src="index.html"/>
