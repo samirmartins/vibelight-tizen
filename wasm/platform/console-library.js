@@ -134,7 +134,7 @@ var ConsoleLibrary = (function() {
   // enters the screen decodes far fewer pixels. Boxes (index CSS): Split card 20% of the viewport wide, Grid card up
   // to 16% of it (max 330 px) tall, Carousel 276 px square. The big cover keeps the original.
   var thumbs = new Map(), thumbBytes = 0, maxThumbBytes = 32 * 1024 * 1024;
-  var coverRun = null, coverTimer = 0, coverWanted = null;
+  var coverRun = null, prefetchTimer = 0, coverTimer = 0, coverWanted = null;
   var placeholderCover = 'static/res/placeholder_error.svg';
   function clearCardCover(card) {
     if (!card || !card._mlCoverTitle) return;
@@ -713,6 +713,10 @@ var ConsoleLibrary = (function() {
   function select(appId, deferArt) {
     if (!active || isInGame || !id(appId) || id(appId) === selected) return;
     selected = id(appId); record().focus = selected; queueFocus(); updateSelection(!!deferArt, true);
+    if (deferArt && coverRun && typeof el('game-grid').getBoundingClientRect === 'function') {
+      clearTimeout(prefetchTimer);
+      prefetchTimer = setTimeout(function() { prefetchTimer = 0; planCovers(); }, 160);
+    }
     // A loaded card needs no cover work on focus alone. Scrolling triggers its own coalesced update.
     if (!selectedCard || !selectedCard._mlCoverTitle) scheduleCovers();
   }
@@ -793,6 +797,7 @@ var ConsoleLibrary = (function() {
     return planCovers(true);
   }
   function stopCoverRun(keepDecodes) {
+    clearTimeout(prefetchTimer); prefetchTimer = 0;
     clearTimeout(coverTimer); coverTimer = 0;
     if (coverScope) coverScope.cancel();
     coverScope = null; coverRun = null; coverWanted = null;
@@ -846,6 +851,7 @@ var ConsoleLibrary = (function() {
     remaining.forEach(function(app) {
       var card = el('game-container-' + app.id);
       if (!card || run.inFlight.has(app.id)) return;
+      if (prefetchTimer && wanted.get(app.id) === 2) return;
       // A prefetched card evicted for budget can become visible: retry at the higher priority.
       if (run.attempted.has(app.id) && (card._mlCoverTitle === app.title || run.attempted.get(app.id) <= wanted.get(app.id))) return;
       if (card._mlCoverTitle !== app.title) {

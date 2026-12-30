@@ -43,3 +43,29 @@ check((f, lib) => {
   focus({target:f.card(1)});
   assert.equal(reads, 0);
 })();
+(async () => {
+  const f = fixture(10), lib = f.c.ConsoleLibrary;
+  f.c.innerHeight = f.c.innerWidth = 100;
+  let first = 1;
+  const rect = top => ({left:0,right:100,width:100,height:100,top,bottom:top+100});
+  f.node('game-grid').getBoundingClientRect = () => rect(0);
+  const create = f.c.document.createElement;
+  f.c.document.createElement = tag => {
+    const card = create(tag);
+    card.getBoundingClientRect = () => rect((card.dataset.appId-first)*100);
+    return card;
+  };
+  await f.open();
+  f.calls.length = 0;
+  first = 6;
+  lib.select(6,true);
+  const fire = ms => {
+    const entry = [...f.timers].find(([,t])=>t.ms===ms);
+    assert(entry); f.timers.delete(entry[0]); entry[1].fn();
+  };
+  fire(50); await f.flush();
+  assert(f.calls.some(call => call.appId === 6));
+  assert(!f.calls.some(call => call.appId === 7));
+  fire(160); await f.flush();
+  assert(f.calls.some(call => call.appId === 7));
+})();
