@@ -795,6 +795,7 @@ var ConsoleLibrary = (function() {
     var unchanged = grid.children.length === cards.length && cards.every(function(card, index) { return grid.children[index] === card; });
     if (!unchanged && previous.size && grid.insertBefore) {
       var keep = new Set(cards), focused = document.activeElement;
+      var lostCard = focused && focused === selectedCard && !keep.has(focused);
       previous.forEach(function(card) { if (!keep.has(card)) grid.removeChild(card); });
       cards.forEach(function(card,i) {
         if (grid.children[i] !== card) grid.insertBefore(card,grid.children[i] || null);
@@ -812,6 +813,7 @@ var ConsoleLibrary = (function() {
       el('library'+name).setAttribute('aria-pressed', filter === name.toLowerCase());
     });
     updateSelection();
+    if (lostCard && viewIs(Views.Apps) && !isDialogOpen) focusCards();
     // Two covers at a time, in viewport order. Subsequent scrolling reuses the same menu scope.
     stopCoverRun(true);
     coverScope = createMenuRequestScope();
@@ -1050,7 +1052,11 @@ var ConsoleLibrary = (function() {
     actionHint();
     var grid = el('game-grid');
     var card = cardsInOrder[positions.get(selected)];
-    if (!card) { changeSection(Views.AppsNav); focusNav(0); return; }
+    if (!card) {
+      changeSection(Views.AppsNav);
+      focusNav(0, 'library' + filter.charAt(0).toUpperCase() + filter.slice(1));
+      return;
+    }
     if (typeof card.focus === 'function' && typeof card.scrollIntoView === 'function') {
       try { card.focus({preventScroll:true}); } catch (e) { focusElement(card); }
     } else focusElement(card);

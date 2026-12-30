@@ -40,7 +40,6 @@ var LibraryNavigation = (function() {
   function filterStep(delta) {
     if (isDialogOpen || isInGame || typeof ConsoleLibrary === 'undefined' || !ConsoleLibrary.visible()) return;
     if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
-    showAppsView();
     var names = ['All', 'Favorites', 'Recent'], current = 0;
     for (var i = 0; i < names.length; i++) {
       var pressed = document.getElementById('library' + names[i]);
@@ -48,7 +47,10 @@ var LibraryNavigation = (function() {
           pressed.getAttribute('aria-pressed') === 'true') current = i;
     }
     var target = document.getElementById('library' + names[(current + delta + names.length) % names.length]);
-    if (target && typeof target.click === 'function') target.click();
+    if (target && typeof target.click === 'function') {
+      target.click();
+      showAppsView();
+    }
   }
   function pageStep(delta) {
     if (isDialogOpen || isInGame || typeof ConsoleLibrary === 'undefined' || !ConsoleLibrary.visible()) return;

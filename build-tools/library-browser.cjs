@@ -116,6 +116,21 @@ async function test() {
         changes.reduce((count,record)=>count+record.removedNodes.length,0)];
     });
     assert.deepEqual(refresh,[0,501,true,0],'metadata refresh and one insertion keep existing cards intact');
+    const focus = await page.evaluate(async () => {
+      ConsoleLibrary.select(1);
+      ConsoleLibrary.favorite();
+      ConsoleLibrary.select(2);
+      ConsoleLibrary.focusCards();
+      const selected = [];
+      for (const index of [5,5,5,4]) {
+        for (const pressed of [true,false]) window.dispatchEvent(new CustomEvent('gamepadinputchanged',
+          {detail:{padIndex:0,changes:[{type:'button',index,pressed}]}}));
+        selected.push(document.activeElement.id);
+        await new Promise(resolve=>setTimeout(resolve,90));
+      }
+      return selected;
+    });
+    assert.deepEqual(focus,['game-container-1','libraryRecent','game-container-1','libraryRecent']);
     assert.deepEqual(errors,[]);
   } finally {await browser.close();}
 }
