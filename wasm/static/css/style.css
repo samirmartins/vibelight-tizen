@@ -929,3 +929,4 @@ body {
 }
 #octetHelp { display: none; margin: 12px 0 0; color: #dae4f1; }
 #ipAddressSelectFields:focus-within #octetHelp { display: block; }
+.pair-pin { display: block; text-align: center; font-size: 56px; letter-spacing: 0.18em; line-height: 1.5; }

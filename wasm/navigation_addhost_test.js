@@ -93,3 +93,14 @@ console.log('navigation_addhost_test: Down on Add PC buttons stays put in both a
   f.el('dualPairContinue').focus(); remote(13);
   assert.equal(f.log.at(-1),'click:dualPairContinue');
 }
+
+{
+  const f = load({});
+  const dialog = f.views.PairingDialog;
+  dialog.enter(true);
+  dialog.left();
+  assert.equal(dialog.view.current(), 'pairOptions');
+  dialog.right();
+  assert.equal(dialog.view.current(), 'cancelPairing');
+  assert.match(require('fs').readFileSync('wasm/static/css/webrtc-ui.css','utf8'), /\.pairing-fingerprint .*repeat\(4,/);
+}

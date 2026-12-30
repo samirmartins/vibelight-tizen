@@ -592,14 +592,11 @@
     <dialog id="pairingDialog" class="mdl-dialog">
       <h3 id="pairingDialogTitle" class="mdl-dialog__title">Pairing</h3>
       <div class="mdl-dialog__content">
-        <p id="pairingDialogText">
-          Please enter the following PIN on the target PC: XXXX<br><br>
-          If your host PC is running Sunshine (all GPUs), navigate to the Sunshine Web UI to enter the PIN.<br><br>
-          Alternatively, if your host PC has NVIDIA GameStream (NVIDIA-only), navigate to the GeForce Experience to enter the PIN.<br><br>
-          This dialog will close once the pairing is complete.
-        </p>
+        <p id="pairingDialogText"></p>
+        <p id="pairExtra" hidden>For NVIDIA GameStream, enter the PIN in GeForce Experience.</p>
       </div>
       <div class="mdl-dialog__actions">
+        <button type="button" id="pairOptions" class="mdl-button" aria-expanded="false" aria-controls="pairExtra">More options</button>
         <button type="button" id="cancelPairing" class="mdl-button mdl-js-button mdl-button--raised mdl-button--colored mdl-js-ripple-effect">Cancel</button>
       </div>
     </dialog>

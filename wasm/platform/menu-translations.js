@@ -1,5 +1,9 @@
 // Bundled English, Brazilian Portuguese and Spanish menu text.
 var MenuTranslations = [
+  ["Enter this PIN in the VibeShine or Sunshine web interface on your PC.", "Digite este PIN na interface web do VibeShine ou Sunshine no PC.", "Introduce este PIN en la interfaz web de VibeShine o Sunshine en tu PC."],
+  ["More options", "Mais opções", "Más opciones"],
+  ["For NVIDIA GameStream, enter the PIN in GeForce Experience.", "Para NVIDIA GameStream, digite o PIN no GeForce Experience.", "Para NVIDIA GameStream, introduce el PIN en GeForce Experience."],
+
   ["Checking address…", "Verificando endereço…", "Verificando dirección…"],
   ["↑↓ Change value · ←→ Move · OK Next · 0–9 Type digits", "↑↓ Altera o valor · ←→ Muda de campo · OK Avança · 0–9 Digitar", "↑↓ Cambiar valor · ←→ Mover · OK Avanzar · 0–9 Escribir"],
 

@@ -663,17 +663,16 @@ const Views = {
   },
   PairingDialog: {
     view: new ListView(() => [
-      'cancelPairing'
+      'cancelPairing', 'pairOptions'
     ]),
-    // One button: Up and Down keep it focused.
     up: function() {
-      focusElement('cancelPairing');
+      this.view.reset(); focusElement('cancelPairing');
     },
     down: function() {
-      focusElement('cancelPairing');
+      this.view.reset(); focusElement('cancelPairing');
     },
-    left: function() {},
-    right: function() {},
+    left: function() { this.view.next(); focusElement(this.view.current()); },
+    right: function() { this.view.prev(); focusElement(this.view.current()); },
     accept: function() {
       clickElement(this.view.current());
     },
@@ -685,6 +684,7 @@ const Views = {
       focusElement(this.view.current());
     },
     enter: function() {
+      this.view.reset();
       mark(this.view.current());
       setTimeout(() => { if (Navigation.isCurrent(this)) focusElement(this.view.current()); }, 100);
     },

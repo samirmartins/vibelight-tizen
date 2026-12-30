@@ -936,11 +936,17 @@ function pairingDialog(nvhttpHost, onSuccess, onFailure) {
 
     // Change the dialog text element to include the random PIN number
     $('#pairingDialogText').html(
-      'Please enter the following PIN on the target PC: ' + randomNumber + '<br><br>' +
-      'If your host PC is running VibeShine (recommended) or Sunshine (all GPUs), open the VibeShine or Sunshine web interface to enter the PIN.<br><br>' +
-      'Alternatively, if your host PC has NVIDIA GameStream (NVIDIA-only), navigate to the GeForce Experience to enter the PIN.<br><br>' +
-      'This dialog will close once the pairing is complete.'
+      'Enter this PIN in the VibeShine or Sunshine web interface on your PC.' +
+      '<b class="pair-pin">' + randomNumber + '</b>'
     );
+    const extra = document.getElementById('pairExtra');
+    const options = document.getElementById('pairOptions');
+    extra.hidden = true;
+    options.setAttribute('aria-expanded', 'false');
+    options.onclick = function() {
+      extra.hidden = !extra.hidden;
+      options.setAttribute('aria-expanded', String(!extra.hidden));
+    };
 
     // Show the dialog and push the view
     pairingOverlay.style.display = 'flex';
