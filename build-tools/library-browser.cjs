@@ -180,6 +180,33 @@ async function test() {
       },{theme,layout});
       assert.deepEqual(settings,{hidden:true,leaks:[],restored:true},theme+' isolates Settings from the library');
     }
+    for (const width of [1280,1920]) {
+      await page.setViewportSize({width,height:width*9/16});
+      const alignment = await page.evaluate(async () => {
+        showSettings();
+        handleSettingsView('aboutSettings');
+        const issues = [];
+        for (const language of ['pt-BR','en','es']) {
+          MenuI18n.choose(language);
+          await document.fonts.ready;
+          for (const id of ['navigationGuideBtn','restartAppBtn']) {
+            const button = document.getElementById(id);
+            const icon = button.querySelector('img').getBoundingClientRect();
+            const label = document.createRange();
+            label.selectNodeContents(button.firstChild);
+            const text = label.getBoundingClientRect();
+            const box = button.getBoundingClientRect();
+            if (!text.width || text.right >= icon.left || icon.right > box.right ||
+                Math.abs(icon.top + icon.height/2 - box.top - box.height/2) > 1 ||
+                Math.abs(text.top + text.height/2 - box.top - box.height/2) > 3)
+              issues.push([language,id]);
+          }
+        }
+        document.getElementById('goBackBtn').click();
+        return issues;
+      });
+      assert.deepEqual(alignment,[],'keep icons beside the centered label at '+width);
+    }
     await page.evaluate(() => {
       window.startPollingHosts = () => {};
       showHosts();
