@@ -1142,9 +1142,9 @@
       try {
         const response = greeting && greeting.address === target.host && greeting.port === target.port ? greeting : await this.network.request("probe", target);
         if (generation !== this.generation || !this.canPair()) throw new ConnectionError("pairing-cancelled");
-        if (!isHex(response.fingerprint, 64)) throw new ConnectionError("pairing-response");
+        if (response.deviceKind === "android" || !isHex(response.fingerprint, 64)) throw new ConnectionError("pairing-response");
         this.candidate = { ...target, fingerprint: response.fingerprint };
-        const details = { deviceKind: response.deviceKind === "android" ? "android" : "pc", name: typeof response.name === "string" ? response.name : null };
+        const details = { deviceKind: "pc", name: typeof response.name === "string" ? response.name : null };
         this.notify("compare-certificate", { fingerprint: response.fingerprint, ...details });
         return { ...this.candidate, ...details };
       } catch (error) {
@@ -1415,6 +1415,7 @@
     if (!value2 || !Array.isArray(value2.hosts) || value2.hosts.length > 16) throw new ConnectionError("discovery-response");
     const seen = /* @__PURE__ */ new Set(), hosts = [];
     for (const item of value2.hosts) {
+      if ((item == null ? void 0 : item.deviceKind) === "android") continue;
       if (!item || typeof item.host !== "string" || typeof item.name !== "string" || !item.name.trim() || item.name.length > 96 || /[\u0000-\u001f\u007f]/.test(item.name))
         throw new ConnectionError("discovery-response");
       let target;
@@ -1430,7 +1431,7 @@
         hosts.push({
           ...target,
           name: item.name.trim(),
-          deviceKind: item.deviceKind === "android" ? "android" : "pc",
+          deviceKind: "pc",
           fingerprint: /^[0-9a-f]{64}$/.test(item.fingerprint) ? item.fingerprint : null
         });
       }
@@ -1664,8 +1665,8 @@
                 network = this.networkFactory();
                 scan.active.set(network, target);
                 const hello = await network.request("probe", target, filter ? 6e3 : Math.min(budget, probeMs));
-                if (current() && scan.hosts.size < 16 && isHex(hello == null ? void 0 : hello.fingerprint, 64) && !scan.hosts.has(key4(target))) {
-                  const entry = { host, port, name: hello.name || "PC " + host, deviceKind: hello.deviceKind === "android" ? "android" : "pc", fingerprint: hello.fingerprint };
+                if (current() && (hello == null ? void 0 : hello.deviceKind) !== "android" && scan.hosts.size < 16 && isHex(hello == null ? void 0 : hello.fingerprint, 64) && !scan.hosts.has(key4(target))) {
+                  const entry = { host, port, name: hello.name || "PC " + host, deviceKind: "pc", fingerprint: hello.fingerprint };
                   scan.hosts.set(key4(target), entry);
                   onFound(entry);
                 }

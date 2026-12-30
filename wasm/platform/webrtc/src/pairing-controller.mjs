@@ -28,10 +28,10 @@ export class PairingController {
       const response=greeting&&greeting.address===target.host&&greeting.port===target.port
         ?greeting:await this.network.request('probe',target);
       if(generation!==this.generation||!this.canPair())throw new ConnectionError('pairing-cancelled');
-      if(!isHex(response.fingerprint,64))throw new ConnectionError('pairing-response');
+      if(response.deviceKind==='android'||!isHex(response.fingerprint,64))throw new ConnectionError('pairing-response');
       this.candidate={...target,fingerprint:response.fingerprint};
       // What the greeting says about the host is for the comparison screen only; the credential record keeps just the identity.
-      const details={deviceKind:response.deviceKind==='android'?'android':'pc',name:typeof response.name==='string'?response.name:null};
+      const details={deviceKind:'pc',name:typeof response.name==='string'?response.name:null};
       this.notify('compare-certificate',{fingerprint:response.fingerprint,...details});
       return {...this.candidate,...details}; // Untrusted; never persisted by a probe.
     } catch(error){const failure=connectionFailure(error);if(generation===this.generation){this.cancel(failure);this.notify('failed',{code:failure.code});}throw failure;}

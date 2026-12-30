@@ -86,9 +86,13 @@ var WebRtcHost = (function() {
         client = current;
         host.address = credential.host;
         host.port = credential.port;
-        return current.connect(credential).then(function() {
+        return current.connect(credential).then(function(status) {
           if (client !== current) throw new Error('Menu request cancelled');
           if (scope && scope.active === false) { dropClient(); throw new Error('Menu request cancelled'); }
+          if (status && status.deviceKind === 'android') {
+            dropClient();
+            throw new Error('Gateway connection failed.');
+          }
           host.online = true;
           return credential.host;
         }, function(error) {

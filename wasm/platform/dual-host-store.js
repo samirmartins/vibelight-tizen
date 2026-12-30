@@ -57,11 +57,16 @@ var DualHostStore = (function() {
     return { id: 'gateway-' + rtc.fingerprint, hostname: rtc.hostname || 'PC', address: rtc.address || '', wasm: null, webrtc: rtc };
   }
 
+  // Keep legacy phone records in storage for rollback, outside the PC registry.
+  function visible(entry) {
+    return !entry.webrtc || entry.webrtc.deviceKind !== 'android';
+  }
+
   function badgeFor(entry) {
     var hasWasm = !!entry.wasm;
     var hasRtc = !!entry.webrtc;
     if (hasWasm && hasRtc) return 'WASM · WebRTC';
-    if (hasRtc) return entry.webrtc.deviceKind === 'android' ? 'Android · WebRTC' : 'WebRTC';
+    if (hasRtc) return 'WebRTC';
     return 'WASM';
   }
 
@@ -74,7 +79,7 @@ var DualHostStore = (function() {
       address: entry.address || (entry.wasm && entry.wasm.address) || (entry.webrtc && entry.webrtc.address) || '',
       wasm: entry.wasm ? Object.assign({}, entry.wasm) : null,
       webrtc: entry.webrtc ? Object.assign({}, entry.webrtc) : null,
-      deviceKind: entry.webrtc && entry.webrtc.deviceKind === 'android' ? 'android' : 'pc',
+      deviceKind: 'pc',
       badge: badgeFor(entry),
       defaultTransport: hasWasm ? 'wasm' : 'webrtc',
       canSwitch: hasWasm && hasRtc
@@ -110,21 +115,15 @@ var DualHostStore = (function() {
   }
 
   function upsertWebRtc(record) {
-    if (!record || !FINGERPRINT.test(String(record.fingerprint || ''))) return null;
+    if (!record || record.deviceKind === 'android' || !FINGERPRINT.test(String(record.fingerprint || ''))) return null;
     var entry = findMatch({ fingerprint: record.fingerprint });
+    if (entry && !visible(entry)) return null;
     // Only a successful explicit PC pairing can supply this WASM identity; never steal another link.
-    var linked = record.deviceKind !== 'android' && record.paired && record.wasmUid ?
+    var linked = record.paired && record.wasmUid ?
       findMatch({ serverUid: String(record.wasmUid) }) : null;
     if (linked && linked.wasm.paired && (!linked.webrtc || linked === entry) && (!entry || !entry.wasm || entry === linked)) {
       if (entry && entry !== linked) state.hosts.splice(state.hosts.indexOf(entry), 1);
       entry = linked;
-    }
-    if (entry && entry.wasm && record.deviceKind === 'android') {
-      // A re-pair that identifies an Android gateway must not retain the PC association.
-      entry.webrtc = null;
-      entry.hostname = entry.wasm.hostname;
-      entry.address = entry.wasm.address;
-      entry = null;
     }
     if (!entry) {
       entry = gatewayEntry(record);
@@ -135,7 +134,7 @@ var DualHostStore = (function() {
       hostname: String(record.hostname || entry.hostname || 'PC'),
       address: String(record.address || entry.address || ''),
       port: Number(record.port) || 8000,
-      deviceKind: record.deviceKind === 'android' ? 'android' : 'pc',
+      deviceKind: 'pc',
       paired: !!record.paired
     };
     if (entry.wasm) entry.webrtc.wasmUid = entry.wasm.serverUid;
@@ -149,7 +148,7 @@ var DualHostStore = (function() {
   function updateAddress(fingerprint, address, port) {
     for (var i = 0; i < state.hosts.length; i++) {
       var h = state.hosts[i];
-      if (!h.webrtc || h.webrtc.fingerprint !== fingerprint || !address) continue;
+      if (!visible(h) || !h.webrtc || h.webrtc.fingerprint !== fingerprint || !address) continue;
       h.webrtc.address = String(address);
       if (Number(port) > 0) h.webrtc.port = Number(port);
       if (!h.wasm) h.address = String(address);
@@ -167,7 +166,7 @@ var DualHostStore = (function() {
 
   function removeTransport(hostId, transport) {
     for (var i = 0; i < state.hosts.length; i++) {
-      if (state.hosts[i].id !== hostId) continue;
+      if (!visible(state.hosts[i]) || state.hosts[i].id !== hostId) continue;
       if (transport === 'wasm') {
         state.hosts[i].wasm = null;
         if (state.hosts[i].webrtc) {
@@ -186,7 +185,7 @@ var DualHostStore = (function() {
   }
 
   function removeHost(hostId) {
-    var removed = state.hosts.filter(function(h) { return h.id === hostId; });
+    var removed = state.hosts.filter(function(h) { return visible(h) && h.id === hostId; });
     if (!removed.length) return false;
     removed.forEach(function(h) { forget(h.webrtc); });
     state.hosts = state.hosts.filter(function(h) { return h.id !== hostId; });
@@ -198,7 +197,7 @@ var DualHostStore = (function() {
   function reconcile(hasCredential) {
     var changed = false;
     state.hosts.forEach(function(h) {
-      if (h.webrtc && !hasCredential(h.webrtc.fingerprint)) { h.webrtc = null; changed = true; }
+      if (visible(h) && h.webrtc && !hasCredential(h.webrtc.fingerprint)) { h.webrtc = null; changed = true; }
     });
     var before = state.hosts.length;
     state.hosts = state.hosts.filter(function(h) { return h.wasm || h.webrtc; });
@@ -208,13 +207,13 @@ var DualHostStore = (function() {
 
   function get(hostId) {
     for (var i = 0; i < state.hosts.length; i++) {
-      if (state.hosts[i].id === hostId) return decorate(state.hosts[i]);
+      if (visible(state.hosts[i]) && state.hosts[i].id === hostId) return decorate(state.hosts[i]);
     }
     return null;
   }
 
   function list() {
-    return state.hosts.map(decorate);
+    return state.hosts.filter(visible).map(decorate);
   }
 
   load();

@@ -146,6 +146,13 @@ test('a gateway found by the scan is named by its own greeting, not by its addre
   assert.deepEqual(found.hosts,[{host:'192.168.50.10',port:8000,name:'Test PC',deviceKind:'pc',fingerprint}]);
 });
 
+test('a phone greeting never produces a PC discovery result',async()=>{
+  const f=transport(),scanner=new NativeGatewayDiscovery(f.create,f.clock);
+  const search=scanner.request('discover',{ip:'192.168.50.9',mask:'255.255.255.252',port:8000,nonce:'0'.repeat(32)},3000);await flush();
+  for(const s of f.sockets)s.url.includes('192.168.50.10:')?s.hello(fingerprint,{deviceKind:'android',name:'Test PC'}):s.onerror();
+  const found=await search;
+  assert.deepEqual(found.hosts,[]);
+});
 
 test('integrated discovery cancellation closes all native probes and late callbacks cannot affect the next search',async()=>{
   const f=transport(),scanner=new NativeGatewayDiscovery(f.create,f.clock),states=[];let allowed=true;

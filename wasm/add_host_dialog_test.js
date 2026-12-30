@@ -85,8 +85,8 @@ async function pairingDeadlines() {
   for (const mode of ['wasm','slow-wasm','dual','android','cancel']) {
     const {context,submit,flush,timers,handlers}=hostFixture();
     const routes=[];
-    let reply,wasm,cancelled=0;
-    context.NvHTTP=function(){this.refreshServerInfoAtAddress=()=>new Promise(resolve=>{wasm=resolve;});};
+    let reply,wasm,offline,cancelled=0;
+    context.NvHTTP=function(){this.refreshServerInfoAtAddress=()=>new Promise((resolve,reject)=>{wasm=resolve;offline=reject;});};
     context.pairingDialog=()=>routes.push('wasm');
     context.WebRtcBridge.probeForAddHost=(_,port,attempt)=>new Promise(resolve=>{
       assert.equal(port,8000);
@@ -104,15 +104,15 @@ async function pairingDeadlines() {
       for(const [id,timer] of timers)if(timer.ms===1500){timers.delete(id);timer.fn();}
       await flush();
       if(mode==='slow-wasm'){assert.equal(cancelled,0);wasm();}
-      if(mode==='android'){assert.equal(cancelled,0);reply({deviceKind:'android'});}
+      if(mode==='android'){assert.equal(cancelled,0);reply({deviceKind:'android'});offline();}
     }
     await flush();
-    assert.deepStrictEqual(routes,mode==='cancel'?[]:[mode==='slow-wasm'?'wasm':mode],mode);
+    assert.deepStrictEqual(routes,['android','cancel'].includes(mode)?[]:[mode==='slow-wasm'?'wasm':mode],mode);
     assert.equal(cancelled,['wasm','slow-wasm','cancel'].includes(mode)?1:0);
     assert(![...timers.values()].some(t=>t.ms===1500),'release the optional WebRTC deadline');
     reply({deviceKind:'pc'});
     await flush();
-    assert.equal(routes.length,mode==='cancel'?0:1,'ignore late responses');
+    assert.equal(routes.length,['android','cancel'].includes(mode)?0:1,'ignore late responses');
   }
 }
 retryPairing().then(pairingDeadlines).then(() => console.log('add_host_dialog_test: defaults, octets, cancellation and retry PASS')).catch(error => { console.error(error); process.exitCode = 1; });

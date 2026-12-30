@@ -124,8 +124,8 @@ export class NativeGatewayDiscovery {
               }
               network=this.networkFactory();scan.active.set(network,target);
               const hello=await network.request('probe',target,filter?6000:Math.min(budget,probeMs));
-              if(current()&&scan.hosts.size<16&&isHex(hello?.fingerprint,64)&&!scan.hosts.has(key(target))){
-                const entry={host,port,name:hello.name||'PC '+host,deviceKind:hello.deviceKind==='android'?'android':'pc',fingerprint:hello.fingerprint};
+              if(current()&&hello?.deviceKind!=='android'&&scan.hosts.size<16&&isHex(hello?.fingerprint,64)&&!scan.hosts.has(key(target))){
+                const entry={host,port,name:hello.name||'PC '+host,deviceKind:'pc',fingerprint:hello.fingerprint};
                 scan.hosts.set(key(target),entry);onFound(entry);
               }
             }catch(error){

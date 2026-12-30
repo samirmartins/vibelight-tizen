@@ -40,14 +40,8 @@ function loadStore(initial = {}) {
   assert.strictEqual(cards[0].defaultTransport, 'wasm', 'dual-sync defaults to WASM');
   assert.strictEqual(cards[0].canSwitch, true);
 
-  // Android host stays separate with Android · WebRTC badge
-  store.upsertWebRtc({ fingerprint: FP2, hostname: 'Pixel-9', address: '192.0.2.25', port: 8000, deviceKind: 'android', paired: true });
-  cards = store.list();
-  assert.strictEqual(cards.length, 2);
-  const android = cards.find(c => c.hostname === 'Pixel-9');
-  assert.strictEqual(android.badge, 'Android · WebRTC');
-  assert.strictEqual(android.defaultTransport, 'webrtc');
-  assert.strictEqual(android.canSwitch, false);
+  assert.strictEqual(store.upsertWebRtc({fingerprint:FP2,deviceKind:'android',paired:true}),null);
+  assert.strictEqual(store.list().length,1);
 }
 
 // 2. Selective unpairing: removing WASM keeps WebRTC; removing WebRTC keeps WASM; removing PC deletes both
@@ -117,7 +111,7 @@ function loadStore(initial = {}) {
   assert.strictEqual(store.list()[0].badge, 'WebRTC', 'and the gateway stays listed');
   store.removeTransport(store.list()[0].id, 'webrtc');
   assert.deepStrictEqual(forgotten, [FP1]); assert.strictEqual(store.list().length, 0);
-  store.upsertWebRtc({ fingerprint: FP2, hostname: 'P', address: '192.0.2.5', port: 8000, deviceKind: 'android', paired: true });
+  store.upsertWebRtc({ fingerprint: FP2, hostname: 'P', address: '192.0.2.5', port: 8000, deviceKind: 'pc', paired: true });
   store.removeHost(store.list()[0].id);
   assert.deepStrictEqual(forgotten, [FP1, FP2], 'forgetting the PC forgets the gateway too');
 }
@@ -146,7 +140,7 @@ function loadStore(initial = {}) {
   const { store } = loadStore();
   store.upsertWasm({ serverUid: 'uid-pc1', hostname: 'PC', address: '192.0.2.10', paired: true });
   store.upsertWebRtc({ fingerprint: FP1, hostname: 'PC', address: '192.0.2.10', port: 8000, deviceKind: 'pc', paired: true, wasmUid: 'uid-pc1' });
-  store.upsertWebRtc({ fingerprint: FP2, hostname: 'Phone', address: '192.0.2.25', port: 8000, deviceKind: 'android', paired: true });
+  store.upsertWebRtc({ fingerprint: FP2, hostname: 'Other PC', address: '192.0.2.25', port: 8000, deviceKind: 'pc', paired: true });
   assert.strictEqual(store.reconcile(fp => fp === FP1), true);
   assert.strictEqual(store.list().length, 1); assert.strictEqual(store.list()[0].badge, 'WASM · WebRTC');
   assert.strictEqual(store.reconcile(() => true), false);
@@ -162,14 +156,14 @@ console.log('dual_host_store_test: 1-card grouping, fingerprint identity, addres
   const phone={fingerprint:FP2,hostname:'Phone',address:a.address,deviceKind:'android',paired:true,wasmUid:'pc-a'};
   const gateway={fingerprint:FP1,hostname:'Gateway',address:a.address,deviceKind:'pc',paired:true};
   store.upsertWebRtc(phone); store.upsertWasm(a); store.upsertWebRtc(gateway); store.upsertWasm(b);
-  assert.strictEqual(store.list().length,4,'even a phone claiming a WASM UID remains separate');
+  assert.strictEqual(store.list().length,3,'a phone cannot claim a WASM UID');
   const linked=store.upsertWebRtc({...gateway,wasmUid:'pc-a'});
   assert.strictEqual(linked.wasm.serverUid,'pc-a');
-  assert.strictEqual(store.list().length,3,'explicit sync folds an already saved RTC-only card into its PC card');
+  assert.strictEqual(store.list().length,2,'explicit sync folds an already saved RTC-only card into its PC card');
   store.updateAddress(FP1,'192.0.2.11',8001);
   store.upsertWasm({...a,address:'192.0.2.12'});
   const reloaded=loadStore(mem).store;
-  assert.strictEqual(reloaded.list().length,3,'verified link survives different addresses and process restart');
+  assert.strictEqual(reloaded.list().length,2,'verified link survives different addresses and process restart');
   assert.strictEqual(reloaded.list().find(x=>x.webrtc&&x.webrtc.fingerprint===FP1).wasm.serverUid,'pc-a');
   reloaded.upsertWebRtc({...gateway,wasmUid:'pc-b'});
   assert.strictEqual(reloaded.list().find(x=>x.webrtc&&x.webrtc.fingerprint===FP1).wasm.serverUid,'pc-a','another pairing cannot silently steal an established link');
@@ -179,10 +173,15 @@ console.log('dual_host_store_test: 1-card grouping, fingerprint identity, addres
     wasm:{serverUid:'pc-a',hostname:'A',address:'192.0.2.10',paired:true},
     webrtc:{fingerprint:FP2,hostname:'Phone',address:'192.0.2.10',port:8000,deviceKind:'android',paired:true}}]};
   const {store,mem}=loadStore({'vibelight.dual-hosts.v1':JSON.stringify(old)});
-  assert.strictEqual(store.list().length,2,'legacy unverified merged records split, retaining both pairings');
-  assert.strictEqual(store.list().find(x=>x.webrtc).badge,'Android · WebRTC');
-  assert.strictEqual(store.list().find(x=>x.wasm).id,'host-pc-a');
-  assert.strictEqual(loadStore(mem).store.list().length,2);
+  assert.strictEqual(store.list().length,1);
+  assert.strictEqual(store.list()[0].id,'host-pc-a');
+  assert.strictEqual(store.list()[0].badge,'WASM');
+  assert.strictEqual(store.get('gateway-'+FP2),null);
+  store.reconcile(()=>false);
+  store.upsertWasm({...old.hosts[0].wasm,address:'192.0.2.11'});
+  assert.strictEqual(loadStore(mem).store.list().length,1);
+  const saved=JSON.parse(mem[store.STORAGE_KEY]).hosts.find(x=>x.webrtc);
+  assert.strictEqual(saved.webrtc.fingerprint,FP2,'legacy credentials remain available for rollback');
 }
 
 // A PC re-added after its WASM side was removed must not reuse the surviving gateway card's ID.

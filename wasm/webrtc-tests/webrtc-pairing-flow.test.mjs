@@ -171,6 +171,9 @@ test('explicit association requires an approved PC gateway with the previously o
   };
   assert.equal((await pair({...candidate,fingerprint:'b'.repeat(64),deviceKind:'pc'})).code,'certificate-mismatch');
   assert.equal(confirmed,0,'the address changed identity before pairing; never link');
+  assert.equal((await pair({...candidate,deviceKind:'android'})).status,'failed');
+  assert.equal(confirmed,0,'never ask to authorize an unsupported host');
+  assert.equal(e.store.list().length,1);
   const pc={...candidate,fingerprint:FP,deviceKind:'pc',name:'PC'};
   assert.equal((await pair(pc)).status,'paired');
   assert.equal(e.store.list().length,1);

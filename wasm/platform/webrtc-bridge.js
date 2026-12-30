@@ -253,7 +253,7 @@ var WebRtcBridge = (function() {
   // What Add Host does once it knows what answered. ctx: {address, wasmOk, rtc, startWasm(): Promise<host|null>, onNone()}.
   // WASM-only PCs behave exactly as before; nothing here runs unless a WebRTC host also answered.
   function routeAddHost(ctx) {
-    var rtc = ctx.rtc || null;
+    var rtc = ctx.rtc && ctx.rtc.deviceKind !== 'android' ? ctx.rtc : null;
     var candidate = {
       address: ctx.address, hostname: (rtc && rtc.name) || ctx.address, hasWasm: !!ctx.wasmOk, hasWebRtc: !!rtc,
       wasm: ctx.wasmOk ? { address: ctx.address } : null, webrtc: rtc
@@ -527,7 +527,7 @@ var WebRtcBridge = (function() {
       var card = existing || buildFoundCard(id);
       card.setAttribute('aria-label', host.name);
       card.querySelector('.host-text').textContent = host.name;
-      setBadge(card, host.deviceKind === 'android' ? 'Android · WebRTC' : 'WebRTC');
+      setBadge(card, 'WebRTC');
       card.onclick = function() {
         pairWebRtc({ address: host.host, port: host.port, name: host.name, expectedFingerprint: host.fingerprint,
           greeting: Object.assign({address: host.host}, host) }).then(function(result) {
@@ -584,7 +584,7 @@ var WebRtcBridge = (function() {
     function update(hosts, complete) {
       var changed = false;
       hosts.forEach(function(host) {
-        if (!host.fingerprint) return;
+        if (!host.fingerprint || host.deviceKind === 'android') return;
         // A fingerprint is the identity; repeated replies (including from a second stage) do not duplicate cards.
         var key = host.fingerprint + ':' + host.host + ':' + host.port;
         if (processed[key]) return;
@@ -612,7 +612,7 @@ var WebRtcBridge = (function() {
           hint.textContent = responding.has(fingerprint) ? 'Online' : 'Paired · Offline';
       });
       if (!changed && !(previous.length && complete !== undefined)) return;
-      // Preserve cards during progress. A partial sweep may have skipped a phone,
+      // Preserve cards during progress. A partial sweep may have skipped a PC,
       // so allow it one missed sweep before expiring its unpaired suggestion.
       var visible = Object.assign({}, fresh);
       previous.forEach(function(host) {
@@ -735,7 +735,7 @@ var WebRtcBridge = (function() {
 
   // Opens the Library on a WebRTC host exactly as on a PC: the Library asks the host for its games and covers.
   function openWebRtcLibrary(card) {
-    if (!enabled() || !card || !card.webrtc || typeof ConsoleLibrary === 'undefined' || typeof WebRtcHost === 'undefined') return Promise.resolve(false);
+    if (!enabled() || !card || !card.webrtc || card.webrtc.deviceKind === 'android' || typeof ConsoleLibrary === 'undefined' || typeof WebRtcHost === 'undefined') return Promise.resolve(false);
     if (inGame() || (typeof isDialogOpen !== 'undefined' && isDialogOpen === true)) return Promise.resolve(false);
     var host = hostFor(card);
     if (typeof Navigation !== 'undefined' && typeof Views !== 'undefined') Navigation.push(Views.Apps);

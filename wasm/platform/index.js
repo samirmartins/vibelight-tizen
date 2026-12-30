@@ -671,7 +671,7 @@ var activePcCardSearch = null;
 function searchForPcsCard() {
   var card = document.getElementById('scanHostsContainer');
   if (!card || isInGame || card.getAttribute('aria-disabled') === 'true' || typeof searchForPcs !== 'function') return;
-  // WebRTC gateways (a PC with the gateway, a phone) are looked for at the same time, on the same network.
+  // PC WebRTC gateways are looked for at the same time, on the same network.
   stopHostDiscoveryTimer();
   var scanWebRtc = typeof WebRtcBridge !== 'undefined' && WebRtcBridge.enabled();
   var started;
@@ -884,8 +884,9 @@ function addHostDialog() {
       var wasmAttempt = _nvhttpHost.refreshServerInfoAtAddress(parsedHostInput.addr).then(function() { return true; }, function() { return false; });
       var rtcPort = parsedHostInput.port && parsedHostInput.port !== 47989 ? parsedHostInput.port : 8000;
       var rtc = await probeAddHostGateway(parsedHostInput.addr, rtcPort, wasmAttempt, attempt);
-      // A phone cannot offer a Sunshine library. Do not wait for its HTTP timeout.
-      var wasmOk = rtc && rtc.deviceKind === 'android' ? false : await wasmAttempt;
+      // Discard unsupported WebRTC greetings without suppressing a valid WASM response.
+      if (rtc && rtc.deviceKind === 'android') rtc = null;
+      var wasmOk = await wasmAttempt;
       if (closed || current !== attempt) return;
       if (!rtc && !wasmOk) {
         snackbarLogLong(attempt.error || 'Failed to connect to the host. Check the address and try again.');

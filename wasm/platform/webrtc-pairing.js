@@ -52,12 +52,16 @@ var WebRtcPairing = (function() {
         ui.probing(target);
         return pairing.probe(target.address, target.port || 8000, target.greeting).then(function(candidate) {
           if (op.cancelled) return { status: 'cancelled' };
+          if (candidate.deviceKind === 'android') {
+            pairing.cancel();
+            return { status: 'failed', code: 'pairing-unavailable' };
+          }
           if (target.expectedFingerprint && candidate.fingerprint !== target.expectedFingerprint) {
             pairing.cancel();
             return { status: 'failed', code: 'certificate-mismatch' };
           }
           var info = { fingerprint: candidate.fingerprint, groups: groups(candidate.fingerprint), name: candidate.name || target.name || target.address,
-                       deviceKind: candidate.deviceKind === 'android' ? 'android' : 'pc', address: target.address };
+                       deviceKind: 'pc', address: target.address };
           return new Promise(function(resolve) {
             op.decide = resolve;
             ui.compare(info, function() { resolve(true); }, function() { resolve(false); });

@@ -6,12 +6,13 @@ export function discoveryHosts(value){
   if(!value||!Array.isArray(value.hosts)||value.hosts.length>16)throw new ConnectionError('discovery-response');
   const seen=new Set(),hosts=[];
   for(const item of value.hosts){
+    if(item?.deviceKind==='android')continue;
     if(!item||typeof item.host!=='string'||
         typeof item.name!=='string'||!item.name.trim()||item.name.length>96||/[\u0000-\u001f\u007f]/.test(item.name))
       throw new ConnectionError('discovery-response');
     let target;try{target=endpoint(item.host,item.port);lanWebSocketUrl(target.host,target.port);}catch(_){throw new ConnectionError('discovery-response');}
     const key=target.host+':'+target.port;
-    if(!seen.has(key)){seen.add(key);hosts.push({...target,name:item.name.trim(),deviceKind:item.deviceKind==='android'?'android':'pc',
+    if(!seen.has(key)){seen.add(key);hosts.push({...target,name:item.name.trim(),deviceKind:'pc',
       fingerprint:/^[0-9a-f]{64}$/.test(item.fingerprint)?item.fingerprint:null});}
   }
   return hosts;

@@ -128,4 +128,8 @@ test('stale connect, list, artwork and close cannot affect the new gateway sessi
   clients[1].apps.resolve({apps:[{id:'new',title:'Stale',running:true}]});
   clients[1].cover.resolve({available:true,mimeType:'image/png',data:'AAAA'});
   await Promise.all([cover,staleList]);assert.equal(host._memCachedApplist[0].title,'Game');assert.equal(host.currentGame,0);
+  const obsolete=host.connect();
+  clients[2].ready.resolve({deviceKind:'android'});
+  await assert.rejects(obsolete,/Gateway connection failed/);
+  assert.equal(host.online,false);assert.equal(clients[2].closed,1);
 });
