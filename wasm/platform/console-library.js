@@ -612,6 +612,9 @@ var ConsoleLibrary = (function() {
     heroArtTimer = setTimeout(restHeroArt, HERO_ART_REST_MS);
   }
   function setTextIfChanged(node, text) {
+    if (node && node.textContent === text) return;
+    if (node && node.id !== 'libraryTitle' && typeof MenuI18n !== 'undefined' && MenuI18n.text)
+      text = MenuI18n.text(text);
     if (node && node.textContent !== text) node.textContent = text;
   }
   var padLabels;

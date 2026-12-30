@@ -1,0 +1,15 @@
+'use strict';
+const assert = require('assert');
+const {fixture} = require('./fixtures/console-library.cjs');
+async function check(test) {
+  const f = fixture(10);
+  await f.open();
+  await test(f, f.c.ConsoleLibrary);
+}
+check((f, lib) => {
+  const play = f.node('libraryPlay');
+  f.c.MenuI18n = {text: value => value === 'Play' ? 'Jogar' : value};
+  play.textContent = 'Jogar';
+  lib.select(2);
+  assert.equal(play.textContent, 'Jogar');
+});
