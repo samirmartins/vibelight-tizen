@@ -2,7 +2,6 @@
 // Production console library (wasm/platform/console-library.js) in a VM with a
 // fake DOM, host, storage, timers and cancellable cover requests.
 const fs = require('fs'), vm = require('vm');
-const file = 'wasm/platform/console-library.js', source = fs.readFileSync(file, 'utf8');
 function fixture(count = 4, coverUrl, options = {}) {
   const all = [], nodes = new Map(), timers = new Map(), calls = [], io = {deletes:0,reloads:0};
   let timerId = 0, serial = 0;
@@ -84,10 +83,7 @@ function fixture(count = 4, coverUrl, options = {}) {
   c.window = c; vm.createContext(c);
   vm.runInContext(fs.readFileSync('wasm/platform/menu-tools.js','utf8').split('function openUtilityDialog')[0], c);
   vm.runInContext(fs.readFileSync('wasm/static/js/utils.js','utf8'), c);
-  vm.runInContext(fs.readFileSync('wasm/platform/library-cover-cache.js','utf8'), c);
-  vm.runInContext(fs.readFileSync('wasm/platform/library-catalog.js','utf8'), c);
-  vm.runInContext(fs.readFileSync('wasm/platform/library-geometry.js','utf8'), c);
-  vm.runInContext(options.source || source, c);
+  require('./library-scripts.cjs').load(c, options.source);
   const flush = async()=>{for(let i=0;i<300;i++)await Promise.resolve();};
   async function open() { c.isInGame=false; await c.ConsoleLibrary.open(host); await flush(); }
   function suspend() { c.isInGame=true;c.ConsoleLibrary.suspend(); }

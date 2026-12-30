@@ -3,7 +3,7 @@
 'use strict';
 // Run the real launcher with bounded synthetic DOM, PC, clock and audio inputs.
 const assert=require('assert'),fs=require('fs'),vm=require('vm');
-const source=fs.readFileSync('wasm/platform/console-library.js','utf8');
+const libraryScripts=require('./fixtures/library-scripts.cjs'),source=libraryScripts.source;
 function fixture(options={}) {
  const nodes=new Map(),timers=new Map(),launched=[],calls={connect:0,list:0,wake:0,audio:0,close:0};let timerId=0;
  function node(name) {
@@ -33,10 +33,7 @@ function fixture(options={}) {
   startGame(h,app,audio){launched.push({app,audio});c.isInGame=true;c.ConsoleLibrary.suspend();},
   WakeHost:{open(){}},hostChosen(){},snackbarLog(){},exitAppDialog(){}};
  c.window=c;vm.createContext(c);vm.runInContext(fs.readFileSync('wasm/platform/menu-tools.js','utf8').split('function openUtilityDialog')[0],c);
-  vm.runInContext(fs.readFileSync('wasm/platform/library-cover-cache.js','utf8'), c);
-  vm.runInContext(fs.readFileSync('wasm/platform/library-catalog.js','utf8'), c);
-  vm.runInContext(fs.readFileSync('wasm/platform/library-geometry.js','utf8'), c);
- vm.runInContext(source,c);
+  libraryScripts.load(c);
  const flush=async()=>{for(let i=0;i<50;i++)await Promise.resolve();};
  async function tick(ms) {
   const entry=Array.from(timers.entries()).find(([id,t])=>t.ms===ms);
