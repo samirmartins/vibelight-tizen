@@ -65,71 +65,21 @@ var ConsoleLibrary = (function() {
       seen[app.id] = true; return true;
     }).map(function(app) { return { id: id(app.id), title: app.title }; });
   }
-  // Menu cover reuse: bounded compressed bytes/URLs, never detached image nodes.
-  var coverHost = null, renderedHost = null, coverBytes = 0;
-  var coverCache = new Map();
-  var maxCoverEntries = 64, maxCoverBytes = 4 * 1024 * 1024;
-  function forgetCover(appId) {
-    var cached = coverCache.get(appId);
-    if (cached) { coverBytes -= cached.bytes; coverCache.delete(appId); }
-  }
+  var coverHost = null, renderedHost = null, coverCache = createLibraryCoverCache();
   function invalidateCovers(pc) {
     if (coverHost !== pc) return;
-    // An old in-flight decode must not refill the explicitly cleared cache.
     stopCoverRun();
-    coverCache.clear(); coverBytes = 0; renderedHost = null;
+    coverCache.clear();
+    renderedHost = null;
   }
   function prepareCovers() {
     if (coverHost !== host) {
-      coverCache.clear(); coverBytes = 0; renderedHost = null; coverHost = host;
+      coverCache.clear();
+      coverHost = host;
+      renderedHost = null;
     }
-    // A removed/renamed app must not resurrect an old cover on a later visit.
-    var titles = new Map();
-    apps.forEach(function(app) { titles.set(app.id, app.title); });
-    coverCache.forEach(function(cached, appId) {
-      if (titles.get(appId) !== cached.title) forgetCover(appId);
-    });
+    coverCache.prepare(apps);
   }
-  function cachedCover(app) {
-    var cached = coverCache.get(app.id);
-    if (!cached || cached.title !== app.title) return null;
-    coverCache.delete(app.id); coverCache.set(app.id, cached);
-    if (cached.data) {
-      var parts = [];
-      for (var i = 0; i < cached.data.length; i += 8192)
-        parts.push(String.fromCharCode.apply(null, cached.data.subarray(i, i + 8192)));
-      return 'data:image/png;base64,' + btoa(parts.join(''));
-    }
-    return cached.url;
-  }
-  function rememberCover(app, url) {
-    if (typeof url !== 'string' || !url) return;
-    var bytes = (url.length + app.title.length) * 2;
-    var data = null;
-    // Retain PNG bytes rather than UTF-16 base64: the same 4 MiB budget holds
-    // more covers. Rebuild URLs only in the visible menu, never during a game.
-    if (url.indexOf('data:image/png;base64,') === 0 && typeof atob === 'function' && typeof btoa === 'function') {
-      var payload = url.slice(22);
-      var size = payload.length * 3 / 4 - (payload.endsWith('==') ? 2 : payload.endsWith('=') ? 1 : 0);
-      if (size + app.title.length * 2 > maxCoverBytes) { forgetCover(app.id); return; }
-      try {
-        var binary = atob(payload);
-        data = new Uint8Array(binary.length);
-        for (var i = 0; i < binary.length; i++) data[i] = binary.charCodeAt(i);
-        bytes = data.byteLength + app.title.length * 2;
-      } catch (e) { data = null; } // Keep the string fallback for other URL formats.
-    }
-    forgetCover(app.id);
-    // Large images can still be displayed; they must not defeat the budget.
-    if (bytes > maxCoverBytes) return;
-    while (coverCache.size &&
-           (coverCache.size >= maxCoverEntries || coverBytes + bytes > maxCoverBytes)) {
-      forgetCover(coverCache.keys().next().value);
-    }
-    coverCache.set(app.id, { title: app.title, url: data ? null : url, data: data, bytes: bytes });
-    coverBytes += bytes;
-  }
-  // End menu cover reuse.
   // A cover larger than the biggest box any layout shows it in is drawn once at that size, so drawing it when it
   // enters the screen decodes far fewer pixels. Boxes (index CSS): Split card 20% of the viewport wide, Grid card up
   // to 16% of it (max 330 px) tall, Carousel 276 px square. The big cover keeps the original.
@@ -155,6 +105,9 @@ var ConsoleLibrary = (function() {
     thumbs.delete(appId);
     // Replace a displayed URL before revoking it; an offscreen card can be loaded again on demand.
     if (clearCard) clearCardCover(el('game-container-' + appId));
+    if (entry && entry.owned) {
+      try { URL.revokeObjectURL(entry.full); } catch (e) {}
+    }
     if (entry && entry.url) {
       thumbBytes -= entry.bytes;
       try { URL.revokeObjectURL(entry.url); } catch (e) {}
@@ -176,7 +129,9 @@ var ConsoleLibrary = (function() {
     return true;
   }
   function dropThumbs() { Array.from(thumbs.keys()).forEach(function(appId) { dropThumb(appId); }); }
-  function showCover(card, image, app, url) {
+  function showCover(card, image, app, sourceUrl) {
+    var owned = typeof sourceUrl === 'object' && sourceUrl !== null;
+    var url = owned ? sourceUrl.url : sourceUrl;
     card._mlFullCover = url;
     var entry = thumbs.get(app.id);
     if (entry && entry.full === url) { if (entry.done) image.src = entry.url || url; return; }
@@ -186,7 +141,7 @@ var ConsoleLibrary = (function() {
     if (typeof Image !== 'function' || typeof URL === 'undefined' || !URL || typeof URL.createObjectURL !== 'function') {
       image.src = url; return;
     }
-    entry = {full: url, url: null, bytes: 0, done: false}; thumbs.set(app.id, entry);
+    entry = {full: url, owned: owned, url: null, bytes: 0, done: false}; thumbs.set(app.id, entry);
     var settle = function(blob) {
       if (thumbs.get(app.id) !== entry) return;
       var bytes = blob && Number(blob.size);
@@ -594,7 +549,7 @@ var ConsoleLibrary = (function() {
     if (card && card.parentNode !== el('game-grid')) card = null;
     var coverImg = card && typeof card.querySelector === 'function' ? card.querySelector('img') : null;
     return (card && card._mlFullCover) || (coverImg && (coverImg.getAttribute && coverImg.getAttribute('src') || coverImg.src)) ||
-      (app ? cachedCover(app) : '') || '';
+      (app ? coverCache.get(app) : '') || '';
   }
   function syncHeroArtNow() {
     cancelHeroArt();
@@ -932,7 +887,7 @@ var ConsoleLibrary = (function() {
       // A prefetched card evicted for budget can become visible: retry at the higher priority.
       if (run.attempted.has(app.id) && (card._mlCoverTitle === app.title || run.attempted.get(app.id) <= wanted.get(app.id))) return;
       if (card._mlCoverTitle !== app.title) {
-        var url = cachedCover(app);
+        var url = coverCache.get(app, true);
         if (url) {
           showCover(card, card.querySelector('img'), app, url);
           card._mlCoverTitle = app.title;
@@ -958,7 +913,7 @@ var ConsoleLibrary = (function() {
     var card = el('game-container-' + app.id);
     host.getBoxArt(app.id, run.scope, run.cacheOnly || !hostReady(), run.force).then(function(url) {
       if (valid(run.token) && run.scope.active && card && card.isConnected && coverWanted && coverWanted.has(app.id)) {
-        rememberCover(app, url);
+        coverCache.remember(app, url);
         showCover(card, card.querySelector('img'), app, url);
         card._mlCoverTitle = app.title;
         if (app.id === selected) scheduleHeroArt();

@@ -123,6 +123,7 @@ function loadLibraryHarness(theme, appCount = 8, columns = 3) {
 
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync('wasm/platform/themes.js', 'utf8'), sandbox, {filename: 'themes.js'});
+  vm.runInContext(fs.readFileSync('wasm/platform/library-cover-cache.js','utf8'), sandbox);
   vm.runInContext(fs.readFileSync('wasm/platform/console-library.js', 'utf8'), sandbox, {filename: 'console-library.js'});
   vm.runInContext(fs.readFileSync('wasm/platform/library-navigation.js', 'utf8'), sandbox, {filename: 'library-navigation.js'});
 

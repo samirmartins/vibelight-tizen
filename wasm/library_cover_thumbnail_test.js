@@ -36,6 +36,19 @@ function withThumbnails(f, sizes, viewport = 1920, options = {}) {
 const img = (f, id) => f.card(id).querySelector('img').src;
 
 (async () => {
+  const warm = fixture(1, () => 'data:image/png;base64,YWJj');
+  const blobs = withThumbnails(warm, () => [128,180]);
+  await warm.open(); warm.suspend();
+  let encoded = 0;
+  warm.c.btoa = () => { encoded++; return 'YWJj'; };
+  await warm.open(); await warm.flush();
+  assert.equal(encoded,0,'warm PNG cache avoids base64 reconstruction');
+  assert.equal(blobs.made.length,1);
+  assert.equal(blobs.made[0].blob.size,3);
+  assert.equal(img(warm,1),blobs.made[0].url);
+  warm.suspend();
+  assert.deepEqual(blobs.revoked,[blobs.made[0].url]);
+
   // 1080p: a 600x900 cover becomes 384x576 (Split's 20% width bound); the card shows the thumbnail.
   const f = fixture(3), t = withThumbnails(f, () => [600, 900]);
   await f.open(); await f.flush();
