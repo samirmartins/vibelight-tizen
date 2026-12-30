@@ -748,7 +748,7 @@ var ConsoleLibrary = (function() {
     indexCards(cards, items);
     renderedHost = host;
     el('libraryEmpty').hidden = items.length !== 0;
-    el('libraryEmpty').textContent = phone() ? 'Choose All games or refresh apps on the phone.' : apps.length ? 'No games in this section. Choose All games.' : 'Start the PC and Sunshine, then use Refresh PC and library.';
+    el('libraryEmpty').textContent = phone() ? 'Choose All apps or refresh the phone app list.' : apps.length ? 'No games in this section. Choose All games.' : 'Start the PC and Sunshine, then use Refresh PC and library.';
     ['All','Favorites','Recent'].forEach(function(name) {
       el('library'+name).setAttribute('aria-pressed', filter === name.toLowerCase());
     });
@@ -1368,7 +1368,10 @@ var ConsoleLibrary = (function() {
     el('goBackBtn').style.display = 'none';
     document.body.classList.add('console-library');
     el('header-title').textContent = 'Library';
-    el('libraryHost').textContent = host.hostname || 'PC';
+    el('libraryHost').textContent = host.hostname || (phone() ? 'Android' : 'PC');
+    el('libraryAll').textContent = phone() ? 'All apps' : 'All games';
+    el('console-panel').setAttribute('aria-label', phone() ? 'App library' : 'Game library');
+    el('game-grid').setAttribute('aria-label', phone() ? 'Apps' : 'Games');
   }
   function checkRelease() {
     if (typeof ReleaseUpdate === 'undefined') return;
