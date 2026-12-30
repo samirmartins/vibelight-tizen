@@ -43,10 +43,12 @@ var ControllerIdentity = (function() {
     catch (e) { return []; }
   }
 
+  var connectedFamilies = Object.create(null);
   function familyAt(index) {
+    if (connectedFamilies[index]) return connectedFamilies[index];
     var pads = padsNow();
     for (var i = 0; i < pads.length; i++) {
-      if (pads[i] && pads[i].connected && pads[i].index === index) return familyOf(pads[i]);
+      if (pads[i] && pads[i].connected && pads[i].index === index) return connectedFamilies[index] = familyOf(pads[i]);
     }
     return 'unknown';
   }
@@ -157,11 +159,13 @@ var ControllerIdentity = (function() {
     }
   }
 
-  window.addEventListener('gamepadconnected', refreshPlayers);
-  window.addEventListener('gamepaddisconnected', refreshPlayers);
-  document.addEventListener('visibilitychange', function() {
+  function connectionsChanged() {
+    connectedFamilies = Object.create(null);
     if (!document.hidden) refreshPlayers();
-  });
+  }
+  window.addEventListener('gamepadconnected', connectionsChanged);
+  window.addEventListener('gamepaddisconnected', connectionsChanged);
+  document.addEventListener('visibilitychange', connectionsChanged);
   refreshPlayers();
 
   return {

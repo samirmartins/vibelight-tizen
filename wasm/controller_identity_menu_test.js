@@ -79,7 +79,16 @@ function pad(index, id) {
     {player: 2, index: 2, family: 'nintendo'}
   ]);
   assert.strictEqual(f.c.ControllerIdentity.primaryFamily(), 'xbox');
-  assert.strictEqual(f.c.ControllerIdentity.familyAt(2), 'nintendo');
+  let polls = 0;
+  const padsNow = f.c.navigator.getGamepads;
+  f.c.navigator.getGamepads = () => { polls++; return padsNow(); };
+  for (let i=0;i<10;i++) assert.strictEqual(f.c.ControllerIdentity.familyAt(2), 'nintendo');
+  assert(polls <= 1, 'reusing a controller should not repoll it');
+  f.setPads([pad(2,'Xbox Wireless Controller')]);
+  f.dispatch('gamepadconnected', {index:2});
+  assert.equal(f.c.ControllerIdentity.familyAt(2),'xbox');
+  f.setPads([pad(2,'Nintendo Switch Pro Controller'), pad(0,'Xbox Wireless Controller')]);
+  f.dispatch('gamepadconnected', {index:2});
   assert.strictEqual(f.c.ControllerIdentity.familyAt(9), 'unknown');
   assert.strictEqual(f.c.ControllerIdentity.acceptButton(0), 0);
   assert.strictEqual(f.c.ControllerIdentity.backButton(0), 1);
