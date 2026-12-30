@@ -96,3 +96,10 @@ html[data-library-layout="carousel"] .console-library #libraryEmpty { order: 5; 
   html[data-library-layout="dashboard-tiles"] .console-library .console-actions { gap: 8px; }
   html[data-library-layout="dashboard-tiles"] .console-library .console-actions .console-button { padding: 10px 14px; font-size: 18px; }
 }
+#libraryPicker { width: 52vw; max-height: 78vh; color: white; background: #202633; border-radius: 15px; }
+#libraryPicker [hidden] { display: none; }
+#pickerInput { width: 95%; padding: 12px; font-size: 23px; }
+#pickerResults { display: flex; flex-direction: column; gap: 10px; overflow: auto; max-height: 40vh; padding: 8px; margin: 14px 0; }
+#pickerResults.letters { flex-direction: row; }
+#pickerPreview { color: #7fedff; font-size: 22px; }
+.console-filters { flex-wrap: wrap; }

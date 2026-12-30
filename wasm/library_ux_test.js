@@ -53,3 +53,42 @@ async function favorites() {
   assert.equal(lib.selectedId(),1);
 }
 favorites().catch(e => {console.error(e); process.exitCode = 1;});
+
+async function browse() {
+  const f = fixture(), lib = f.c.ConsoleLibrary;
+  f.apps[0].title = 'Árvore';
+  f.apps[1].title = '2 players';
+  f.apps[2].title = 'Água';
+  f.c.Views.UtilityDialog = {};
+  f.c.openUtilityDialog = (id, controls) => { f.c.Views.UtilityDialog.controls = controls; };
+  f.c.closeUtilityDialog = () => {};
+  await f.open();
+  const buttons = () => f.node('pickerResults').children;
+  f.node('librarySearch').click();
+  const input = f.node('pickerInput');
+  input.value = 'ARVO'; input.oninput();
+  assert.deepEqual(buttons().map(n => n.textContent), ['Árvore']);
+  f.node('pickerClose').click();
+  f.node('libraryAZ').click();
+  assert.deepEqual(buttons().map(n => n.textContent), ['#','A','G']);
+  buttons()[1].onfocus();
+  assert(f.node('pickerPreview').textContent.includes('Água'));
+  buttons()[1].click();
+  assert.equal(lib.selectedId(),3);
+  assert(!f.c.isInGame);
+  lib.favorite();
+  f.node('libraryVisibility').click();
+  f.node('pickerHide').click();
+  assert(!f.card(3));
+  await f.open();
+  assert(!f.card(3));
+  f.node('libraryAZ').click();
+  buttons()[1].click();
+  assert.equal(lib.selectedId(),1);
+  f.node('libraryVisibility').click();
+  buttons()[0].click();
+  assert(f.card(3));
+  f.node('libraryFavorites').click();
+  assert(f.card(3));
+}
+browse().catch(e => {console.error(e); process.exitCode = 1;});

@@ -1,5 +1,13 @@
 // Bundled English, Brazilian Portuguese and Spanish menu text.
 var MenuTranslations = [
+  ["Search by title", "Buscar por título", "Buscar por título"],
+  ["Visibility", "Visibilidade", "Visibilidad"],
+  ["Hide on this TV", "Ocultar nesta TV", "Ocultar en esta TV"],
+  ["Manage hidden titles", "Gerenciar ocultos", "Gestionar ocultos"],
+  ["Restore", "Restaurar", "Restaurar"],
+  ["No results", "Nenhum resultado", "Sin resultados"],
+  ["Go to letter", "Ir para a letra", "Ir a la letra"],
+
   ["Preparing {0}… Checking connection. Back to cancel.", "Preparando {0}… Verificando conexão. Voltar para cancelar.", "Preparando {0}… Verificando conexión. Volver para cancelar."],
 
   ["Enter this PIN in the VibeShine or Sunshine web interface on your PC.", "Digite este PIN na interface web do VibeShine ou Sunshine no PC.", "Introduce este PIN en la interfaz web de VibeShine o Sunshine en tu PC."],

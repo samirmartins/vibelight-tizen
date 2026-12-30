@@ -8,7 +8,7 @@ const {fixture} = require('./fixtures/console-library.cjs'), {load: loadNavigati
 const BOXES = {   // [left, top, width, height]
   libraryPCsBtn: [0, 0, 100, 40], themeBtn: [110, 0, 100, 40], languageBtn: [220, 0, 100, 40], settingsBtn: [330, 0, 100, 40], quitRunningAppBtn: [440, 0, 100, 40],
   libraryWake: [800, 100, 100, 40], libraryPlay: [910, 100, 100, 40], libraryFavorite: [1020, 100, 100, 40], libraryProfile: [1130, 100, 100, 40],
-  libraryAll: [0, 200, 100, 40], libraryFavorites: [110, 200, 100, 40], libraryRecent: [220, 200, 100, 40], libraryRefresh: [1100, 200, 100, 40]
+  libraryAll: [0, 200, 100, 40], libraryFavorites: [110, 200, 100, 40], libraryRecent: [220, 200, 100, 40], librarySearch: [330,200,90,40], libraryAZ: [430,200,90,40], libraryVisibility: [530,200,90,40], libraryRefresh: [1100, 200, 100, 40]
 };
 const rect = ([left, top, width, height]) => ({left, top, width, height, right: left + width, bottom: top + height});
 
@@ -39,7 +39,7 @@ async function setup(options = {}) {
     const t = await setup();
     t.at('libraryPCsBtn'); t.lib.navMove('down'); assert.strictEqual(t.last(), 'libraryWake', 'header to the actions row');
     t.at('languageBtn'); t.lib.navMove('down'); assert.strictEqual(t.last(), 'libraryWake');
-    t.at('libraryWake'); t.lib.navMove('down'); assert.strictEqual(t.last(), 'libraryRefresh', 'actions to the filters row, nearest on the screen');
+    t.at('libraryWake'); t.lib.navMove('down'); assert.strictEqual(t.last(), 'libraryVisibility', 'actions to the filters row, nearest on the screen');
     t.at('libraryProfile'); t.lib.navMove('down'); assert.strictEqual(t.last(), 'libraryRefresh');
     t.at('libraryFavorites'); t.lib.navMove('down'); assert.deepStrictEqual(t.changes, ['grid'], 'filters to the grid');
     t.at('libraryRefresh'); t.lib.navMove('down'); assert.deepStrictEqual(t.changes, ['grid']);
@@ -57,9 +57,9 @@ async function setup(options = {}) {
   // Left and right stay inside their row, with no jump to the next or previous row.
   {
     const t = await setup();
-    t.at('libraryRecent'); t.lib.navMove('right'); assert.strictEqual(t.last(), 'libraryRefresh');
+    t.at('libraryRecent'); for (const name of ['librarySearch','libraryAZ','libraryVisibility']) { t.lib.navMove('right'); assert.equal(t.last(),name); } t.lib.navMove('right'); assert.strictEqual(t.last(), 'libraryRefresh');
     t.lib.navMove('right'); assert.strictEqual(t.last(), 'libraryRefresh', 'the row ends here');
-    t.lib.navMove('left'); assert.strictEqual(t.last(), 'libraryRecent');
+    t.lib.navMove('left'); assert.strictEqual(t.last(), 'libraryVisibility');
     t.at('libraryAll'); t.lib.navMove('left'); assert.strictEqual(t.last(), 'libraryAll', 'the row starts here');
     t.at('quitRunningAppBtn'); t.lib.navMove('right'); assert.strictEqual(t.last(), 'quitRunningAppBtn', 'not Wake PC, which is another row');
     t.at('libraryWake'); t.lib.navMove('left'); assert.strictEqual(t.last(), 'libraryWake', 'not the header');
@@ -94,7 +94,7 @@ async function setup(options = {}) {
     second.lib.move(1, 0);
     second.focused.length = 0;
     second.lib.move(0, -1);
-    assert.strictEqual(second.last(), 'libraryRecent', 'card in the right column: nearest filter');
+    assert.strictEqual(second.last(), 'libraryAZ', 'card in the right column: nearest filter');
     // Down from the filters comes back to the selected card.
     second.lib.navMove('down');
     assert.deepStrictEqual(second.changes.slice(-1), ['grid']);

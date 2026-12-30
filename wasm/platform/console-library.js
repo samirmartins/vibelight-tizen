@@ -219,6 +219,7 @@ var ConsoleLibrary = (function() {
     r.apps = cleanApps(r.apps);
     r.favorites = Array.isArray(r.favorites) ? r.favorites.map(id).filter(Boolean) : [];
     r.recent = Array.isArray(r.recent) ? r.recent.map(id).filter(Boolean).slice(0, 20) : [];
+    r.hidden = Array.isArray(r.hidden) ? r.hidden.map(id).filter(Boolean) : [];
     r.focus = id(r.focus);
     currentRecord = r;
     return r;
@@ -314,7 +315,7 @@ var ConsoleLibrary = (function() {
   }
   var HEADER_CONTROLS = ['libraryPCsBtn', 'transportBadge', 'themeBtn', 'languageBtn', 'settingsBtn', 'quitRunningAppBtn'];
   var ACTION_CONTROLS = ['libraryWake', 'libraryPlay', 'libraryFavorite', 'libraryProfile'];
-  var FILTER_CONTROLS = ['libraryAll', 'libraryFavorites', 'libraryRecent', 'libraryRefresh'];
+  var FILTER_CONTROLS = ['libraryAll', 'libraryFavorites', 'libraryRecent', 'librarySearch', 'libraryAZ', 'libraryVisibility', 'libraryRefresh'];
   var preferredCol = null;
   var cachedColumns = null;
   var lastHeroArtSrc = '';
@@ -399,7 +400,7 @@ var ConsoleLibrary = (function() {
     return 'other';
   }
   function controls() {
-    return ['libraryPCsBtn','transportBadge','themeBtn','languageBtn','settingsBtn','quitRunningAppBtn','libraryWake','libraryPlay','libraryFavorite','libraryProfile','libraryAll','libraryFavorites','libraryRecent','libraryRefresh'].filter(function(name) {
+    return ['libraryPCsBtn','transportBadge','themeBtn','languageBtn','settingsBtn','quitRunningAppBtn','libraryWake','libraryPlay','libraryFavorite','libraryProfile','libraryAll','libraryFavorites','libraryRecent','librarySearch','libraryAZ','libraryVisibility','libraryRefresh'].filter(function(name) {
       var node = el(name); return node && !node.disabled && node.style.display !== 'none' && !node.hidden;
     });
   }
@@ -636,6 +637,7 @@ var ConsoleLibrary = (function() {
   function list() {
     var r = record(), descending = el('sortAppsListSwitch').checked;
     var result = apps.filter(function(app) {
+      if (r.hidden.indexOf(app.id) !== -1) return false;
       return filter === 'all' || (filter === 'favorites' ? r.favorites : r.recent).indexOf(app.id) !== -1;
     });
     return result.sort(function(a,b) {
@@ -1207,6 +1209,67 @@ var ConsoleLibrary = (function() {
       if (valid(token)) updateSelection();
     });
   }
+  function folded(title) {
+    return title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+  }
+  function openPicker(name) {
+    var search = name === 'librarySearch', alphabet = name === 'libraryAZ', manage = !search && !alphabet;
+    var input = el('pickerInput'), results = el('pickerResults'), preview = el('pickerPreview');
+    var hideButton = el('pickerHide'), r = record(), target = picked();
+    var close = function() { closeUtilityDialog('libraryPicker'); };
+    el('pickerClose').onclick = close;
+    el('pickerTitle').textContent = search ? 'Search by title' : alphabet ? 'Go to letter' : 'Manage hidden titles';
+    input.hidden = !search;
+    input.value = '';
+    hideButton.hidden = !manage || !target;
+    preview.textContent = manage && target ? target.title : '';
+    results.className = alphabet ? 'letters' : '';
+    function visibility(app, hide) {
+      if (hide) r.hidden.push(app.id);
+      else r.hidden = r.hidden.filter(function(value) { return value !== app.id; });
+      close();
+      if (!list().length) filter = 'all';
+      render();
+      r.focus = selected;
+      save();
+    }
+    hideButton.onclick = function() { visibility(target, true); };
+    function populate() {
+      var names = search ? ['pickerInput'] : hideButton.hidden ? [] : ['pickerHide'];
+      results.textContent = '';
+      var rows = manage ? apps.filter(function(app) { return r.hidden.indexOf(app.id) >= 0; }) : list();
+      var seen = new Set(), query = folded(input.value);
+      if (alphabet) rows.sort(function(a,b) { return folded(a.title).localeCompare(folded(b.title)); });
+      rows.forEach(function(app) {
+        var title = folded(app.title), letter = /^[A-Z]/.test(title) ? title[0] : '#';
+        if ((alphabet && seen.has(letter)) || (search && title.indexOf(query) < 0)) return;
+        seen.add(letter);
+        var button = document.createElement('button');
+        button.id = 'pickerItem' + app.id;
+        button.className = 'console-button';
+        button.type = 'button';
+        var restore = typeof MenuI18n !== 'undefined' ? MenuI18n.text('Restore') : 'Restore';
+        button.textContent = alphabet ? letter : manage ? restore + ' · ' + app.title : app.title;
+        if (alphabet) button.onfocus = function() { preview.textContent = letter + ' · ' + app.title; };
+        button.onclick = function() {
+          if (manage) return visibility(app, false);
+          close();
+          if (!positions.has(app.id)) return;
+          select(app.id);
+          Navigation.change(Views.Apps);
+          focusCards();
+        };
+        names.push(button.id);
+        results.appendChild(button);
+      });
+      el('pickerEmpty').hidden = !!results.children.length;
+      names.push('pickerClose');
+      Views.UtilityDialog.controls = names;
+      return names;
+    }
+    input.oninput = populate;
+    openUtilityDialog('libraryPicker', populate(), 'pickerClose', name);
+  }
   function bind() {
     if (bound) return; bound = true;
     if (typeof document.addEventListener === 'function') {
@@ -1220,6 +1283,10 @@ var ConsoleLibrary = (function() {
       var app = picked();
       if (app && !busy && typeof openStreamProfileEditor === 'function') openStreamProfileEditor('game', host, app);
     };
+    ['librarySearch','libraryAZ','libraryVisibility'].forEach(function(name) {
+      var button = el(name);
+      if (button) button.onclick = function() { openPicker(name); };
+    });
     el('libraryRefresh').onclick = function(){return refresh(false);};
     el('libraryPCsBtn').onclick = showHosts;
     el('libraryHomeBtn').onclick = function() { var pc = preferred(); if (pc) showApps(pc); };
