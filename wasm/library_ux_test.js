@@ -26,7 +26,6 @@ async function pending() {
     assert.equal(started, 0);
   }
 }
-pending().catch(e => {console.error(e); process.exitCode = 1;});
 
 async function favorites() {
   const f = fixture(), lib = f.c.ConsoleLibrary;
@@ -53,7 +52,6 @@ async function favorites() {
   assert.equal(grid.children.length,4);
   assert.equal(lib.selectedId(),1);
 }
-favorites().catch(e => {console.error(e); process.exitCode = 1;});
 
 async function browse() {
   const f = fixture(), lib = f.c.ConsoleLibrary;
@@ -92,7 +90,6 @@ async function browse() {
   f.node('libraryFavorites').click();
   assert(f.card(3));
 }
-browse().catch(e => {console.error(e); process.exitCode = 1;});
 
 async function deviceLabels() {
   const f = fixture();
@@ -103,7 +100,6 @@ async function deviceLabels() {
   assert.equal(f.node('game-grid')['aria-label'], 'Games');
   assert.equal(f.node('libraryHost').textContent, 'PC');
 }
-deviceLabels().catch(e => {console.error(e); process.exitCode = 1;});
 
 async function summary() {
   const f = fixture();
@@ -125,4 +121,7 @@ async function summary() {
   assert.equal(f.node('keyAccept').textContent,'✕');
   assert.equal(f.node('keyPage').textContent,'L2 R2');
 }
-summary().catch(e => {console.error(e); process.exitCode = 1;});
+
+Promise.all([pending(), favorites(), browse(), deviceLabels(), summary()]).then(() => {
+  console.log('library_ux_test: launch cancellation, favorites, browsing, PC labels and profiles PASS');
+}).catch(error => { console.error(error); process.exitCode = 1; });

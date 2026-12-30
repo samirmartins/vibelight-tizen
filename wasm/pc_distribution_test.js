@@ -14,3 +14,4 @@ assert(read('res/config.xml').includes('VibeLightT.VibeLight'));
 for(const path of ['console-library','stream-overlay','stream-profile-menu','stream-startup','webrtc-session','menu-translations']) {
   assert(!/android|\bphone\b/i.test(read('wasm/platform/'+path+'.js').replace(/Scan to open the guide on your phone\./g,'')),path+' contains obsolete phone UI');
 }
+console.log('pc_distribution_test: standalone WebRTC fixture and PC widget PASS');
