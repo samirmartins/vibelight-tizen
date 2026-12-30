@@ -710,45 +710,10 @@ var ConsoleLibrary = (function() {
     // A loaded card needs no cover work on focus alone. Scrolling triggers its own coalesced update.
     if (!selectedCard || !selectedCard._mlCoverTitle) scheduleCovers();
   }
-  var collator, orderCache;
-  var titleOptions = {numeric: true, sensitivity: 'base'};
-  try { collator = new Intl.Collator(undefined, titleOptions); } catch (e) { /* Older TV engines. */ }
+  var catalog = LibraryCatalog.create();
   function list(changedFavorite) {
-    var r = record(), descending = el('sortAppsListSwitch').checked;
-    var current = Number(host.currentGame) || 0;
-    var reuse = orderCache && orderCache.apps === apps && orderCache.filter === filter &&
-      orderCache.current === current && orderCache.descending === descending && orderCache.recent === r.recent;
-    if (reuse && !changedFavorite) return orderCache.items;
-    var favorites = new Set(r.favorites), hidden = new Set(r.hidden);
-    function included(app) {
-      return !hidden.has(app.id) && (filter === 'all' ||
-        (filter === 'favorites' ? favorites.has(app.id) : r.recent.indexOf(app.id) !== -1));
-    }
-    function rank(app) { return current === app.id ? 0 : favorites.has(app.id) ? 1 : 2; }
-    function compare(a,b) {
-      if (filter === 'recent') return r.recent.indexOf(a.id) - r.recent.indexOf(b.id);
-      var priority = rank(a) - rank(b);
-      if (priority) return priority;
-      var result = collator ? collator.compare(a.title,b.title) : a.title.localeCompare(b.title, undefined, titleOptions);
-      return descending ? -result : result;
-    }
-    var items;
-    if (reuse) {
-      // Only the changed game's rank can have moved. Keep equal titles in catalog order.
-      items = orderCache.items.slice();
-      var removed = items.splice(positions.get(changedFavorite),1)[0];
-      if (included(removed)) {
-        var lo = 0, hi = items.length;
-        while (lo < hi) {
-          var mid = (lo + hi) >> 1;
-          var cmp = compare(items[mid],removed) || apps.indexOf(items[mid]) - apps.indexOf(removed);
-          if (cmp < 0) lo = mid + 1; else hi = mid;
-        }
-        items.splice(lo,0,removed);
-      }
-    } else items = apps.filter(included).sort(compare);
-    orderCache = {apps:apps, filter:filter, current:current, descending:descending, recent:r.recent, items:items};
-    return items;
+    return catalog(apps, record(), filter, Number(host.currentGame) || 0,
+      el('sortAppsListSwitch').checked, positions.get(changedFavorite));
   }
   function render(forceCovers, cacheOnly) {
     if (!active || isInGame) return;
@@ -1387,7 +1352,7 @@ var ConsoleLibrary = (function() {
       if (hide) r.hidden.push(app.id);
       else r.hidden = r.hidden.filter(function(value) { return value !== app.id; });
       close();
-      orderCache = null;
+      catalog = LibraryCatalog.create();
       if (!list().length) filter = 'all';
       render();
       r.focus = selected;
@@ -1504,7 +1469,7 @@ var ConsoleLibrary = (function() {
     summarySettings = null;
     host = pc; api = pc; active = true; checking = false;
     prefs.preferred = String(pc.serverUid); filter = 'all';
-    orderCache = null;
+    catalog = LibraryCatalog.create();
     var r = record(); apps = cleanApps(pc._memCachedApplist || r.apps);
     var view = Array.isArray(r.view) ? r.view : [];
     if (view[0] === 'favorites' || view[0] === 'recent') filter = view[0];

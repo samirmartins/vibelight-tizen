@@ -34,6 +34,7 @@ function fixture(options={}) {
   WakeHost:{open(){}},hostChosen(){},snackbarLog(){},exitAppDialog(){}};
  c.window=c;vm.createContext(c);vm.runInContext(fs.readFileSync('wasm/platform/menu-tools.js','utf8').split('function openUtilityDialog')[0],c);
   vm.runInContext(fs.readFileSync('wasm/platform/library-cover-cache.js','utf8'), c);
+  vm.runInContext(fs.readFileSync('wasm/platform/library-catalog.js','utf8'), c);
   vm.runInContext(fs.readFileSync('wasm/platform/library-geometry.js','utf8'), c);
  vm.runInContext(source,c);
  const flush=async()=>{for(let i=0;i<50;i++)await Promise.resolve();};
