@@ -1,5 +1,10 @@
 // Bundled English, Brazilian Portuguese and Spanish menu text.
 var MenuTranslations = [
+  ["{0} new device(s) found. Select one to pair.", "{0} dispositivo(s) novo(s). Escolha um para parear.", "{0} dispositivo(s) nuevo(s). Elige uno para vincular."],
+  ["No new devices found. Check the network or enter an IP address.", "Nenhum dispositivo novo. Confira a rede ou digite o IP.", "No se encontraron dispositivos nuevos. Comprueba la red o introduce la IP."],
+  ["{0} new device(s) found. Search incomplete; select one or search again.", "{0} dispositivo(s) novo(s). Busca incompleta. Escolha um ou busque novamente.", "{0} dispositivo(s) nuevo(s). Búsqueda incompleta. Elige uno o vuelve a buscar."],
+  ["Search incomplete. Try again or enter an IP address.", "Busca incompleta. Tente de novo ou digite o IP.", "Búsqueda incompleta. Vuelve a intentarlo o introduce la IP."],
+
   ["Use once", "Usar só desta vez", "Usar solo esta vez"],
   ["Edit profile", "Editar perfil", "Editar perfil"],
   ["Android stream settings", "Ajustes para transmitir do Android", "Ajustes para transmitir desde Android"],

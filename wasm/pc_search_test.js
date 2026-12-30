@@ -74,7 +74,7 @@ function world(options = {}) {
     assert.strictEqual(w.fetched.length, 253, 'the local /24 network is asked once, not the TV itself');
     await w.advance(5000);
     assert.deepStrictEqual(w.added, [NEW], 'the new PC appears on the grid; the saved one is not added again');
-    assert.strictEqual(w.snack[1], '1 new PC(s) found. Select one to pair.');
+    assert.strictEqual(w.snack[1], '1 new device(s) found. Select one to pair.');
     assert.strictEqual(card.getAttribute('aria-disabled'), 'false');
     assert.strictEqual(w.timers.length, 0, 'nothing left running');
   }
@@ -86,7 +86,7 @@ function world(options = {}) {
     w.c.WebRtcBridge = {enabled: () => true, discoverGateways: async () => { scans++; return 1; }};
     w.c.searchForPcsCard(); await w.advance(5000);
     assert.strictEqual(scans, 1, 'WebRTC can discover hosts independently of the WASM scan');
-    assert.strictEqual(w.snack[1], '1 new PC(s) found. Select one to pair.');
+    assert.strictEqual(w.snack[1], '1 new device(s) found. Select one to pair.');
   }
   // Fast gateway results become actionable while the slower search continues; incomplete is never "none".
   {
@@ -109,14 +109,14 @@ function world(options = {}) {
     const w = world({network: {[SECOND]: 'answer'}});
     w.c.searchForPcsCard(); await w.advance(5000);
     assert.strictEqual(w.added.length, 2);
-    assert.strictEqual(w.snack[1], '2 new PC(s) found. Select one to pair.');
+    assert.strictEqual(w.snack[1], '2 new device(s) found. Select one to pair.');
   }
   // Nothing new: a clear message, and the card is free again.
   {
     const w = world({network: {[NEW]: 'refused'}});
     w.c.searchForPcsCard(); await w.advance(5000);
     assert.deepStrictEqual(w.added, []);
-    assert.strictEqual(w.snack[1], 'No new PC found. Check that the PC is on and on the same network, or use Add Host.');
+    assert.strictEqual(w.snack[1], 'No new devices found. Check the network or enter an IP address.');
     assert.strictEqual(w.nodes.scanHostsContainer.getAttribute('aria-disabled'), 'false');
   }
   // One search at a time: pressing again while it runs does nothing.
@@ -167,8 +167,8 @@ function world(options = {}) {
   {
     const ctx = {}; vm.runInNewContext(fs.readFileSync('wasm/platform/menu-translations.js', 'utf8'), ctx);
     const rows = new Map(ctx.MenuTranslations.map(row => [row[0], row]));
-    for (const text of ['Find PCs', '{0} new PC(s) found. Select one to pair.',
-      'No new PC found. Check that the PC is on and on the same network, or use Add Host.']) {
+    for (const text of ['Find devices', '{0} new device(s) found. Select one to pair.',
+      'No new devices found. Check the network or enter an IP address.']) {
       assert(rows.has(text), 'translated: ' + text);
     }
     const html = fs.readFileSync('wasm/index.html', 'utf8');

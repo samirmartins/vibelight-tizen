@@ -706,12 +706,12 @@ function searchForPcsCard() {
     if (scanWebRtc) scheduleHostDiscovery(false, 12000);
     var total = counts[0] + (counts[1] || 0);
     if (search.gatewayComplete === false) {
-      snackbarLogLong(total > 0 ? total + ' new PC(s) found. Search incomplete; select one or search again.' :
-        'Search incomplete. Try again or use Add Host to enter the address.');
+      snackbarLogLong(total > 0 ? total + ' new device(s) found. Search incomplete; select one or search again.' :
+        'Search incomplete. Try again or enter an IP address.');
       return;
     }
-    snackbarLogLong(total > 0 ? total + ' new PC(s) found. Select one to pair.' :
-      'No new PC found. Check that the PC is on and on the same network, or use Add Host.');
+    snackbarLogLong(total > 0 ? total + ' new device(s) found. Select one to pair.' :
+      'No new devices found. Check the network or enter an IP address.');
   });
 }
 
