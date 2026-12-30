@@ -350,23 +350,22 @@ function showHostsMode(startup) {
   scheduleHostDiscovery(startup, 1000);
 }
 
+var discoveryInProgress = false;
 function discoveryFeedback(searching, empty) {
   if (!document.getElementById) return;
-  var status = document.getElementById('discoveryStatus');
-  if (!status) return;
-  status.textContent = searching ? 'Searching for devices...' : '';
-  if (searching) return;
+  discoveryInProgress = searching;
   function label(id, card, value) {
     var node = document.getElementById(id), parent = document.getElementById(card);
     if (node) node.textContent = value;
     if (parent && parent.setAttribute) parent.setAttribute('aria-label', value);
   }
-  label('addDeviceLabel','addHostContainer',empty ? 'Enter IP' : 'Add device');
-  label('scanDeviceLabel','scanHostsContainer',empty ? 'Search again' : 'Find devices');
+  if (!searching) label('addDeviceLabel','addHostContainer',empty ? 'Enter IP' : 'Add device');
+  label('scanDeviceLabel','scanHostsContainer',searching ? 'Searching for devices...' : empty ? 'Search again' : 'Find devices');
 }
 var discoveryVisit = 0;
 function stopHostDiscoveryTimer() {
   ++discoveryVisit;
+  if (discoveryInProgress && !activePcCardSearch) discoveryFeedback(false);
   clearTimeout(startupScanTimer);
   startupScanTimer = 0;
 }

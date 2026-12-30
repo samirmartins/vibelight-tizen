@@ -180,6 +180,33 @@ async function test() {
       },{theme,layout});
       assert.deepEqual(settings,{hidden:true,leaks:[],restored:true},theme+' isolates Settings from the library');
     }
+    await page.evaluate(() => {
+      window.startPollingHosts = () => {};
+      showHosts();
+      stopHostDiscoveryTimer();
+    });
+    for (const width of [1280,1920]) {
+      await page.setViewportSize({width,height:width*9/16});
+      for (const language of ['en','es','pt-BR']) {
+        const scan = await page.evaluate(async locale => {
+          MenuI18n.choose(locale);
+          const card = document.getElementById('scanHostsContainer');
+          const title = card.querySelector('.host-title');
+          const issues = [];
+          for (const [searching,empty,text] of [[true,false,'Searching for devices...'],
+            [false,true,'Search again'],[false,false,'Find devices']]) {
+            discoveryFeedback(searching,empty);
+            await Promise.resolve();
+            if (title.textContent.trim() !== MenuI18n.text(text) ||
+                card.getAttribute('aria-label') !== MenuI18n.text(text) ||
+                title.scrollWidth > title.clientWidth || title.firstElementChild.scrollWidth > title.firstElementChild.clientWidth)
+              issues.push(title.textContent.trim());
+          }
+          return issues;
+        },language);
+        assert.deepEqual(scan,[],language+' scan card needs one readable label at '+width);
+      }
+    }
     assert.deepEqual(errors,[]);
   } finally {await browser.close();}
 }
