@@ -160,6 +160,26 @@ async function test() {
       } finally { Element.prototype.closest = closest; }
     });
     assert.deepEqual(translation,['Play','Play','Jogar',1]);
+    for (const [theme,layout] of [['classic','grid-classic'],['prism','showcase-rail'],
+      ['midnight','carousel'],['emerald','dashboard-tiles']]) {
+      const settings = await page.evaluate(async ({theme,layout}) => {
+        const byId = id => document.getElementById(id);
+        VibeLightThemes.choose(theme);
+        VibeLightThemes.chooseLayout(layout);
+        api.paired = theme !== 'prism';
+        await ConsoleLibrary.open(api);
+        showSettings();
+        handleSettingsView('aboutSettings');
+        byId('restoreDefaultsBtn').focus();
+        const leaks = ['libraryPlay','libraryRefresh','libraryHints','libraryTitle','game-grid']
+          .filter(id=>byId(id).getClientRects().length);
+        const hidden = getComputedStyle(byId('console-panel')).display === 'none';
+        byId('goBackBtn').click();
+        const restored = ConsoleLibrary.visible() && byId('libraryHints').getClientRects().length > 0;
+        return {hidden,leaks,restored};
+      },{theme,layout});
+      assert.deepEqual(settings,{hidden:true,leaks:[],restored:true},theme+' isolates Settings from the library');
+    }
     assert.deepEqual(errors,[]);
   } finally {await browser.close();}
 }
