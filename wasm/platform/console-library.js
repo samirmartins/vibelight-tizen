@@ -259,6 +259,13 @@ var ConsoleLibrary = (function() {
     hide(true);
     el('game-grid').textContent = '';
     indexCards([], []);
+    lastHeroArtSrc = '';
+    var art = el('libraryHeroArt');
+    if (art) {
+      art.hidden = true;
+      if (art.removeAttribute) art.removeAttribute('src');
+      else art.src = '';
+    }
     dropThumbs(); // no cover thumbnail is kept during gameplay
     selectedCard = null;
   }
@@ -887,6 +894,10 @@ var ConsoleLibrary = (function() {
         if (url) {
           showCover(card, card.querySelector('img'), app, url);
           card._mlCoverTitle = app.title;
+          if (app.id === selected && heroArtShown()) {
+            if (waitForBatch) syncHeroArtNow();
+            else scheduleHeroArt();
+          }
         }
       }
       if (run.force || card._mlCoverTitle !== app.title) run.queue.push(app);

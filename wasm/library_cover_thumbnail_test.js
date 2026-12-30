@@ -61,6 +61,18 @@ const img = (f, id) => f.card(id).querySelector('img').src;
   f.c.ConsoleLibrary.flushHeroArt();
   assert(/^data:image\/png;base64,fixture-1-/.test(f.node('libraryHeroArt').src), 'big cover uses the full-size original');
 
+  const restored = fixture(3);
+  restored.c.document.documentElement = f.c.document.documentElement;
+  await restored.open();
+  restored.c.ConsoleLibrary.flushHeroArt();
+  const original = restored.node('libraryHeroArt').src;
+  restored.node('libraryFavorites').click();
+  restored.node('libraryAll').click();
+  await restored.flush();
+  assert(original && restored.node('libraryHeroArt').src === original, 'restore the full cover from a warm cache');
+  restored.suspend();
+  assert(!restored.node('libraryHeroArt').src, 'release the large image before streaming');
+
   // A renewed cover replaces the thumbnail and releases the old one; leaving the Library for a game releases them all.
   f.revision(); f.c.ConsoleLibrary.invalidateCovers(f.host); await f.open(); await f.flush();
   assert.deepStrictEqual(t.revoked.slice(0, 3).sort(), ['blob:thumb-1', 'blob:thumb-2', 'blob:thumb-3'], 'replaced thumbnails are released');
