@@ -21,23 +21,19 @@ Stream PC games through [VibeShine](https://github.com/Nonary/VibeShine) (recomm
 
 ## Start here
 
-Install VibeLight on a Samsung TV with **Tizen 5.5+** and put your streaming
-device on the same network.
+Install VibeLight on a Samsung TV with **Tizen 5.5+** and connect your PC and TV to the same network.
 
-1. [Download the WGT](https://github.com/samirmartins/vibelight-tizen/releases/latest).
-   For the lowest latency, turn off the TV's
-   [picture processing](TV-PICTURE-SETTINGS.md) or turn on Game Mode on the TV.
-2. [Install VibeLight on the TV](INSTALLATION.md). Preserve the signing profile when
-   updating; uninstalling can remove pairing and preferences.
-3. [WASM on PC](INSTALLATION.md#wasm-on-pc) connects directly to VibeShine or Sunshine.
-   The v5.0.2 preview also supports [WebRTC on PC](INSTALLATION.md#webrtc-on-pc) through the
-   Windows or Linux gateway.
+1. **Install VibeLight (recommended):** Open [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung), search for **VibeLight Tizen by samirmartins** and install it directly from the catalog.
+2. **Alternatively**, [download the latest WGT](https://github.com/samirmartins/vibelight-tizen/releases/latest) and follow the [installation guide](INSTALLATION.md).
+3. **Connect your PC:** Install [VibeShine](https://github.com/Nonary/VibeShine) (recommended) or [Sunshine](https://app.lizardbyte.dev/Sunshine/) and pair your TV.
 
-## v5.0.2 preview packages
+For the lowest latency, turn off the TV's [picture processing](TV-PICTURE-SETTINGS.md) or enable Game Mode on your TV.
 
-- `VibeLight-v5.0.2-samirmartins.wgt` — update the Normal TV app for PC streaming over WASM or WebRTC.
+## What's new in v5.0.2
 
-The PC WebRTC gateway is available in source only for this preview.
+Faster navigation, smarter cover caching, game search, alphabetical browsing, hidden games and a redesigned action bar with controller-specific shortcuts.
+
+[Full changelog](CHANGELOG.md#v502) · [Download VibeLight-v5.0.2-samirmartins.wgt](https://github.com/samirmartins/vibelight-tizen/releases/latest)
 
 ## Documentation
 
@@ -49,12 +45,12 @@ Illustrated setup, controller mapping and searchable answers. Settings →
 General & about → Guide and help opens a QR code for your phone and an offline
 controls reference on the TV.
 
-**Latest release: [v5.0.1](https://github.com/samirmartins/vibelight-tizen/releases/tag/v5.0.1)** ·
-[Changelog](CHANGELOG.md#v501) · [v5.0.2 preview notes](RELEASE_NOTES.md).
+**Latest release: [v5.0.2](https://github.com/samirmartins/vibelight-tizen/releases/tag/v5.0.2)** ·
+[Changelog](CHANGELOG.md#v502) · [Release notes](RELEASE_NOTES.md).
 
 ## Interface
 
-![VibeLight 5.0.2 preview with fictional games in four library layouts, controller mapping, diagnostics, stream menu, shortcuts, text entry and Wake and Play](docs/images/interface.gif)
+![VibeLight interface showcasing four library layouts, controller mapping, diagnostics, in-game menu, shortcuts, text entry and Wake and Play](docs/images/interface.gif)
 
 Actual VibeLight interface · Fictional games · AI-generated cover artwork<br>
 Simulated PCs and session data · [Image credits and licenses](docs/images/ATTRIBUTION.md).
@@ -75,6 +71,7 @@ Simulated PCs and session data · [Image credits and licenses](docs/images/ATTRI
 - Experimental 120 FPS on TVs that support it.
 - Ultra-low video latency may be unstable on some TVs/system versions (a compatibility
   warning is shown on Tizen 9.0+). It remains OFF by default.
+- **WebRTC (experimental):** optional PC streaming through a separate gateway.
 
 ## Development and feedback
 
