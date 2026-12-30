@@ -5,7 +5,8 @@
 var WebRtcHost = (function() {
   'use strict';
   var IDS_KEY = 'vibelight.webrtc.appids.v1';
-  var MAX_IDS = 1024;
+  // All host instances sharing a TV store must see assignments even after a failed write.
+  var stores = new WeakMap();
 
   function readTables(storage) {
     try {
@@ -22,33 +23,46 @@ var WebRtcHost = (function() {
     var key = fingerprint.slice(0, 16);
     var client = null;
     var sourceId = null;
-    var reverse = {};
-
     function table() {
-      var all = readTables(deps.storage);
-      var mine = all.hosts[key];
-      if (!mine || typeof mine.map !== 'object' || !(mine.next >= 1)) mine = { next: 1, map: {} };
-      if (Object.keys(mine.map).length > MAX_IDS) mine = { next: 1, map: {} }; // a runaway list starts again rather than grow
-      return { all: all, mine: mine };
+      var store = stores.get(deps.storage);
+      if (!store) {
+        store = {data: readTables(deps.storage), indexes: new Map(), dirty: false};
+        stores.set(deps.storage, store);
+      }
+      if (store.indexes.has(key)) return store.indexes.get(key);
+      var saved = store.data.hosts[key];
+      var mine = {next: 1, map: Object.create(null)};
+      var reverse = new Map();
+      if (saved && saved.map && typeof saved.map === 'object') {
+        if (Number.isInteger(saved.next) && saved.next > 0) mine.next = saved.next;
+        Object.keys(saved.map).forEach(function(name) {
+          var id = saved.map[name];
+          if (!Number.isInteger(id) || id <= 0 || id > 0xffffffff || reverse.has(id)) return;
+          mine.map[name] = id;
+          reverse.set(id, name);
+          mine.next = Math.max(mine.next, id + 1);
+        });
+      }
+      store.data.hosts[key] = mine;
+      var index = {store: store, mine: mine, reverse: reverse};
+      store.indexes.set(key, index);
+      return index;
     }
 
-    function numericId(stringId) {
-      var t = table();
-      if (!Object.prototype.hasOwnProperty.call(t.mine.map, stringId)) {
-        t.mine.map[stringId] = t.mine.next++;
-        t.all.hosts[key] = t.mine;
-        try { deps.storage.setItem(IDS_KEY, JSON.stringify(t.all)); } catch (e) {}
+    function numericId(index, name) {
+      var mine = index.mine;
+      if (mine.map[name] === undefined) {
+        // Never recycle an ID: it may still own a profile or a favorite.
+        if (mine.next > 0xffffffff) throw new Error('No more game identifiers available.');
+        mine.map[name] = mine.next++;
+        index.reverse.set(mine.map[name], name);
+        index.store.dirty = true;
       }
-      var number = t.mine.map[stringId];
-      reverse[number] = stringId;
-      return number;
+      return mine.map[name];
     }
 
     function stringIdFor(number) {
-      if (Object.prototype.hasOwnProperty.call(reverse, number)) return reverse[number];
-      var t = table();
-      for (var name in t.mine.map) if (t.mine.map[name] === number) { reverse[number] = name; return name; }
-      return null;
+      return table().reverse.get(Number(number)) || null;
     }
 
     function dropClient() {
@@ -110,14 +124,20 @@ var WebRtcHost = (function() {
         return current.listApps().then(function(message) {
           if (current !== client || (scope && scope.active === false)) throw new Error('Menu request cancelled');
           sourceId = message.sourceId || null;
-          var list = [];
+          var index = table(), list = [];
           host.currentGame = 0;
           (message.apps || []).forEach(function(app) {
             if (!app || typeof app.id !== 'string' || !app.id || typeof app.title !== 'string' || !app.title) return;
-            var number = numericId(app.id);
+            var number = numericId(index, app.id);
             list.push({ id: number, title: app.title });
             if (app.running === true) host.currentGame = number;
           });
+          if (index.store.dirty) {
+            try {
+              deps.storage.setItem(IDS_KEY, JSON.stringify(index.store.data));
+              index.store.dirty = false;
+            } catch (e) { /* Keep the live mapping and retry on the next catalog. */ }
+          }
           host._memCachedApplist = list;
           return list;
         });

@@ -133,3 +133,32 @@ test('stale connect, list, artwork and close cannot affect the new gateway sessi
   await assert.rejects(obsolete,/Gateway connection failed/);
   assert.equal(host.online,false);assert.equal(clients[2].closed,1);
 });
+
+test('batch stable IDs across quota failures, catalog growth, refresh and restart',async()=>{
+  for(const count of [3,1026]){
+    let reads=0,writes=0,full=count===3,saved=null;
+    const storage={getItem(){reads++;return saved;},setItem(key,value){
+      writes++;if(full)throw Error('quota');saved=value;
+    }};
+    const apps=Array.from({length:count},(_,i)=>({id:'app-'+i,title:'Title '+i}));
+    apps[0].id='__proto__';
+    class Client{async connect(){}close(){}async listApps(){return {apps};}}
+    const create=()=>loadTv({scripts:SCRIPTS}).context.WebRtcHost.create({
+      runtime:{GatewayClient:{GatewayClient:Client},NativeWebSocket:{NativeWebSocketNetwork:class{}}},
+      trust:{load:()=>({host:'pc.invalid'})},storage,
+      entry:{id:'test',hostname:'PC',webrtc:{fingerprint:'b'.repeat(64)}}});
+    const host=create();await host.connect();
+    const ids=Array.from(await host.getAppListWithCacheFlush(),a=>a.id);
+    assert.equal(new Set(ids).size,count);
+    assert.equal(host.appIdFor(ids[0]),apps[0].id);
+    assert.equal(reads,1);assert.equal(writes,1);
+    apps.reverse();
+    assert.deepEqual(Array.from(await host.getAppListWithCacheFlush(),a=>a.id),ids.slice().reverse());
+    full=false;await host.getAppListWithCacheFlush();
+    if(count===1026)assert.equal(writes,1);
+    host.close();
+    const next=create();await next.connect();
+    assert.deepEqual(Array.from(await next.getAppListWithCacheFlush(),a=>a.id),ids.slice().reverse());
+    next.close();
+  }
+});
