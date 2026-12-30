@@ -80,11 +80,11 @@ function clickElement(target) {
   // If a clickable child element is found, use it instead of the container
   if (toggleSwitch && typeof toggleSwitch.click === 'function') {
     // Dispatching events
+    focusElement(toggleSwitch);
     const eventOptions = { view: window, bubbles: true, cancelable: true };
     toggleSwitch.dispatchEvent(new MouseEvent('mousedown', eventOptions));
     toggleSwitch.dispatchEvent(new MouseEvent('mouseup', eventOptions));
     toggleSwitch.dispatchEvent(new MouseEvent('click', eventOptions));
-    setTimeout(() => focusElement(toggleSwitch), 250);
     return;
   }
   // Click the resolved element itself if it supports click event
@@ -412,13 +412,8 @@ class ListView {
   scrollToCardRow(row, cardsPerRow) {
     const array = this.func();
     const targetCard = array[row * cardsPerRow];
-    if (targetCard) {
-      requestAnimationFrame(() => {
-        targetCard.scrollIntoView({
-          behavior: 'smooth',
-          block: 'center'
-        });
-      });
+    if (targetCard && targetCard.scrollIntoView) {
+      targetCard.scrollIntoView({behavior: 'auto', block: 'nearest'});
     }
   }
 
@@ -486,7 +481,7 @@ const Views = {
         const menuButton = currentItem.children ? currentItem.children[1] : null;
         focusElement(menuButton);
         // Click the Host Menu button, show the Host Menu dialog and push the view
-        setTimeout(() => clickElement(menuButton), 250);
+        clickElement(menuButton);
       }
     },
     switch: function() {

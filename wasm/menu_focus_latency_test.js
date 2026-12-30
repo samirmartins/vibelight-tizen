@@ -1,0 +1,28 @@
+'use strict';
+const assert = require('assert'), fs = require('fs'), vm = require('vm');
+const {load} = require('./fixtures/navigation-fixture.cjs');
+const f = load();
+const {c,log,el,views} = f;
+const source = fs.readFileSync('wasm/platform/index.js','utf8');
+vm.runInContext(source.slice(source.indexOf('function navigateSettingsView('),source.indexOf('function handleSettingsView(')),c);
+const calls = [];
+Object.assign(c.Navigation,{pop(){calls.push('pop');},push(){calls.push('push');},switch(){calls.push('focus');}});
+c.navigateSettingsView(views.BasicSettings);
+assert.deepStrictEqual(calls,['pop','push','focus'],'settings pane takes focus in the same command');
+
+const row = el('pc'), menu = el('menu');
+row.children = [el('play'), menu];
+el('host-grid').children = [row];
+views.Hosts.press();
+assert.deepStrictEqual(log,['focus:menu','click:menu']);
+const toggle = el('switch');
+row.querySelector = () => toggle;
+c.clickElement(row);
+assert.equal(c.document.activeElement,toggle);
+assert.equal(f.timers.length,0,'no stale refocus after leaving settings');
+let scroll;
+row.scrollIntoView = options => {scroll=options;};
+views.Hosts.view.scrollToCardRow(0,5);
+assert.equal(scroll.block,'nearest');
+assert.equal(scroll.behavior,'auto');
+console.log('PC and settings commands do not schedule delayed focus PASS');

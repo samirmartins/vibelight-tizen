@@ -1592,7 +1592,7 @@ function resetSettingsView() {
 function navigateSettingsView(view) {
   Navigation.pop();
   Navigation.push(view);
-  setTimeout(() => Navigation.switch(), 250);
+  Navigation.switch();
 }
 
 // Handle category selection, display appropriate options, and navigate to the provided settings pane
