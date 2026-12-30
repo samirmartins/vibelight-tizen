@@ -43,7 +43,7 @@
         <!-- Navigation bar -->
         <nav class="mdl-navigation">
           <button type="button" id="libraryHomeBtn" class="console-toolbar-button">Library</button>
-          <button type="button" id="libraryPCsBtn" class="console-toolbar-button">PCs</button>
+          <button type="button" id="libraryPCsBtn" class="console-toolbar-button">Devices</button>
           <div id="themeControl">
             <button type="button" id="themeBtn" class="console-toolbar-button" aria-label="Appearance" aria-haspopup="menu" aria-expanded="false" aria-controls="themeMenu">
               <span id="themeSwatch" data-theme-swatch="prism" aria-hidden="true"></span><span id="themeName">Appearance</span><span aria-hidden="true">▾</span>
@@ -89,17 +89,18 @@
     </header>
     <main id="main-content" class="mdl-layout__content">
       <div id="host-grid">
-        <div id="addHostContainer" class="host-add-container mdl-card mdl-shadow--4dp" role="link" tabindex="0" aria-label="Add Host">
+        <div id="addHostContainer" class="host-add-container mdl-card mdl-shadow--4dp" role="link" tabindex="0" aria-label="Add device">
           <div id="host-add" class="mdl-card__title mdl-card--expand">
             <div class="host-title mdl-card__title-text">
-              <span class="host-text">Add Host</span>
+              <span id="addDeviceLabel" class="host-text">Add device</span>
             </div>
           </div>
         </div>
-        <div id="scanHostsContainer" class="host-add-container host-scan-container mdl-card mdl-shadow--4dp" role="button" tabindex="0" aria-label="Find PCs" aria-disabled="false">
+        <div id="scanHostsContainer" class="host-add-container host-scan-container mdl-card mdl-shadow--4dp" role="button" tabindex="0" aria-label="Find devices" aria-disabled="false">
           <div class="mdl-card__title mdl-card--expand">
             <div class="host-title mdl-card__title-text">
-              <span class="host-text">Find PCs</span>
+              <span id="scanDeviceLabel" class="host-text">Find devices</span>
+              <span id="discoveryStatus" role="status"></span>
             </div>
           </div>
         </div>
@@ -107,7 +108,7 @@
       <div id="settings-list" class="hide-container">
         <!-- Left Pane: Settings Categories -->
         <div id="settings-left-pane">
-<div class="settings-categories"><div tabindex="0" class="settings-category" data-category="basicSettings" onclick="handleSettingsView('basicSettings')"><i class="settings-category-icons material-icons">image</i><label>Picture</label></div><div tabindex="0" class="settings-category" data-category="audioSettings" onclick="handleSettingsView('audioSettings')"><i class="settings-category-icons material-icons">volume_up</i><label>Sound</label></div><div tabindex="0" class="settings-category" data-category="inputSettings" onclick="handleSettingsView('inputSettings')"><i class="settings-category-icons material-icons">sports_esports</i><label>Controls</label></div><div tabindex="0" class="settings-category" data-category="hostSettings" onclick="handleSettingsView('hostSettings')"><i class="settings-category-icons material-icons">desktop_windows</i><label>PCs and library</label></div><div tabindex="0" class="settings-category" data-category="advancedSettings" onclick="handleSettingsView('advancedSettings')"><i class="settings-category-icons material-icons">assessment</i><label>Diagnosis</label></div><div tabindex="0" class="settings-category" data-category="aboutSettings" onclick="handleSettingsView('aboutSettings')"><i class="settings-category-icons material-icons">settings</i><label>General and about</label></div></div>
+<div class="settings-categories"><div tabindex="0" class="settings-category" data-category="basicSettings" onclick="handleSettingsView('basicSettings')"><i class="settings-category-icons material-icons">image</i><label>Picture</label></div><div tabindex="0" class="settings-category" data-category="audioSettings" onclick="handleSettingsView('audioSettings')"><i class="settings-category-icons material-icons">volume_up</i><label>Sound</label></div><div tabindex="0" class="settings-category" data-category="inputSettings" onclick="handleSettingsView('inputSettings')"><i class="settings-category-icons material-icons">sports_esports</i><label>Controls</label></div><div tabindex="0" class="settings-category" data-category="hostSettings" onclick="handleSettingsView('hostSettings')"><i class="settings-category-icons material-icons">desktop_windows</i><label>Devices and library</label></div><div tabindex="0" class="settings-category" data-category="advancedSettings" onclick="handleSettingsView('advancedSettings')"><i class="settings-category-icons material-icons">assessment</i><label>Diagnosis</label></div><div tabindex="0" class="settings-category" data-category="aboutSettings" onclick="handleSettingsView('aboutSettings')"><i class="settings-category-icons material-icons">settings</i><label>General and about</label></div></div>
         </div>
         <!-- Right Pane: Settings Options -->
         <div id="settings-right-pane">
@@ -570,16 +571,16 @@
   </div>
   <div id="addHostDialogOverlay" class="dialog-overlay">
     <dialog id="addHostDialog" class="mdl-dialog">
-      <h3 id="addHostDialogTitle" class="mdl-dialog__title">Add Host</h3>
+      <h3 id="addHostDialogTitle" class="mdl-dialog__title">Add device</h3>
       <div id="ipAddressInputField" class="mdl-dialog__content">
         <div class="mdl-textfield mdl-js-textfield mdl-textfield--floating-label">
-          <label class="mdl-textfield__label" for="ipAddressTextInput">IP address or hostname of host PC</label>
+          <label class="mdl-textfield__label" for="ipAddressTextInput">IP address or hostname</label>
           <input type="text" id="ipAddressTextInput" class="mdl-textfield__input" maxlength="253" placeholder="Enter IP, Hostname or [IP]:Port...">
         </div>
       </div>
       <div id="ipAddressSelectFields" class="mdl-dialog__content">
         <div class="select-option-field select-option-field-floating-label">
-          <label class="mdl-textfield__label">IP address or hostname of host PC</label>
+          <label class="mdl-textfield__label">IPv4 address</label>
           <select id="ipAddressField1" class="ip-address-select-field" name="ipAddressField1" tabindex="-1"></select>
           <select id="ipAddressField2" class="ip-address-select-field" name="ipAddressField2" tabindex="-1"></select>
           <select id="ipAddressField3" class="ip-address-select-field" name="ipAddressField3" tabindex="-1"></select>

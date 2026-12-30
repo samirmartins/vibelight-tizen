@@ -356,6 +356,10 @@ var WebRtcBridge = (function() {
     card.appendChild(cell);
     card.appendChild(menu);
     card.appendChild(status);
+    var hint = document.createElement('span');
+    hint.className = 'host-wake-hint';
+    hint.textContent = 'Paired';
+    card.appendChild(hint);
     setBadge(card, entry.badge);
     card.onclick = function() { openWebRtcLibrary(DualHostStore.get(entry.id) || entry); };
     menu.onclick = function(event) {
@@ -502,6 +506,10 @@ var WebRtcBridge = (function() {
     status.className = 'material-icons host-center-icon';
     card.appendChild(cell);
     card.appendChild(status);
+    var hint = document.createElement('span');
+    hint.className = 'host-wake-hint';
+    hint.textContent = 'Found · Pair';
+    card.appendChild(hint);
     return card;
   }
 
@@ -554,6 +562,7 @@ var WebRtcBridge = (function() {
       network = discoveryNetwork;
     }
     var networkInfo = (options && options.networkInfo) || rt.tvNetworkInfo;
+    var responding = new Set();
     var processed = {};
     var fresh = {};
     var automatic = options && options.automatic;
@@ -582,6 +591,7 @@ var WebRtcBridge = (function() {
         processed[key] = true;
         var known = DualHostStore.list().some(function(entry) { return entry.webrtc && entry.webrtc.fingerprint === host.fingerprint; });
         if (known) {
+          responding.add(host.fingerprint);
           DualHostStore.updateAddress(host.fingerprint, host.host, host.port);
           try {
             var saved = trust().load(host.fingerprint);
@@ -592,6 +602,14 @@ var WebRtcBridge = (function() {
           fresh[host.fingerprint] = host;
         }
         changed = true;
+      });
+      if (complete !== undefined || changed) DualHostStore.list().forEach(function(entry) {
+        if (!entry.webrtc || entry.wasm) return;
+        var fingerprint = entry.webrtc.fingerprint;
+        var card = el('host-container-rtc-' + fingerprint.slice(0,16));
+        var hint = card && card.querySelector('.host-wake-hint');
+        if (hint && (complete === true || responding.has(fingerprint)))
+          hint.textContent = responding.has(fingerprint) ? 'Online' : 'Paired · Offline';
       });
       if (!changed && !(previous.length && complete !== undefined)) return;
       // Preserve cards during progress. A partial sweep may have skipped a phone,

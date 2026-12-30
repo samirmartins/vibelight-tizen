@@ -193,10 +193,14 @@ function getBuildVersion(version) {
 }
 
 // Updates the host status indicator based on the host's online and paired status
+function deviceHint(host) {
+  if (host.online) return host.paired ? 'Online' : 'Found · Pair';
+  return host.paired ? 'Paired · Offline · OK: Wake PC' : 'Offline';
+}
 function updateHostStatusIndicator(host) {
   WakeHost.hostUpdated(host);
   var hint = document.getElementById('host-wake-' + host.serverUid);
-  if (hint) hint.textContent = host.online ? 'PC menu · Wake-on-LAN' : 'Offline · OK: Wake PC';
+  if (hint) hint.textContent = deviceHint(host);
   var indicator = document.querySelector('#host-status-' + host.serverUid);
   // If the indicator element is not found, exit the function early
   if (!indicator) {
@@ -319,7 +323,7 @@ function snackbarLogLong(givenMessage) {
 // Handle layout elements when displaying the Hosts view
 function showHostsMode(startup) {
   console.log('%c[index.js, showHostsMode]', 'color: green;', 'Entering "Show Hosts" mode.');
-  $('#header-title').html('Hosts');
+  $('#header-title').html('Devices');
   $('#header-logo').show();
   $('#main-header').show();
   $('.nav-menu-parent').show();
@@ -346,6 +350,20 @@ function showHostsMode(startup) {
   scheduleHostDiscovery(startup, 1000);
 }
 
+function discoveryFeedback(searching, empty) {
+  if (!document.getElementById) return;
+  var status = document.getElementById('discoveryStatus');
+  if (!status) return;
+  status.textContent = searching ? 'Searching for devices…' : '';
+  if (searching) return;
+  function label(id, card, value) {
+    var node = document.getElementById(id), parent = document.getElementById(card);
+    if (node) node.textContent = value;
+    if (parent && parent.setAttribute) parent.setAttribute('aria-label', value);
+  }
+  label('addDeviceLabel','addHostContainer',empty ? 'Enter IP' : 'Add device');
+  label('scanDeviceLabel','scanHostsContainer',empty ? 'Search again' : 'Find devices');
+}
 var discoveryVisit = 0;
 function stopHostDiscoveryTimer() {
   ++discoveryVisit;
@@ -367,15 +385,19 @@ function scheduleHostDiscovery(startup, delay) {
       startupScanTimer = setTimeout(scan, 2000);
       return;
     }
-    if (startup && !Object.keys(hosts).length) {
-      snackbarLog('Scanning the local network to discover new hosts...');
-      startSubnetScanner();
-    }
-    if (typeof WebRtcBridge !== 'undefined' && WebRtcBridge.enabled()) {
-      Promise.resolve(WebRtcBridge.discoverGateways({automatic:true})).then(function() {
-        if (visit === discoveryVisit && !document.hidden && !isInGame) scheduleHostDiscovery(false, 12000);
-      });
-    }
+    var rtc = typeof WebRtcBridge !== 'undefined' && WebRtcBridge.enabled();
+    var scanPc = startup && !Object.keys(hosts).length;
+    if (!scanPc && !rtc) return;
+    discoveryFeedback(true);
+    // Start the PC scan first because it cancels an older gateway sweep.
+    var pc = scanPc ? new Promise(function(done) {
+      if (!searchForPcs(done)) done(0);
+    }) : 0;
+    Promise.all([pc, rtc ? WebRtcBridge.discoverGateways({automatic:true}) : 0]).then(function(counts) {
+      if (visit !== discoveryVisit || document.hidden || isInGame) return;
+      discoveryFeedback(false, !counts[0] && !counts[1]);
+      if (rtc) scheduleHostDiscovery(false, 12000);
+    });
   }, delay);
 }
 
@@ -658,6 +680,7 @@ function searchForPcsCard() {
     if (!started) done(0);
   });
   if (!started && !scanWebRtc) return;
+  discoveryFeedback(true);
   var search = activePcCardSearch = {};
   card.setAttribute('aria-disabled', 'true');
   card.classList.add('host-cell-inactive');
@@ -678,6 +701,7 @@ function searchForPcsCard() {
     activePcCardSearch = null;
     card.setAttribute('aria-disabled', 'false');
     card.classList.remove('host-cell-inactive');
+    discoveryFeedback(false, !counts[0] && !counts[1]);
     if (counts[0] === null || isInGame) return;
     if (scanWebRtc) scheduleHostDiscovery(false, 12000);
     var total = counts[0] + (counts[1] || 0);
@@ -694,6 +718,7 @@ function searchForPcsCard() {
 function cancelPcSearchCard() {
   if (!activePcCardSearch) return false;
   activePcCardSearch = null;
+  discoveryFeedback(false);
   stopSubnetScanner();
   var card = document.getElementById('scanHostsContainer');
   if (card) {
@@ -1075,7 +1100,7 @@ function addHostToGrid(host, ismDNSDiscovered) {
   hostContainer.append(hostStatusIndicator);
   hostContainer.append($('<span>', {
     id: 'host-wake-' + host.serverUid, class: 'host-wake-hint',
-    text: host.online ? 'PC menu · Wake-on-LAN' : 'Offline · OK: Wake PC'
+    text: deviceHint(host)
   }));
 
   // Set initial status

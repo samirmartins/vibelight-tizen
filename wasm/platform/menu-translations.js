@@ -1,5 +1,22 @@
 // Bundled English, Brazilian Portuguese and Spanish menu text.
 var MenuTranslations = [
+  ["Paired", "Pareado", "Vinculado"],
+  ["Paired · Offline · OK: Wake PC", "Pareado · Offline · OK: Ligar PC", "Vinculado · Sin conexión · OK: Encender PC"],
+
+  ["Devices", "Dispositivos", "Dispositivos"],
+  ["Devices and library", "Dispositivos e biblioteca", "Dispositivos y biblioteca"],
+  ["Searching for devices…", "Procurando dispositivos…", "Buscando dispositivos…"],
+  ["Enter IP", "Digitar IP", "Introducir IP"],
+  ["Find devices", "Buscar dispositivos", "Buscar dispositivos"],
+  ["Add device", "Adicionar dispositivo", "Añadir dispositivo"],
+  ["IP address or hostname", "IP ou nome do dispositivo", "IP o nombre del dispositivo"],
+  ["IPv4 address", "Endereço IPv4", "Dirección IPv4"],
+  ["Search again", "Buscar novamente", "Buscar de nuevo"],
+  ["Online", "Online", "En línea"],
+  ["Offline", "Offline", "Sin conexión"],
+  ["Found · Pair", "Encontrado · Parear", "Encontrado · Vincular"],
+  ["Paired · Offline", "Pareado · Offline", "Vinculado · Sin conexión"],
+
   ["Search by title", "Buscar por título", "Buscar por título"],
   ["Visibility", "Visibilidade", "Visibilidad"],
   ["Hide on this TV", "Ocultar nesta TV", "Ocultar en esta TV"],

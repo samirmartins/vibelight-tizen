@@ -17,7 +17,7 @@ function fixture(saved) {
     setTimeout(fn) { timer = fn; return 1; }, clearTimeout() { timer = null; },
     stopSubnetScanner() { active = false; },
     startSubnetScanner() { active = false; events.push('wasm'); },
-    searchForPcs(done) { done(0); return true; },
+    searchForPcs(done) { if (!saved) events.push('wasm'); done(0); return true; },
     WebRtcBridge: {enabled: () => true, discoverGateways() {
       active = true; events.push('rtc'); return Promise.resolve(0);
     }}
@@ -47,7 +47,7 @@ for (const leave of [
 {
   const f = fixture(false);
   f.app.restoreUiAfterWasmLoad(); f.app.searchForPcsCard(); f.tick();
-  assert.deepStrictEqual(f.events, ['rtc'], 'manual search supersedes the scheduled scan');
+  assert.deepStrictEqual(f.events, ['wasm','rtc'], 'manual search supersedes the scheduled scan');
 }
 console.log('automatic_gateway_search_test: discovery order, saved hosts and cancellation OK');
 
@@ -75,5 +75,16 @@ for (const manual of [false,true]) {
     assert.equal(scans,2,'one visible candidate must not stop discovery of other phones');
     f.app.showSettingsMode();
     setImmediate(()=>{f.tick();assert.equal(scans,2,'no stale restart in Settings');});
+  });
+}
+{
+  const f = fixture(false), labels = {};
+  f.app.document.getElementById = id => labels[id] || (labels[id] = {});
+  f.app.restoreUiAfterWasmLoad();
+  f.tick();
+  assert.equal(labels.discoveryStatus.textContent, 'Searching for devices…');
+  setImmediate(() => {
+    assert.equal(labels.scanDeviceLabel.textContent, 'Search again');
+    assert.equal(labels.addDeviceLabel.textContent, 'Enter IP');
   });
 }
