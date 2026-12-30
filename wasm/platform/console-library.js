@@ -1395,6 +1395,11 @@ var ConsoleLibrary = (function() {
   function folded(title) {
     return title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
   }
+  var searchTitles = new WeakMap();
+  function searchTitle(app) {
+    if (!searchTitles.has(app)) searchTitles.set(app, folded(app.title));
+    return searchTitles.get(app);
+  }
   function openPicker(name) {
     var search = name === 'librarySearch', alphabet = name === 'libraryAZ', manage = !search && !alphabet;
     var input = el('pickerInput'), results = el('pickerResults'), preview = el('pickerPreview');
@@ -1418,21 +1423,27 @@ var ConsoleLibrary = (function() {
       save();
     }
     hideButton.onclick = function() { visibility(target, true); };
+    results.textContent = '';
+    var buttons = new Map();
     function populate() {
       var names = search ? ['pickerInput'] : hideButton.hidden ? [] : ['pickerHide'];
-      results.textContent = '';
-      var rows = manage ? apps.filter(function(app) { return r.hidden.indexOf(app.id) >= 0; }) : list();
+      var hidden = manage && new Set(r.hidden);
+      var rows = manage ? apps.filter(function(app) { return hidden.has(app.id); }) : list();
+      var matches = [];
+      var restore = manage && typeof MenuI18n !== 'undefined' ? MenuI18n.text('Restore') : 'Restore';
       var seen = new Set(), query = folded(input.value);
-      if (alphabet) rows.sort(function(a,b) { return folded(a.title).localeCompare(folded(b.title)); });
+      if (alphabet) rows = rows.slice().sort(function(a,b) { return searchTitle(a).localeCompare(searchTitle(b)); });
       rows.forEach(function(app) {
-        var title = folded(app.title), letter = /^[A-Z]/.test(title) ? title[0] : '#';
+        var title = searchTitle(app), letter = /^[A-Z]/.test(title) ? title[0] : '#';
         if ((alphabet && seen.has(letter)) || (search && title.indexOf(query) < 0)) return;
-        seen.add(letter);
+        if (alphabet) seen.add(letter);
+        matches.push(app);
+        names.push('pickerItem' + app.id);
+        if (buttons.has(app)) return;
         var button = document.createElement('button');
         button.id = 'pickerItem' + app.id;
         button.className = 'console-button';
         button.type = 'button';
-        var restore = typeof MenuI18n !== 'undefined' ? MenuI18n.text('Restore') : 'Restore';
         button.textContent = alphabet ? letter : manage ? restore + ' · ' + app.title : app.title;
         if (alphabet) button.onfocus = function() { preview.textContent = letter + ' · ' + app.title; };
         button.onclick = function() {
@@ -1442,8 +1453,15 @@ var ConsoleLibrary = (function() {
           select(app.id);
           returnToCards();
         };
-        names.push(button.id);
-        results.appendChild(button);
+        buttons.set(app, button);
+      });
+      var wanted = new Set(matches);
+      buttons.forEach(function(button,app) {
+        if (!wanted.has(app)) { results.removeChild(button); buttons.delete(app); }
+      });
+      matches.forEach(function(app,i) {
+        var button = buttons.get(app);
+        if (results.children[i] !== button) results.insertBefore(button, results.children[i] || null);
       });
       el('pickerEmpty').hidden = !!results.children.length;
       names.push('pickerClose');

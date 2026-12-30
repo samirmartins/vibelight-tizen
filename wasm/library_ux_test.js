@@ -65,8 +65,10 @@ async function browse() {
   const buttons = () => f.node('pickerResults').children;
   f.node('librarySearch').click();
   const input = f.node('pickerInput');
+  const tree = buttons().find(row => row.textContent === 'Árvore');
   input.value = 'ARVO'; input.oninput();
   assert.deepEqual(buttons().map(n => n.textContent), ['Árvore']);
+  assert.strictEqual(buttons()[0], tree, 'reuse search results across edits');
   f.node('pickerClose').click();
   f.node('libraryAZ').click();
   assert.deepEqual(buttons().map(n => n.textContent), ['#','A','G']);
