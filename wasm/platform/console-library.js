@@ -927,7 +927,9 @@ var ConsoleLibrary = (function() {
     }).then(function(value) {
       if (!valid(token)) return;
       apps = cleanApps(value); record().apps = apps; host._memCachedApplist = apps;
-      save(); checking = false; status(phone() ? 'Phone connected · ' + apps.length + ' apps' : 'PC online · ' + apps.length + ' games');
+      save(); checking = false;
+      if (phone() && host.captureRequired) status('Allow screen capture on the phone, then start again');
+      else status(phone() ? 'Phone connected · ' + apps.length + ' apps' : 'PC online · ' + apps.length + ' games');
       watchGateway(token, returningGateway);
       if (host.online) resumePendingPlay();
       else if (!retryTimer) dropPendingPlay();

@@ -785,6 +785,7 @@ var WebRtcBridge = (function() {
     session = WebRtcSession.create({
       runtime: runtime(), video: el('webrtcVideo'), storage: localStorage, document: document,
       onState: function(state) {
+        if (state === 'streaming' && host.deviceKind === 'android') host.captureRequired = false;
         if (typeof StreamStartup === 'undefined' || !StreamStartup.active()) return;
         if (state === 'streaming') {
           StreamStartup.finish();
@@ -797,8 +798,8 @@ var WebRtcBridge = (function() {
       },
       onStatus: function(message) { say(tr(message)); },
       onError: function(message, problem) {
-        if (host.deviceKind === 'android' && /Allow screen capture on the phone/i.test(String(message)))
-          message = 'Allow screen capture on the phone, then start again';
+        if (host.deviceKind === 'android' && message === 'Allow screen capture on the phone, then start again')
+          host.captureRequired = true;
         if (typeof StreamStartup !== 'undefined' && StreamStartup.active()) StreamStartup.finish();
         if (problem) say(tr('The chosen {0} cannot be streamed over WebRTC. Change it in Settings.').replace('{0}', tr(problem)));
         else say(tr(String(message)));
@@ -871,7 +872,8 @@ var WebRtcBridge = (function() {
     }
     var gateway = host.gateway();
     if (!gateway || !gateway.ready) {
-      say(tr('Not connected to this host. Use Refresh PC and library.'));
+      say(tr(host.deviceKind === 'android' ? 'Phone unavailable. Check the host on your phone and refresh apps.' :
+        'Not connected to this host. Use Refresh PC and library.'));
       return Promise.resolve({ status: 'failed' });
     }
     var notice = null;

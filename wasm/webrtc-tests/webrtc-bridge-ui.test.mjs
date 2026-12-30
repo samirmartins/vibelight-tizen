@@ -567,3 +567,20 @@ test('phone review requires a choice, leaves the profile intact and refuses stal
   assert.equal(answers[2].bitrate,40);assert.equal(answers[2].codec,'H264');
   assert.equal(current.bitrate,80);assert.equal(t.context.isInGame,false);
 });
+
+test('phone capture permission stays actionable until streaming starts',async()=>{
+  const t=tv(), calls=[];
+  appShell(t,calls);
+  let events;
+  t.context.WebRtcSession.create=options=>{events=options;return {start(){}};};
+  t.context.WebRtcHost.create=()=>({deviceKind:'android',appIdFor:()=>'1',gateway:()=>({ready:true,capabilities:{videoModes:[{width:1920,height:1080,fps:60}],codecs:['h264']}})});
+  await t.bridge.openWebRtcLibrary({id:'test',hostname:'Phone',webrtc:{fingerprint:FP1}});
+  const phone=t.context.__libraryHost;
+  await phone.play(1);
+  events.onError('Allow screen capture on the phone, then start again');
+  events.onEnded();
+  assert.equal(phone.captureRequired,true);
+  await phone.play(1);
+  events.onState('streaming');
+  assert.equal(phone.captureRequired,false);
+});
