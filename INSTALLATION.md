@@ -6,33 +6,26 @@ This is the Markdown installation reference. The illustrated guide is online in
 [English](https://vibelight.samirmartins.com.br/?lang=en#install),
 [Português (Brasil)](https://vibelight.samirmartins.com.br/pt-br/?lang=pt-br#install)
 and [Español](https://vibelight.samirmartins.com.br/es/?lang=es#install).
-It covers [v5.0.1](https://github.com/samirmartins/vibelight-tizen/releases/tag/v5.0.1).
-The WebRTC instructions below apply to the v5.0.2 preview.
+It covers [v5.0.2](https://github.com/samirmartins/vibelight-tizen/releases/tag/v5.0.2).
 
 ## Apps2Samsung (recommended)
 
-1. Download a `.wgt` from the [latest release](https://github.com/samirmartins/vibelight-tizen/releases/latest).
+1. Download and open [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung/releases/latest).
 2. On the TV, open **Apps / App Settings**, enter `12345`, enable **Developer Mode**, enter the installer device's IP address and restart the TV. Menu details vary by model.
-3. Download [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung/releases/latest), open it, and select the TV or enter its IP address.
-4. Select your downloaded `.wgt` and follow the signing/installation prompts. The option's name varies by Apps2Samsung version. Sign in to Samsung if requested.
+3. Select your TV in Apps2Samsung or enter its IP address.
+4. Search for **VibeLight Tizen by samirmartins** in the catalog and follow the installation prompts. Sign in to Samsung if requested.
 
-Starting in v5.0.0, VibeLight ships a single release package (`VibeLight-v5.0.1-samirmartins.wgt` for the current release).
-The separate ForceGM variant has been discontinued. For the lowest latency, turn off the TV's
-[picture processing](TV-PICTURE-SETTINGS.md) or enable Game Mode directly on the TV.
+Alternatively, [download the latest WGT](https://github.com/samirmartins/vibelight-tizen/releases/latest) and install it manually through Apps2Samsung.
 
-The in-app **Ultra-low video latency** setting (called **Game Mode** in v4.0.2)
-controls the decoder and defaults to **OFF**. It can be unstable on some TVs/system
-versions (a compatibility warning is shown on Tizen 9.0+); leave it off on the
-previously tested Tizen 9 configuration.
+**Current installation package:** `VibeLight-v5.0.2-samirmartins.wgt`
+
+For the lowest latency, disable [picture processing](TV-PICTURE-SETTINGS.md) or enable Game Mode on your TV.
+
+The in-app **Ultra-low video latency** setting controls the video decoder and defaults to **OFF**. It may cause instability on some TVs, particularly on Tizen 9.0+.
 
 ### Updates
 
-Updates from previous Normal or ForceGM releases share the same application identity. Updates preserve settings
-and pairing only when the author certificate remains compatible and the installer
-does not uninstall the app. Reuse your Apps2Samsung signing profile and existing
-author certificate. Review automatic recovery after a certificate/install error:
-it may remove the app and its data. Check the installer's messages before
-proceeding; a clean reinstall requires pairing again.
+When updating VibeLight, reuse your existing signing profile and avoid uninstalling the app to help preserve your settings and pairings.
 
 ## Tizen Studio (alternative)
 
@@ -48,8 +41,7 @@ The downloaded WGT must be repackaged and signed for the TV; installing it uncha
 
 ## After installing
 
-All three paths use the same TV app. Under **PCs**, choose **Find PCs** or
-**Add Host**. Keep the TV and the host on the same LAN.
+Connect your TV and PC to the same network. Open **Devices** to discover your PC automatically or select **Add device** to enter its IP address manually.
 
 ### WASM on PC
 
@@ -59,13 +51,9 @@ All three paths use the same TV app. Under **PCs**, choose **Find PCs** or
 3. Enter the PIN shown on the TV in the host's web interface, then choose a game in
    the TV library. See the [illustrated PIN guide](https://vibelight.samirmartins.com.br/#pair-pin).
 
-### v5.0.2 preview packages
+### WebRTC on PC (experimental)
 
-- `VibeLight-v5.0.2-samirmartins.wgt` — update the Normal TV app for PC streaming over WASM or WebRTC.
-
-### WebRTC on PC
-
-1. For developers testing a local build, open the VibeLight Gateway on the PC. Windows and Linux installers are outside the preview packages.
+1. Build and run the VibeLight Gateway on your PC. The gateway is currently available as source code only.
 2. Follow the gateway's setup to connect it to the PC's VibeShine or Sunshine
    instance and select **Pair a TV**.
 3. Select the gateway on the TV and choose **WebRTC** or **Both** when offered.
@@ -74,5 +62,4 @@ All three paths use the same TV app. Under **PCs**, choose **Find PCs** or
 4. Open the library. On a dual PC, **Open via WebRTC** in the PC menu opens the
    WebRTC library. Its header badge identifies the active transport.
 
-Check your installed version against the [release notes](RELEASE_NOTES.md). Building from source uses the separate
-[local compilation and packaging guide](build-tools/README.md#local-compilation-and-packaging).
+[Release notes](RELEASE_NOTES.md) · [Build from source](build-tools/README.md#local-compilation-and-packaging)
