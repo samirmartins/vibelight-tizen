@@ -861,7 +861,10 @@ var WebRtcBridge = (function() {
 
   function playOn(host, numericId, approved) {
     var appId = host.appIdFor(Number(numericId));
-    if (appId === null) { say(tr('This game is no longer available on the host.')); return Promise.resolve({ status: 'failed' }); }
+    if (appId === null) {
+      say(tr(host.deviceKind === 'android' ? 'This app is no longer available on the phone.' : 'This game is no longer available on the host.'));
+      return Promise.resolve({ status: 'failed' });
+    }
     var current = approved || launchSettings(host, numericId);
     if (!current) return Promise.resolve({ status: 'failed' });
     // Everything that can be refused before the screen changes hands is checked first: the Library stays where it is.

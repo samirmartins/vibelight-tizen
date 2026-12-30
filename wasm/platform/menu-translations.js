@@ -1,5 +1,7 @@
 // Bundled English, Brazilian Portuguese and Spanish menu text.
 var MenuTranslations = [
+  ["This app is no longer available on the phone.", "Este app não está mais disponível no celular.", "Esta app ya no está disponible en el móvil."],
+
   ["App profile", "Perfil do app", "Perfil de la app"],
 
   ["{0} new device(s) found. Select one to pair.", "{0} dispositivo(s) novo(s). Escolha um para parear.", "{0} dispositivo(s) nuevo(s). Elige uno para vincular."],

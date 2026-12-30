@@ -584,3 +584,14 @@ test('phone capture permission stays actionable until streaming starts',async()=
   events.onState('streaming');
   assert.equal(phone.captureRequired,false);
 });
+
+test('a removed phone app never triggers a PC game error or starts a stream',async()=>{
+  const t=tv(), calls=[];
+  appShell(t,calls);
+  t.context.WebRtcHost.create=()=>({deviceKind:'android',appIdFor:()=>null});
+  await t.bridge.openWebRtcLibrary({id:'test',hostname:'Phone',webrtc:{fingerprint:FP1}});
+  const result=await t.context.__libraryHost.play(9);
+  assert.equal(result.status,'failed');
+  assert.equal(t.snacks.at(-1),'This app is no longer available on the phone.');
+  assert.equal(t.context.isInGame,false);
+});
