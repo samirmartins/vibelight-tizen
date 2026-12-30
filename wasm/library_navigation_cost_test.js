@@ -84,6 +84,24 @@ checks.push(check((f,lib) => {
   assert.equal(writes,1);
 }));
 
+checks.push((async () => {
+  const f = fixture(120);
+  await f.open();
+  let labels = 0;
+  const card = f.card(1), set = card.setAttribute.bind(card);
+  card.setAttribute = (key,value) => {if(key === 'aria-label') labels++; set(key,value);};
+  f.node('libraryRefresh').click(); await f.flush();
+  assert.equal(labels,0,'unchanged refresh must not rewrite labels');
+  f.apps[0].title = 'Changed';
+  f.node('libraryRefresh').click(); await f.flush();
+  assert.equal(card['aria-label'],'Changed');
+  assert.equal(labels,1);
+  f.c.ConsoleLibrary.select(60); f.c.ConsoleLibrary.favorite();
+  assert.equal(f.node('game-grid').children[0],f.card(60));
+  f.c.ConsoleLibrary.favorite();
+  assert.equal(f.node('game-grid').children[59],f.card(60));
+})());
+
 Promise.all(checks).then(() => {
   console.log('library_navigation_cost_test: selection, settings reads and targeted updates PASS');
 }).catch(error => { console.error(error); process.exitCode = 1; });

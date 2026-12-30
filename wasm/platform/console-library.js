@@ -763,20 +763,45 @@ var ConsoleLibrary = (function() {
     // A loaded card needs no cover work on focus alone. Scrolling triggers its own coalesced update.
     if (!selectedCard || !selectedCard._mlCoverTitle) scheduleCovers();
   }
-  function list() {
+  var collator, orderCache;
+  var titleOptions = {numeric: true, sensitivity: 'base'};
+  try { collator = new Intl.Collator(undefined, titleOptions); } catch (e) { /* Older TV engines. */ }
+  function list(changedFavorite) {
     var r = record(), descending = el('sortAppsListSwitch').checked;
-    var result = apps.filter(function(app) {
-      if (r.hidden.indexOf(app.id) !== -1) return false;
-      return filter === 'all' || (filter === 'favorites' ? r.favorites : r.recent).indexOf(app.id) !== -1;
-    });
-    return result.sort(function(a,b) {
+    var current = Number(host.currentGame) || 0;
+    var reuse = orderCache && orderCache.apps === apps && orderCache.filter === filter &&
+      orderCache.current === current && orderCache.descending === descending && orderCache.recent === r.recent;
+    if (reuse && !changedFavorite) return orderCache.items;
+    var favorites = new Set(r.favorites), hidden = new Set(r.hidden);
+    function included(app) {
+      return !hidden.has(app.id) && (filter === 'all' ||
+        (filter === 'favorites' ? favorites.has(app.id) : r.recent.indexOf(app.id) !== -1));
+    }
+    function rank(app) { return current === app.id ? 0 : favorites.has(app.id) ? 1 : 2; }
+    function compare(a,b) {
       if (filter === 'recent') return r.recent.indexOf(a.id) - r.recent.indexOf(b.id);
-      var ar = Number(host.currentGame) === a.id ? 0 : r.favorites.indexOf(a.id) !== -1 ? 1 : 2;
-      var br = Number(host.currentGame) === b.id ? 0 : r.favorites.indexOf(b.id) !== -1 ? 1 : 2;
-      if (ar !== br) return ar - br;
-      var order = a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' });
-      return descending ? -order : order;
-    });
+      var priority = rank(a) - rank(b);
+      if (priority) return priority;
+      var result = collator ? collator.compare(a.title,b.title) : a.title.localeCompare(b.title, undefined, titleOptions);
+      return descending ? -result : result;
+    }
+    var items;
+    if (reuse) {
+      // Only the changed game's rank can have moved. Keep equal titles in catalog order.
+      items = orderCache.items.slice();
+      var removed = items.splice(positions.get(changedFavorite),1)[0];
+      if (included(removed)) {
+        var lo = 0, hi = items.length;
+        while (lo < hi) {
+          var mid = (lo + hi) >> 1;
+          var cmp = compare(items[mid],removed) || apps.indexOf(items[mid]) - apps.indexOf(removed);
+          if (cmp < 0) lo = mid + 1; else hi = mid;
+        }
+        items.splice(lo,0,removed);
+      }
+    } else items = apps.filter(included).sort(compare);
+    orderCache = {apps:apps, filter:filter, current:current, descending:descending, recent:r.recent, items:items};
+    return items;
   }
   function render(forceCovers, cacheOnly) {
     if (!active || isInGame) return;
@@ -806,7 +831,10 @@ var ConsoleLibrary = (function() {
         label = card.querySelector('.console-card-title');
         badge = card.querySelector('.console-card-badge');
       }
-      card.setAttribute('aria-label', app.title);
+      if (card._mlLabel !== app.title) {
+        card.setAttribute('aria-label', app.title);
+        card._mlLabel = app.title;
+      }
       if (label.textContent !== app.title) label.textContent = app.title;
       var badgeText = host.online && Number(host.currentGame) === app.id ? 'Resume' : r.favorites.indexOf(app.id) !== -1 ? '★' : '';
       if (badge.textContent !== badgeText) badge.textContent = badgeText;
@@ -1007,7 +1035,11 @@ var ConsoleLibrary = (function() {
         return host.getAppListWithCacheFlush(current);
     }).then(function(value) {
       if (!valid(token)) return;
-      apps = cleanApps(value); record().apps = apps; host._memCachedApplist = apps;
+      var fresh = cleanApps(value);
+      if (apps.length !== fresh.length || fresh.some(function(app,i) {
+        return apps[i].id !== app.id || apps[i].title !== app.title;
+      })) apps = fresh;
+      record().apps = apps; host._memCachedApplist = apps;
       save(); checking = false;
       status('PC online · ' + apps.length + ' games');
       watchGateway(token, returningGateway);
@@ -1149,7 +1181,7 @@ var ConsoleLibrary = (function() {
       if (!neighbor) { filter = 'all'; save(); render(); return; }
       selected = r.focus = Number(neighbor.dataset.appId);
     }
-    var items = list();
+    var items = list(Number(card.dataset.appId));
     var cards = items.map(function(app) { return cardsInOrder[positions.get(app.id)]; });
     var target = cards.indexOf(card);
     var focused = document.activeElement === card;
@@ -1379,6 +1411,7 @@ var ConsoleLibrary = (function() {
       if (hide) r.hidden.push(app.id);
       else r.hidden = r.hidden.filter(function(value) { return value !== app.id; });
       close();
+      orderCache = null;
       if (!list().length) filter = 'all';
       render();
       r.focus = selected;
@@ -1483,6 +1516,7 @@ var ConsoleLibrary = (function() {
     summarySettings = null;
     host = pc; api = pc; active = true; busy = checking = false;
     prefs.preferred = String(pc.serverUid); filter = 'all';
+    orderCache = null;
     var r = record(); apps = cleanApps(pc._memCachedApplist || r.apps);
     var view = Array.isArray(r.view) ? r.view : [];
     if (view[0] === 'favorites' || view[0] === 'recent') filter = view[0];
