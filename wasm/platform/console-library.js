@@ -635,12 +635,14 @@ var ConsoleLibrary = (function() {
     var play = el('libraryPlay');
     setTextIfChanged(el('keyAction'), section || !selected ? 'Select' : play.textContent);
   }
+  var summarySettings;
   function profileSummary(app) {
     var summary = el('librarySummary');
     if (!summary) return;
     summary.hidden = !app || typeof currentStreamSettings !== 'function';
     if (summary.hidden) return;
-    var current = currentStreamSettings();
+    if (!summarySettings) summarySettings = currentStreamSettings();
+    var current = summarySettings;
     var profile = typeof effectiveStreamProfile === 'function' && effectiveStreamProfile(host, app.id, current);
     var s = Object.assign({}, current, profile && profile.values);
     var size = String(s.resolution).split(':');
@@ -1413,6 +1415,7 @@ var ConsoleLibrary = (function() {
     clearTimeout(launchTimer); launchTimer = 0; launchPending = false;
     cancelHeroArt();
     byId.clear();
+    summarySettings = null;
     host = pc; api = pc; active = true; busy = checking = false;
     prefs.preferred = String(pc.serverUid); filter = 'all';
     var r = record(); apps = cleanApps(pc._memCachedApplist || r.apps);
@@ -1457,7 +1460,7 @@ var ConsoleLibrary = (function() {
     pause: pause, resume: resume,
     open: open, ready: ready, hide: hide, suspend: suspend, visible: function() { return active; },
     input: input,
-    profileChanged: function() { if (active && !isInGame) updateSelection(); },
+    profileChanged: function() { summarySettings = null; if (active && !isInGame) updateSelection(); },
     move: move, pageStep: pageStep, select: select, selectedId: function() { return selected; },
     onThemeLayoutChange: onThemeLayoutChange, flushHeroArt: syncHeroArtNow,
     focusCards: focusCards, focusNav: focusNav, navMove: navMove,

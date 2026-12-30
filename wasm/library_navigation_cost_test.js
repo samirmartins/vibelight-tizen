@@ -13,3 +13,11 @@ check((f, lib) => {
   lib.select(2);
   assert.equal(play.textContent, 'Jogar');
 });
+check((f, lib) => {
+  let reads = 0;
+  f.c.currentStreamSettings = () => ({bitrate: ++reads});
+  lib.select(2); lib.select(3);
+  assert.equal(reads, 1);
+  lib.profileChanged();
+  assert.equal(reads, 2);
+});
