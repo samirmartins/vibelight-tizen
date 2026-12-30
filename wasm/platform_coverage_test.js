@@ -306,7 +306,7 @@ async function testWebRtcHost() {
   const host = ctx.WebRtcHost.create({
     runtime, storage,
     trust: { load: () => cred },
-    entry: { id: 'dual-1', hostname: 'PC', deviceKind: 'pc', webrtc: { fingerprint: fp, address: '192.168.1.9', port: 8000 } }
+    entry: { id: 'dual-1', hostname: 'PC', deviceKind: 'pc', webrtc: { fingerprint: fp, address: '192.0.2.50', port: 8000 } }
   });
 
   await assert.rejects(() => host.connect(), /no longer holds the credential/);
@@ -314,14 +314,14 @@ async function testWebRtcHost() {
   await assert.rejects(() => host.quitApp(), /Not connected/);
   await assert.rejects(() => host.sendWOL(), /Wake-on-LAN is not available/);
 
-  cred = { host: '192.168.1.9', port: 8000, fingerprint: fp, token: 'b'.repeat(64) };
+  cred = { host: '192.0.2.50', port: 8000, fingerprint: fp, token: 'b'.repeat(64) };
   connectImpl = () => Promise.reject(Object.assign(new Error('offline'), { code: 'gateway-unreachable' }));
   await assert.rejects(() => host.connect(), err => err.unreachable === true);
 
   connectImpl = () => Promise.resolve();
   await assert.rejects(() => host.connect({ active: false }), /Menu request cancelled/);
 
-  assert.strictEqual(await host.connect({ active: true }), '192.168.1.9');
+  assert.strictEqual(await host.connect({ active: true }), '192.0.2.50');
   const apps = await host.getAppListWithCacheFlush();
   assert.strictEqual(apps.length, 1);
   assert.strictEqual(host.currentGame, apps[0].id);
