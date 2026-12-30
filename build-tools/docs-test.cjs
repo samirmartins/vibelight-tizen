@@ -42,6 +42,8 @@ for(const code of codes){
  assert(!/undefined|TODO|Lorem ipsum|\{\{/.test(html));
  assert(html.includes(metadata.published) && /datetime="\d{4}-\d{2}-\d{2}"/.test(html),'published version and review date are explicit');
  for(const id of ids)assert(html.includes('id="'+id+'"'),code+' '+id);
+ assert(/\b(AI|IA)\b/.test(data.ui.synthetic) && /fict/i.test(data.ui.synthetic),code+' discloses fictional games and AI artwork');
+ assert(html.includes('<figcaption>'+data.ui.synthetic+'</figcaption>') && html.includes('docs/images/ATTRIBUTION.md'),code+' displays the disclosure and links to the credits');
  assert(html.includes(code+'-library.jpg') && !html.includes('tv-stage'),code+' hero shows static default Split+Prism library image');
  assert(html.includes('hreflang="en"') && html.includes('hreflang="pt-BR"') && html.includes('hreflang="es"'));
 }

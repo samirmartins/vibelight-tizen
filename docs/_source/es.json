@@ -33,7 +33,8 @@
     "license": "Licencia",
     "footer": "Fork independiente de Moonlight Tizen. Para tu PC y tu TV Samsung.",
     "sourceGuide": "Guía de la versión",
-    "synthetic": "Pantallas ilustrativas · datos artificiales",
+    "synthetic": "Interfaz real de VibeLight · Juegos ficticios · Portadas generadas por IA",
+    "sessionCaption": "Pantallas ilustrativas · datos artificiales",
     "enlarge": "Ver a tamaño completo ↗"
   },
   "home": {
@@ -46,7 +47,7 @@
     "start": "Empezar a jugar",
     "download": "Descargar VibeLight",
     "controller": "Diseñado para usar con mando",
-    "heroAlt": "Biblioteca de VibeLight en un televisor ilustrativo, con juegos de código abierto y datos artificiales.",
+    "heroAlt": "Biblioteca de VibeLight con Emberway GT seleccionado junto a una cuadrícula de juegos ficticios de tres columnas.",
     "setupEyebrow": "DEL ESCRITORIO AL SOFÁ",
     "setupTitle": "Tres pasos hasta la próxima partida.",
     "setupLead": "Un PC, un televisor compatible y un mando. Te guiamos con el resto.",
@@ -307,8 +308,8 @@
           "callout": "Restaurar valores predeterminados devuelve la app a Panel + Prisma. Todos los estilos permanecen en menús y diálogos; el plano de vídeo del TV y el overlay de 9 líneas siguen intactos.",
           "image": {
             "name": "themes",
-            "caption": "Los cuatro diseños combinados con las cuatro paletas en VibeLight v{{published}}: Panel + Prisma, Cuadrícula + Esmeralda, Vitrina + Medianoche y Carrusel + Clásico.",
-            "alt": "Diseños y paletas de colores de VibeLight v{{published}} en Español"
+            "caption": "Los cuatro diseños combinados con las cuatro paletas en VibeLight: Panel + Prisma, Cuadrícula + Esmeralda, Vitrina + Medianoche y Carrusel + Clásico.",
+            "alt": "Diseños y paletas de colores de VibeLight en Español"
           }
         },
         {
@@ -319,8 +320,8 @@
           ],
           "image": {
             "name": "menu",
-            "caption": "Menú real renderizado localmente sobre una ilustración de un juego de código abierto.",
-            "alt": "Menú real renderizado localmente sobre una ilustración de un juego de código abierto."
+            "caption": "Menú de transmisión de VibeLight sobre una ilustración de una carrera del juego ficticio Emberway GT.",
+            "alt": "Menú de transmisión de VibeLight sobre una ilustración de una carrera del juego ficticio Emberway GT."
           },
           "annotations": [
             "Reanudar cierra el menú y vuelve al juego.",
@@ -725,7 +726,7 @@
           "id": "credits",
           "title": "Imágenes, licencias y referencias técnicas",
           "text": [
-            "Las pantallas usan PCs, juegos y mediciones artificiales. La instalación se representa con un diagrama. No afirman validación física en TV ni respaldo de Samsung o de los creadores de los juegos. El arte de los juegos abiertos conserva sus créditos y licencias."
+            "Las capturas muestran la interfaz de VibeLight con PC y datos de sesión simulados. Los juegos son ficticios y no se incluyen en la aplicación. Las portadas y la escena de la carrera se crearon con herramientas de OpenAI. La ilustración de instalación es un diagrama. Las imágenes no acreditan pruebas en un televisor físico ni implican el respaldo de Samsung o de desarrolladores de juegos."
           ],
           "links": [
             {
