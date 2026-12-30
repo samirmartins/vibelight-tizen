@@ -251,7 +251,22 @@ var ConsoleLibrary = (function() {
     abortWakePlay();
     clearTimeout(retryTimer); retryTimer = 0;
   }
+  var section = '';
+  function scrollNode() {
+    return layoutMode() === 'grid-classic' && document.scrollingElement || el('game-grid');
+  }
+  function rememberView() {
+    if (!active || !host) return;
+    var scroller = scrollNode(), r = record();
+    var state = [filter, section, scroller.scrollLeft || 0, scroller.scrollTop || 0];
+    if (selected) r.focus = selected;
+    if (JSON.stringify(state) !== JSON.stringify(r.view || ['all','',0,0])) {
+      r.view = state;
+      save();
+    }
+  }
   function hide(preserveLaunch) {
+    rememberView();
     flushFocus();
     dropPendingPlay(); // leaving the library: a Play still waiting for the check starts nothing
     if (!preserveLaunch && typeof startGame === 'function' && startGame.pending) startGame.pending.cancel();
@@ -275,6 +290,7 @@ var ConsoleLibrary = (function() {
     selectedCard = null;
   }
   function pause() {
+    rememberView();
     flushFocus();
     dropPendingPlay();
     cancel();
@@ -394,7 +410,8 @@ var ConsoleLibrary = (function() {
     navIndex = Math.max(0, Math.min(names.length - 1, navIndex + (step || 0)));
     names.forEach(function(name) { el(name).classList.remove('hovered'); });
     el(names[navIndex]).classList.add('hovered');
-    focusElement(names[navIndex]);
+    section = names[navIndex];
+    focusElement(section);
   }
   // Screen position of every visible control, or null when the page cannot be measured (then the old
   // linear order is used).
@@ -495,6 +512,7 @@ var ConsoleLibrary = (function() {
     var node = event && event.target, names = controls(), at = node && node.id ? names.indexOf(node.id) : -1;
     if (!viewIs(Views.Apps) && !viewIs(Views.AppsNav)) return;
     if (at !== -1) {
+      section = node.id;
       navIndex = at;
       if (!viewIs(Views.AppsNav)) Navigation.change(Views.AppsNav);
     } else if (node && node.dataset && node.dataset.appId && node.parentNode === el('game-grid') && viewIs(Views.AppsNav)) {
@@ -901,6 +919,7 @@ var ConsoleLibrary = (function() {
     return refreshPending;
   }
   function focusCards() {
+    section = '';
     var grid = el('game-grid');
     var card = cardsInOrder[positions.get(selected)];
     if (!card) { Navigation.change(Views.AppsNav); focusNav(0); return; }
@@ -971,7 +990,28 @@ var ConsoleLibrary = (function() {
     if (!active || !picked() || busy || isInGame) return;
     var r = record(), at = r.favorites.indexOf(selected);
     if (at === -1) r.favorites.push(selected); else r.favorites.splice(at,1);
-    save(); render();
+    var grid = el('game-grid'), index = positions.get(selected), card = cardsInOrder[index];
+    if (filter === 'favorites' && at !== -1) {
+      var neighbor = cardsInOrder[index + 1] || cardsInOrder[index - 1];
+      if (!neighbor) { filter = 'all'; save(); render(); return; }
+      selected = r.focus = Number(neighbor.dataset.appId);
+    }
+    var items = list();
+    var cards = items.map(function(app) { return cardsInOrder[positions.get(app.id)]; });
+    var target = cards.indexOf(card);
+    var focused = document.activeElement === card;
+    if (target === -1) {
+      grid.removeChild(card);
+      dropThumb(Number(card.dataset.appId));
+    } else {
+      if (Number(host.currentGame) !== selected || !host.online)
+        card.querySelector('.console-card-badge').textContent = at === -1 ? '★' : '';
+      if (index !== target) grid.insertBefore(card, cardsInOrder[target > index ? target + 1 : target] || null);
+    }
+    indexCards(cards, items);
+    save(); updateSelection();
+    if (focused) focusCards();
+    if (coverRun) planCovers(false);
   }
   function launch(appId, audioReady) {
     var chosenHost = host;
@@ -1209,6 +1249,7 @@ var ConsoleLibrary = (function() {
   }
   function open(pc) {
     if (!pc || isDialogOpen || document.hidden) return Promise.resolve();
+    rememberView();
     flushFocus();
     dropPendingPlay();
     cancel();
@@ -1220,6 +1261,10 @@ var ConsoleLibrary = (function() {
     host = pc; api = pc; active = true; busy = checking = false;
     prefs.preferred = String(pc.serverUid); filter = 'all';
     var r = record(); apps = cleanApps(pc._memCachedApplist || r.apps);
+    var view = Array.isArray(r.view) ? r.view : [];
+    if (view[0] === 'favorites' || view[0] === 'recent') filter = view[0];
+    if (apps.length && filter !== 'all' && !list().length) filter = 'all';
+    section = '';
     selected = r.focus || id(pc.currentGame) || r.recent[0] || 0;
     save(); bind();
     showAppsMode(); decorate();
@@ -1239,7 +1284,15 @@ var ConsoleLibrary = (function() {
     // refresh() owns the single initial render/cache pass and its cancellation.
     status('Checking PC...');
     var opening = refresh();
-    Navigation.change(Views.Apps); Navigation.start(); focusCards();
+    var nav = view[1] && controls().indexOf(view[1]) !== -1;
+    Navigation.change(nav ? Views.AppsNav : Views.Apps);
+    Navigation.start();
+    if (nav) focusNav(0, view[1]); else focusCards();
+    if (view[0] === filter && positions.has(selected)) {
+      scrollNode().scrollLeft = Number(view[2]) || 0;
+      scrollNode().scrollTop = Number(view[3]) || 0;
+      scheduleCovers();
+    }
     checkRelease();
     return opening;
   }

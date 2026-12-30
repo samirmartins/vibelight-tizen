@@ -40,7 +40,7 @@ function choose(f,id){f.card(id).onfocus();settle(f);}
  a.c.ConsoleLibrary.favorite();await a.flush();
  assert(JSON.parse(a.storage.get(key)).hosts['fixture-pc'].favorites.includes(26));
  a.node('libraryFavorites').click();await a.flush();assert.deepStrictEqual(selected(a),[26]);
- a.c.ConsoleLibrary.favorite();await a.flush();assert.strictEqual(a.node('game-grid').children.length,0);
+ a.c.ConsoleLibrary.favorite();await a.flush();assert.strictEqual(a.node('game-grid').children.length,120);assert.deepStrictEqual(selected(a),[26]);
  a.node('libraryAll').click();await a.flush();assert.strictEqual(selected(a).length,1);
  // A launch of a filter fallback can change the focus even though select()
  // sees the same ID. Both persistence paths must agree after restart.

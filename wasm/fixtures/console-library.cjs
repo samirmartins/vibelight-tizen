@@ -27,6 +27,16 @@ function fixture(count = 4, coverUrl, options = {}) {
       if (node.parent) node.parent.children.splice(node.parent.children.indexOf(node), 1);
       this.children.push(node); node.parent = this; return node;
     }
+    removeChild(node) {
+      this.children.splice(this.children.indexOf(node), 1);
+      node.parent = null;
+    }
+    insertBefore(node, other) {
+      if (node.parent) node.parent.removeChild(node);
+      if (!other) return this.appendChild(node);
+      this.children.splice(this.children.indexOf(other), 0, node);
+      node.parent = this;
+    }
     querySelector(selector) {
       for (const n of this.children) {
         if (selector === n.tag || selector === '.' + n.className) return n;
