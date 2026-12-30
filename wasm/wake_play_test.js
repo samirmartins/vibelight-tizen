@@ -28,6 +28,27 @@ function setup(){
   assert.strictEqual(f.node('libraryStatus').textContent,'Checking PC...');assert(!f.node('libraryPlay').disabled);
   f.node('libraryPlay').click();f.infoGate.resolve('late');await opening;await f.flush();
   assert.strictEqual(f.launches.length,1);assert.strictEqual(f.wakes,0);assert.strictEqual(f.timers.size,0);
+  // A pending Play belongs to this PC, even if another has the same game.
+  f=setup();f.infoGate=deferred();
+  const firstOpen=f.c.ConsoleLibrary.open(f.host);
+  await f.flush();
+  let releases=0;
+  f.c.stopAudioScheduler=close=>{if(close) releases++;};
+  f.c.ConsoleLibrary.accept();
+  f.c.ConsoleLibrary.accept();
+  assert.strictEqual(f.audio,1);
+  const other={...f.host,serverUid:'second',online:true,_authenticatedOnline:true,
+    connect:()=>Promise.resolve('second.invalid')};
+  f.c.hosts.second=other;
+  await f.c.ConsoleLibrary.open(other);
+  f.infoGate.resolve('late');
+  await firstOpen;await f.flush();
+  assert.strictEqual(releases,1);
+  assert.strictEqual(f.launches.length,0);
+  assert.strictEqual(f.wakes,0);
+  f.c.ConsoleLibrary.accept();
+  assert.strictEqual(f.launches.length,1);
+  assert.strictEqual(f.launches[0][0],other);
   // Sending WoL never connects, polls, initializes audio or launches a game.
   f=setup();await f.open();const connects=f.connects;
   f.node('libraryWake').click();await f.flush();

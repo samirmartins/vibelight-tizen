@@ -21,7 +21,7 @@ assert.strictEqual(unavailable[1], 'PC indisponível. Ligue-o ou use Ligar PC e 
 assert.strictEqual(unavailable[2], 'PC no disponible. Enciéndelo o usa Encender PC y luego Actualizar PC y biblioteca.');
 const wake = Array.from(context.rows).find(r => r[0] === 'Wake PC');
 assert(unavailable[1].includes(wake[1]) && unavailable[2].includes(wake[2]), 'the same name as the Wake PC button');
-const library = fs.readFileSync('wasm/platform/console-library.js', 'utf8');
+const library = fs.readFileSync('wasm/platform/library-session.js', 'utf8');
 assert(library.includes("'PC unavailable. Turn it on or use Wake PC, then use Refresh PC and library.'"), 'the library shows it');
 
 for (const [locale, label] of [['en', 'Refresh PC and library'], ['pt-br', 'Atualizar PC e biblioteca'], ['es', 'Actualizar PC y biblioteca']]) {

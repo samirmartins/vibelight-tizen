@@ -2,11 +2,11 @@
 // The page carries what the wake-and-play flow needs: the module, and every element the library
 // reaches for, so a missing id cannot break Play on a PC that is off.
 const assert = require('assert'), fs = require('fs');
-const html = fs.readFileSync('wasm/index.html', 'utf8'), library = fs.readFileSync('wasm/platform/console-library.js', 'utf8');
+const html = fs.readFileSync('wasm/index.html', 'utf8'), library = fs.readFileSync('wasm/platform/library-session.js', 'utf8');
 
 const tag = name => `<script type="text/javascript" src="platform/${name}.js"></script>`;
 assert.strictEqual(html.split(tag('wake-and-play')).length - 1, 1, 'index.html loads wake-and-play once');
-assert(html.indexOf(tag('wake-and-play')) < html.indexOf(tag('console-library')), 'loaded before the library');
+assert(html.indexOf(tag('wake-and-play')) < html.indexOf(tag('library-session')), 'loaded before library session checks');
 
 const used = new Set([...library.matchAll(/el\('(wakePlay\w+)'\)/g)].map(m => m[1]));
 for (const id of ['wakePlayTitle', 'wakePlayStatus', 'wakePlayNote', 'wakePlaySteps', 'wakePlayStepSent', 'wakePlayStepWait', 'wakePlayStepStart', 'wakePlayWake', 'wakePlayTry', 'wakePlayRemember', 'wakePlayRememberRow', 'wakePlayCancel']) {

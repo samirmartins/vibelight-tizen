@@ -3,19 +3,9 @@ var ConsoleLibrary = (function() {
   var key = 'moonlight.console.v1';
   var prefs = { preferred: '', hosts: {} };
   var host = null, apps = [], selected = 0, filter = 'all';
-  var active = false, scope = null, epoch = 0, checking = false;
-  var settingsReturn = false, wakeScope = null;
-  // What the last finished check found: 'online', 'offline' or 'unknown' (not checked, or checking).
-  var reachState = 'unknown', wakePlay = null;
-  // Play pressed while the PC is being checked: decided once that check has finished, so nothing ever says
-  // "the PC is off" from an older answer. {appId}; the click already prepared the audio.
-  var pendingPlay = null;
-  // After a stream the host may still be closing its session: one more check before "unavailable".
-  var afterStream = null, retryTimer = 0, stopGatewayWatch = null;
+  var active = false, settingsReturn = false;
   var runtimeReady = false, hostsReady = false, started = false, bound = false;
   var currentRecord = null;
-  var launchPending = false, launchTimer = 0;
-  var refreshPending = null, refreshCovers = false;
   try {
     var saved = JSON.parse(localStorage.getItem(key));
     if (saved && typeof saved.preferred === 'string' && saved.hosts && typeof saved.hosts === 'object') prefs = saved;
@@ -73,8 +63,17 @@ var ConsoleLibrary = (function() {
     get cards() { return cardsInOrder; },
     predict: function(card) { covers.predict(card); }
   });
+  var session = createLibrarySession({
+    el: el, id: id, select: select, picked: picked,
+    get active() { return active; },
+    get host() { return host; },
+    get apps() { return apps; },
+    render: render, updateSelection: updateSelection,
+    storeCatalog: storeCatalog, recordLaunch: recordLaunch,
+    stopCovers: function() { covers.stop(); }
+  });
   var covers = createLibraryCovers({
-    el: el, valid: valid, hostReady: hostReady, positions: positions, byId: byId,
+    el: el, valid: session.valid, hostReady: session.hostReady, positions: positions, byId: byId,
     get cards() { return cardsInOrder; },
     get selected() { return selected; },
     isHorizontalLayout: focus.isHorizontalLayout,
@@ -112,23 +111,6 @@ var ConsoleLibrary = (function() {
       if (typeof reportSaveResult === 'function') reportSaveResult('library',{status:'error'});
     }
   }
-  function valid(token) { return active && !isInGame && !document.hidden && token === epoch && host && (host.external === true || hosts[host.serverUid] === host); }
-  function status(text) { el('libraryStatus').textContent = text; }
-  function cancel() {
-    if (typeof ReleaseUpdate !== 'undefined') ReleaseUpdate.cancel();
-    if (typeof LibraryNavigation !== 'undefined') LibraryNavigation.viewChanged();
-    epoch++;
-    if (stopGatewayWatch) { stopGatewayWatch(); stopGatewayWatch = null; }
-    if (scope) scope.cancel();
-    covers.stop();
-    scope = null;
-    checking = false;
-    refreshPending = null; refreshCovers = false;
-    if (wakeScope) wakeScope.cancel();
-    wakeScope = null;
-    abortWakePlay();
-    clearTimeout(retryTimer); retryTimer = 0;
-  }
   function scrollNode() {
     return focus.layoutMode() === 'grid-classic' && document.scrollingElement || el('game-grid');
   }
@@ -158,12 +140,9 @@ var ConsoleLibrary = (function() {
   function hide(preserveLaunch) {
     rememberView();
     flushFocus();
-    dropPendingPlay(); // leaving the library: a Play still waiting for the check starts nothing
-    if (!preserveLaunch && typeof startGame === 'function' && startGame.pending) startGame.pending.cancel();
-    cancel();
+    session.leave(!preserveLaunch);
     if (active && !preserveLaunch && host && host.external && host.close) host.close();
     active = false;
-    clearTimeout(launchTimer); launchTimer = 0; launchPending = false;
     cancelHeroArt();
     document.body.classList.remove('console-library');
     el('console-panel').style.display = 'none';
@@ -189,16 +168,14 @@ var ConsoleLibrary = (function() {
   function pause() {
     rememberView();
     flushFocus();
-    dropPendingPlay();
-    cancel();
+    session.leave();
     if (active && !isInGame && host && host.external && host.close) host.close();
-    clearTimeout(launchTimer); launchTimer = 0; launchPending = false;
     cancelHeroArt();
   }
   function resume() {
     if (document.hidden) return;
     if (active) {
-      refresh();
+      session.refresh();
       restoreView(record().view || []);
       checkRelease();
     } else if (!started && runtimeReady && hostsReady) ready('runtime');
@@ -243,7 +220,6 @@ var ConsoleLibrary = (function() {
     }
   }
   function picked() { return byId.get(selected) || apps.find(function(app) { return app.id === selected; }); }
-  function hostReady() { return host.online && (!host.ppkstr || host._authenticatedOnline === true); }
   function heroArtShown() {
     var modeNow = focus.layoutMode();
     return modeNow === 'showcase-rail' || modeNow === 'dashboard-tiles';
@@ -367,7 +343,7 @@ var ConsoleLibrary = (function() {
     setTextIfChanged(titleEl, app ? app.title : 'Your library');
     var playEl = el('libraryPlay');
     var label = app && host.online && Number(host.currentGame) === app.id ? 'Resume' : 'Play';
-    if (app && !host.online && wakeMode() !== 'play') label = 'Wake and play';
+    if (app && !host.online && session.wakeMode() !== 'play') label = 'Wake and play';
     setTextIfChanged(playEl, label);
     actionHint();
     profileSummary(app);
@@ -393,7 +369,7 @@ var ConsoleLibrary = (function() {
     var wakeEl = el('libraryWake');
     var focusedControl = document.activeElement;
     wakeEl.hidden = !!host.online;
-    if (wakeEl.disabled !== !!wakeScope) wakeEl.disabled = !!wakeScope;
+    if (wakeEl.disabled !== session.waking) wakeEl.disabled = session.waking;
     if (el('libraryRefresh').disabled) el('libraryRefresh').disabled = false;
     var quitDisplay = host.online && Number(host.currentGame) > 0 ? '' : 'none';
     if (el('quitRunningAppBtn').style.display !== quitDisplay) el('quitRunningAppBtn').style.display = quitDisplay;
@@ -423,7 +399,7 @@ var ConsoleLibrary = (function() {
   }
   function render(forceCovers, cacheOnly) {
     if (!active || isInGame) return;
-    var r = record(), items = list(), grid = el('game-grid'), token = epoch, fragment = document.createDocumentFragment();
+    var r = record(), items = list(), grid = el('game-grid'), token = session.epoch, fragment = document.createDocumentFragment();
     var reuseCards = covers.prepare(host, apps);
     var previous = new Map(), cards = [], favorites = new Set(r.favorites);
     if (reuseCards) {
@@ -446,7 +422,7 @@ var ConsoleLibrary = (function() {
         label = document.createElement('span'); label.className = 'console-card-title';
         badge = document.createElement('span'); badge.className = 'console-card-badge';
         card.appendChild(image); card.appendChild(label); card.appendChild(badge);
-        card.onclick = function() { select(app.id); play(app.id); };
+        card.onclick = function() { select(app.id); session.play(app.id); };
         card.onfocus = function() { select(app.id); };
       } else {
         image = card.querySelector('img');
@@ -489,127 +465,15 @@ var ConsoleLibrary = (function() {
     if (lostCard && focus.viewIs(Views.Apps) && !isDialogOpen) focus.focusCards();
     return covers.start(token, forceCovers, cacheOnly);
   }
-  function connect(current, token) {
-    return host.connect(current).then(function(address) {
-      if (!valid(token) || !current.active) throw new Error('Menu request cancelled');
-      return address;
+  function storeCatalog(value) {
+    var fresh = cleanApps(value);
+    var changed = apps.length !== fresh.length || fresh.some(function(app,i) {
+      return apps[i].id !== app.id || apps[i].title !== app.title;
     });
-  }
-  function scheduleReturnCheck(token) {
-    if (host.webrtcOnly) {
-      host.online = false;
-      reachState = 'unknown';
-    }
-    status('Checking PC...');
-    clearTimeout(retryTimer);
-    retryTimer = setTimeout(function() {
-      retryTimer = 0;
-      if (valid(token)) refresh(false);
-    }, 4000);
-  }
-  function watchGateway(token, returning) {
-    var gateway = host.webrtcOnly && host.gateway && host.gateway();
-    if (!gateway) return;
-    // A late disconnect can follow a successful catalog response. Only the
-    // first connection after streaming gets a second try, never a retry loop.
-    function disconnected() {
-      if (!valid(token) || retryTimer) return;
-      host.online = false;
-      if (returning) scheduleReturnCheck(token);
-      else {
-        reachState = 'offline';
-        status('Not connected to this host. Use Refresh PC and library.');
-      }
-      updateSelection();
-    }
-    if (gateway.ready === false) disconnected();
-    else stopGatewayWatch = gateway.subscribe(function(message) {
-      if (message.type === 'connection-closed') disconnected();
-    });
-  }
-  function refresh(forceCovers) {
-    if (!active || isInGame || document.hidden) return Promise.resolve();
-    if (refreshPending) {
-      refreshCovers = refreshCovers || forceCovers === true;
-      return refreshPending;
-    }
-    cancel(); scope = createMenuRequestScope();
-    var current = scope, token = epoch, reached = false;
-    if (afterStream !== host) afterStream = null;
-    var returningGateway = afterStream === host && host.webrtcOnly === true;
-    if (returningGateway) afterStream = null;
-    refreshCovers = forceCovers === true;
-    checking = true; reachState = 'unknown';
-    status('Checking PC...'); updateSelection();
-    // Disk-only artwork is independent of network discovery, including a cold
-    // menu/offline PC. Never queue downloads in front of the status request.
-    var cached = render(false, true), cachedGame = host.currentGame;
-    // One bounded startup/return check only. No retry loop or wake intent.
-    refreshPending = current.request(function() {
-      return connect(current,token);
-    }, 26000).then(function() {
-        reached = true; reachState = 'online'; afterStream = null;
-        if (!hostReady()) throw new Error('Sunshine is still starting.');
-        if (!host.paired) throw new Error('Pair the device to access its library.');
-        checking = host.webrtcOnly === true;
-        status('PC online · Loading games...'); updateSelection();
-        return host.getAppListWithCacheFlush(current);
-    }).then(function(value) {
-      if (!valid(token)) return;
-      var fresh = cleanApps(value);
-      var changed = apps.length !== fresh.length || fresh.some(function(app,i) {
-        return apps[i].id !== app.id || apps[i].title !== app.title;
-      });
-      if (changed) apps = fresh;
-      record().apps = apps; host._memCachedApplist = apps;
-      save(); checking = false;
-      status('PC online · ' + apps.length + ' games');
-      // Publish the new catalog and its card index together, even on a slow disk.
-      var redraw = changed || cachedGame !== host.currentGame;
-      var rendered = redraw && render(refreshCovers);
-      watchGateway(token, returningGateway);
-      if (host.online) resumePendingPlay();
-      else if (!retryTimer) dropPendingPlay();
-      if (redraw) return rendered;
-      return cached.then(function() {
-        if (valid(token)) return render(refreshCovers);
-      });
-    }, function(error) {
-      if (!valid(token)) return;
-      checking = false;
-      current.cancel();
-      // A reachable unpaired PC is different from an offline PC.
-      var closing = error && error.clientStreamStopping;
-      if (!reached && !closing) { host.online = false; reachState = 'offline'; }
-      // No response cannot distinguish a powered-off PC from a slow Sunshine,
-      // firewall or network failure. Do not claim to have measured its power.
-      // A gateway can still be releasing media when authentication or the first list request runs.
-      var retryGateway = returningGateway && (reached || !error || !error.code || error.unreachable || error.code === 'gateway-websocket');
-      if (!closing && (retryGateway || (!reached && afterStream && !(error && error.unreachable)))) {
-        afterStream = null;
-        scheduleReturnCheck(token);
-        return cached;
-      }
-      if (reached && !host.paired) status('Pairing required · Open Devices.');
-      else status(closing ? 'Previous stream is still closing. Retry shortly.' : !reached ? 'PC unavailable. Turn it on or use Wake PC, then use Refresh PC and library.' : 'Games unavailable · Use Refresh PC and library.');
-      if (host.webrtcOnly) dropPendingPlay();
-      else resumePendingPlay();
-      // The PC may have a new IP from the router: search the local network, then check it again.
-      if (!reached && !closing && host.external === true) {
-        // A gateway is found again by its own identity, not by the WASM subnet search.
-        if (typeof WebRtcBridge !== 'undefined' && typeof WebRtcBridge.followMovedHost === 'function') {
-          WebRtcBridge.followMovedHost(host, function() { if (active && !isInGame && valid(token)) refresh(false); });
-        }
-      } else if (!reached && !closing && typeof findMovedPc === 'function') {
-        findMovedPc(host, function() { if (active && !isInGame && valid(token)) refresh(false); });
-      }
-      return cached;
-    }).then(function() {
-      if (!valid(token)) return;
-      refreshPending = null; refreshCovers = false; updateSelection();
-    });
-    updateSelection();
-    return refreshPending;
+    if (changed) apps = fresh;
+    record().apps = apps; host._memCachedApplist = apps;
+    save();
+    return changed;
   }
   function favorite() {
     if (!active || !picked() || isInGame) return;
@@ -640,199 +504,11 @@ var ConsoleLibrary = (function() {
     if (focused) focus.focusCards();
     covers.replan();
   }
-  function launch(appId, audioReady) {
-    var chosenHost = host;
-    afterStream = chosenHost;
+  function recordLaunch(appId) {
     var r = record();
     if (r.focus !== appId) { r.focus = appId; saveFocus(); }
     r.recent = [appId].concat(r.recent.filter(function(old) { return old !== appId; })).slice(0,20);
-    save(); cancel(); updateSelection();
-    launchPending = true;
-    clearTimeout(launchTimer);
-    launchTimer = setTimeout(function() { launchPending = false; launchTimer = 0; },2000);
-    // Keep the original manual launcher in the user's audio gesture.
-    // A host that is not a WASM PC (a WebRTC gateway) starts the stream itself.
-    if (chosenHost.external === true && typeof chosenHost.play === 'function') chosenHost.play(appId, audioReady);
-    else startGame(chosenHost,appId,audioReady);
-  }
-  function play(appId) {
-    if (!active || isInGame || launchPending || !apps.some(function(app) { return app.id === id(appId); })) return;
-    appId = id(appId); select(appId);
-    if (!host.paired) { snackbarLog('Pair this PC in Devices before playing.'); return; }
-    if (wakePlay || pendingPlay) return;
-    if ((checking && refreshPending) || (host.webrtcOnly && retryTimer)) {
-      // A check is running: wait for its answer. This click is the gesture that lets the audio start.
-      prepareStreamAudio();
-      var notice = el('libraryWaiting'), title = picked().title;
-      if (notice) notice.hidden = true;
-      pendingPlay = { appId: appId, timer: setTimeout(function() {
-        if (!pendingPlay || !notice) return;
-        notice.textContent = 'Preparing ' + title + '… Checking connection. Back to cancel.';
-        notice.hidden = false;
-      }, 200) };
-      return;
-    }
-    decidePlay(appId, false);
-  }
-  function decidePlay(appId, audioPrepared) {
-    var mode = wakeMode();
-    if (mode === 'ask') { askWakePlay(appId, audioPrepared); return; }
-    if (mode === 'wake') { if (!audioPrepared) prepareStreamAudio(); startWakePlay(appId, true); return; }
-    launch(appId, audioPrepared);
-  }
-  function releasePlayAudio() {
-    if (typeof stopAudioScheduler === 'function') stopAudioScheduler(true);
-  }
-  // The check that Play was waiting for has an answer (or the library is leaving).
-  function clearWaiting() {
-    clearTimeout(pendingPlay.timer);
-    pendingPlay = null;
-    var notice = el('libraryWaiting');
-    if (notice) notice.hidden = true;
-  }
-  function resumePendingPlay() {
-    var pending = pendingPlay;
-    if (!pending) return;
-    clearWaiting();
-    if (!active || isInGame || !apps.some(function(app) { return app.id === pending.appId; })) { releasePlayAudio(); return; }
-    decidePlay(pending.appId, true);
-  }
-  function dropPendingPlay() {
-    if (!pendingPlay) return;
-    clearWaiting();
-    releasePlayAudio();
-  }
-  // Wake and play. Only a finished check that found the PC off, with a MAC to wake, changes what
-  // Play does; everything else starts the game exactly as before. This runs before a stream.
-  function wakeMode() {
-    if (typeof WakeAndPlay === 'undefined') return 'play';
-    return WakeAndPlay.decide({ policy: WakeAndPlay.policy(localStorage), state: reachState,
-      mac: normalizeWakeMac(host.wakeMacOverride || host.macAddress) });
-  }
-  // Where the focus returns when the wake dialog closes: the chosen game's card, or Play when the
-  // card is not on screen.
-  function wakeOpener(appId) {
-    var card = el('game-container-' + appId);
-    return card && card.parentNode === el('game-grid') ? 'game-container-' + appId : 'libraryPlay';
-  }
-  function askWakePlay(appId, audioPrepared) {
-    if (isDialogOpen) return;
-    var answered = false;
-    function answer(kind) {
-      if (answered) return;
-      answered = true;
-      var saved = WakeAndPlay.remembered(kind, el('wakePlayRemember').checked === true);
-      if (saved) WakeAndPlay.setPolicy(localStorage, saved);
-      if (kind === 'wake') {
-        // This click is the user gesture that lets the audio start later.
-        prepareStreamAudio(); startWakePlay(appId, false); return;
-      }
-      closeUtilityDialog('wakePlayDialog');
-      if (kind === 'try') launch(appId,false);
-      else if (audioPrepared) releasePlayAudio();
-    }
-    el('wakePlayTitle').textContent = 'The PC is off';
-    el('wakePlayStatus').textContent = 'Turn the PC on and start the game?';
-    el('wakePlayNote').textContent = 'It only works if the PC is set up to turn on over the network (Wake-on-LAN).';
-    el('wakePlayStatus').hidden = false; el('wakePlayNote').hidden = false; el('wakePlaySteps').hidden = true;
-    ['wakePlayWake','wakePlayTry'].forEach(function(name) { el(name).style.display = ''; });
-    el('wakePlayRememberRow').style.display = '';
-    el('wakePlayRemember').checked = false;
-    el('wakePlayWake').onclick = function() { answer('wake'); };
-    el('wakePlayTry').onclick = function() { answer('try'); };
-    el('wakePlayCancel').onclick = function() { answer('cancel'); };
-    openUtilityDialog('wakePlayDialog', ['wakePlayWake','wakePlayTry','wakePlayCancel','wakePlayRemember'], 'wakePlayCancel', wakeOpener(appId));
-  }
-  function endWakePlay(result, current) {
-    if (wakePlay !== current) return;
-    wakePlay = null;
-    clearTimeout(current.tick);
-    current.scope.cancel();
-    closeUtilityDialog('wakePlayDialog');
-    if (result === 'ready') {
-      // The PC answered: show it as on before the game starts.
-      reachState = 'online'; host.online = true;
-      status('PC online'); updateSelection();
-      launch(current.appId, true); return;
-    }
-    // Nothing starts: give the prepared audio back.
-    if (typeof stopAudioScheduler === 'function') stopAudioScheduler(true);
-    if (result === 'timeout') {
-      // The wait is WakeAndPlay.LIMIT_MS (120 s), told here as 2 minutes.
-      status('The PC did not respond in 2 minutes. Check that it is on the network by cable and that Wake-on-LAN is enabled.');
-      snackbarLog('The PC did not respond in 2 minutes. Check that it is on the network by cable and that Wake-on-LAN is enabled.');
-    } else if (result === 'send-failed') {
-      snackbarLog('Could not send the wake signal. Check the saved MAC and the local network.');
-    }
-    updateSelection();
-  }
-  function startWakePlay(appId, openDialog) {
-    var current = { appId: appId, scope: createMenuRequestScope(), handle: null, tick: 0 };
-    wakePlay = current;
-    el('wakePlayTitle').textContent = 'Waking the PC';
-    // The steps of the wait: what is done, what is being waited for (with the clock) and what comes next.
-    el('wakePlayStatus').hidden = true; el('wakePlayNote').hidden = true; el('wakePlaySteps').hidden = false;
-    el('wakePlayStepSent').textContent = '… Sending the wake signal';
-    el('wakePlayStepStart').textContent = '○ Start the game';
-    // The seconds count one by one, from the real time, and the screen shows the longest wait.
-    var started = Date.now(), longest = Math.round(WakeAndPlay.LIMIT_MS / 1000);
-    function showElapsed() {
-      el('wakePlayStepWait').textContent = '… Waiting for the PC to answer: ' +
-        Math.max(0, Math.floor((Date.now() - started) / 1000)) + ' s of a maximum of ' + longest + ' s';
-    }
-    function tick() { showElapsed(); current.tick = setTimeout(tick, 1000); }
-    showElapsed();
-    current.tick = setTimeout(tick, 1000);
-    ['wakePlayWake','wakePlayTry','wakePlayRememberRow'].forEach(function(name) { el(name).style.display = 'none'; });
-    el('wakePlayCancel').onclick = function() { if (current.handle) current.handle.cancel(); };
-    if (openDialog) {
-      openUtilityDialog('wakePlayDialog', ['wakePlayCancel'], 'wakePlayCancel', wakeOpener(appId));
-    } else {
-      Views.UtilityDialog.controls = ['wakePlayCancel'];
-    }
-    focusElement('wakePlayCancel');
-    current.handle = WakeAndPlay.wait({
-      send: function() {
-        return current.scope.request(function() { return host.sendWOL(); }, 8000).then(function(value) {
-          if (wakePlay === current) el('wakePlayStepSent').textContent = '✔ Wake signal sent';
-          return value;
-        });
-      },
-      // The PC counts as ready once Sunshine answers and the saved pairing is accepted.
-      probe: function() {
-        var check = createMenuRequestScope();
-        return check.request(function() { return host.connect(check); }, 8000).then(function() {
-          check.cancel(); return hostReady();
-        }, function() { check.cancel(); return false; });
-      },
-      setTimeout: function(fn, ms) { return setTimeout(fn, ms); },
-      clearTimeout: function(id) { clearTimeout(id); },
-      now: function() { return Date.now(); }
-    });
-    current.handle.promise.then(function(outcome) { endWakePlay(outcome.result, current); });
-  }
-  function abortWakePlay() {
-    if (wakePlay && wakePlay.handle) wakePlay.handle.cancel();
-  }
-  function wake() {
-    if (!active || isInGame || wakeScope) return;
-    if (!normalizeWakeMac(host.wakeMacOverride || host.macAddress)) {
-      WakeHost.open(host); return;
-    }
-    var current = createMenuRequestScope(), token = epoch;
-    wakeScope = current; updateSelection();
-    current.request(function() { return host.sendWOL(); },8000).then(function() {
-      if (valid(token) && wakeScope === current) {
-        status('Wake signal sent. Press Play when the PC is ready.');
-        snackbarLog('Wake signal sent. This does not confirm the PC is awake.');
-      }
-    },function() {
-      if (valid(token) && wakeScope === current) snackbarLog('Could not send the wake signal. Check the saved MAC and the local network.');
-    }).then(function() {
-      if (wakeScope !== current) return;
-      current.cancel(); wakeScope = null;
-      if (valid(token)) updateSelection();
-    });
+    save();
   }
   function folded(title) {
     return title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
@@ -930,15 +606,15 @@ var ConsoleLibrary = (function() {
       document.addEventListener('focusin', focus.followFocus);
       document.addEventListener('scroll', covers.schedule, true);
     }
-    el('libraryPlay').onclick = function() { play(selected); };
-    el('libraryWake').onclick = wake;
+    el('libraryPlay').onclick = function() { session.play(selected); };
+    el('libraryWake').onclick = session.wake;
     el('libraryFavorite').onclick = favorite;
     el('libraryProfile').onclick = openProfile;
     ['librarySearch','libraryAZ','libraryVisibility'].forEach(function(name) {
       var button = el(name);
       if (button) button.onclick = function() { openPicker(name); };
     });
-    el('libraryRefresh').onclick = function(){return refresh(false);};
+    el('libraryRefresh').onclick = function(){return session.refresh(false);};
     el('libraryPCsBtn').onclick = showHosts;
     el('libraryHomeBtn').onclick = function() { var pc = preferred(); if (pc) showApps(pc); };
     ['All','Favorites','Recent'].forEach(function(name) {
@@ -964,22 +640,20 @@ var ConsoleLibrary = (function() {
   function checkRelease() {
     if (typeof ReleaseUpdate === 'undefined') return;
     ReleaseUpdate.check(function() {
-      return active && !isInGame && !document.hidden && !isDialogOpen && !launchPending;
+      return active && !isInGame && !document.hidden && !isDialogOpen && !session.launching;
     });
   }
   function open(pc) {
     if (!pc || isDialogOpen || document.hidden) return Promise.resolve();
     rememberView();
     flushFocus();
-    dropPendingPlay();
-    cancel();
+    session.leave();
     if (active && host && host !== pc && host.external && host.close) host.close();
     stopPollingHosts(); stopSubnetScanner();
-    clearTimeout(launchTimer); launchTimer = 0; launchPending = false;
     cancelHeroArt();
     byId.clear();
     summarySettings = null;
-    host = pc; api = pc; active = true; checking = false;
+    host = pc; api = pc; active = true;
     prefs.preferred = String(pc.serverUid); filter = 'all';
     catalog = LibraryCatalog.create();
     var r = record(); apps = cleanApps(pc._memCachedApplist || r.apps);
@@ -1004,9 +678,8 @@ var ConsoleLibrary = (function() {
       TransportRouter.setHost(dualCard || { id: String(pc.serverUid), defaultTransport: 'wasm', canSwitch: false });
     }
     syncGridDisplay(); $('#wasmSpinner').hide();
-    // refresh() owns the single initial render/cache pass and its cancellation.
-    status('Checking PC...');
-    var opening = refresh();
+    // session.refresh() owns the single initial render/cache pass and its cancellation.
+    var opening = session.refresh();
     restoreView(view);
     Navigation.start();
     checkRelease();
@@ -1030,11 +703,11 @@ var ConsoleLibrary = (function() {
     focusCards: focus.focusCards, focusNav: focus.focusNav, navMove: focus.navMove,
     __testSeed: function(pc, list, initialId) { host = pc; apps = list; indexCards(Array.from(el('game-grid').children), apps); selected = initialId || (list[0] ? list[0].id : 0); active = true; focus.resetLayout(); updateSelection(); },
     acceptNav: focus.acceptNav,
-    accept: function() { play(selected); }, favorite: favorite,
+    accept: function() { session.play(selected); }, favorite: favorite,
     showHomeButton: function() { if (preferred()) { bind(); el('libraryHomeBtn').style.display = 'inline-flex'; } },
     settings: function() { settingsReturn = active; hide(); },
     backAction: function() {
-      if (pendingPlay) return dropPendingPlay();
+      if (session.cancelWaiting()) return;
       if (focus.inFooter()) return focus.returnToCards();
       exitAppDialog();
     },
