@@ -73,17 +73,11 @@ function fixture() {
     lifecycle.c.Navigation.stop();
   }
   // D-pad traversal must follow the rendered rows, including both wrap points.
-  const html = fs.readFileSync('wasm/index.html', 'utf8');
-  const sections = html.split(/<div id="([^"]+)" class="settings-options">/);
-  const categories = {basicSettings:'BasicSettings', audioSettings:'AudioSettings',
-    inputSettings:'InputSettings', hostSettings:'HostSettings',
-    advancedSettings:'AdvancedSettings', aboutSettings:'AboutSettings'};
-  let checked = 0;
-  for (let i = 1; i < sections.length; i += 2) {
-    const name = categories[sections[i]];
-    assert(name, 'known settings category');
-    const body = sections[i + 1].split('<section id="console-panel"')[0];
-    const visual = [...body.matchAll(/<(?:button|label)\b[^>]*\bid="([^"]+)"/g)].map(match => match[1]);
+  const pages = require('./fixtures/navigation-fixture.cjs').settingsPages();
+  assert.deepStrictEqual(Object.keys(pages), ['BasicSettings', 'AudioSettings', 'InputSettings',
+    'HostSettings', 'AdvancedSettings', 'AboutSettings']);
+  for (const [name, visual] of Object.entries(pages)) {
+    assert(visual.length, name + ' has visible rows');
     const view = f.c.Views[name];
     assert.deepStrictEqual(Array.from(view.view.func()), visual, name + ' follows visible row order');
     view.view.index = 0;
@@ -95,9 +89,7 @@ function fixture() {
       view.up();
       assert.strictEqual(view.view.current(), visual[(visual.length - step) % visual.length], name + ' D-pad up');
     }
-    checked++;
   }
-  assert.strictEqual(checked, 6, 'all settings categories checked');
   {
     const late=fixture();let focus=0;
     late.c.focusElement=()=>focus++;

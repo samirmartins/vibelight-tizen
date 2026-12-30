@@ -27,4 +27,20 @@ function load(extra = {}) {
   vm.runInContext(fs.readFileSync('wasm/platform/navigation.js', 'utf8') + '\nglobalThis.Views = Views; globalThis.Navigation = Navigation;', c);
   return {c, el, log, timers, views: c.Views};
 }
-module.exports = {load};
+// Read both the category links and their visible rows from the shipped HTML.
+function settingsPages() {
+  const html = fs.readFileSync('wasm/index.html', 'utf8');
+  const links = Array.from(html.matchAll(/\bdata-category="([^"]+)"/g), m => m[1]);
+  const sections = html.split(/<div id="([^"]+)" class="settings-options">/);
+  const pages = {};
+  const ids = [];
+  for (let i = 1; i < sections.length; i += 2) {
+    const id = sections[i], body = sections[i + 1].split('<section id="console-panel"')[0];
+    ids.push(id);
+    pages[id[0].toUpperCase() + id.slice(1)] =
+      Array.from(body.matchAll(/<(?:button|label)\b[^>]*\bid="([^"]+)"/g), m => m[1]);
+  }
+  require('assert').deepStrictEqual(ids, links, 'settings pages follow category links');
+  return pages;
+}
+module.exports = {load, settingsPages};
