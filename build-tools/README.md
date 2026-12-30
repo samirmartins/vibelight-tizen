@@ -148,8 +148,7 @@ Info shows Build: Unavailable.
 
 ## Documentation
 
-[CHANGELOG.md](../CHANGELOG.md#v501) and the published release notes
-describe v5.0.1. The [preview notes](../RELEASE_NOTES.md) describe the v5.0.2 changes.
+[CHANGELOG.md](../CHANGELOG.md#v502) and the [release notes](../RELEASE_NOTES.md) describe v5.0.2.
 The online [visual guide](https://vibelight.samirmartins.com.br/)
 covers the same release. Keep published changelog sections intact. `metadata.published` in
 `build-docs.cjs` is the single published version: `docs-test.cjs` requires

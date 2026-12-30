@@ -97,8 +97,7 @@
           "id": "choose-package",
           "title": "Single package (v5.0.0+)",
           "text": [
-            "VibeLight ships as a single WGT package (VibeLight-v{{published}}-samirmartins.wgt) for Samsung TVs (Tizen 5.5+).",
-            "You can update directly over an existing installation without losing pairing or preferences, as long as your author certificate stays compatible."
+            "VibeLight ships as a single WGT package (VibeLight-v{{published}}-samirmartins.wgt) for Samsung TVs (Tizen 5.5+)."
           ],
           "cards": [
             {
@@ -119,15 +118,19 @@
           "title": "Install on your Samsung TV",
           "text": [],
           "steps": [
-            "Download a VibeLight .wgt from Releases and [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) from its official project.",
-            "In TV Apps / App Settings, enter 12345, enable Developer Mode, enter the installer device’s IP and restart the TV. Menus vary by model.",
-            "Open [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung), choose the TV and select your .wgt. Follow its signing and installation prompts."
+            "Download and open [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung).",
+            "In TV Apps / App Settings, enter 12345, enable Developer Mode, enter the installer device’s IP and restart the TV.",
+            "Select your TV in Apps2Samsung and search for **VibeLight Tizen by samirmartins** in the catalog.",
+            "Follow the signing and installation prompts."
+          ],
+          "after": [
+            "If you prefer, you can also install the `.wgt` file manually through Apps2Samsung."
           ],
           "illustration": {
             "type": "install",
             "labels": [
               "Developer Mode",
-              "Select .wgt → Install",
+              "Search VibeLight → Install",
               "Prepare the TV",
               "Install your package"
             ],
@@ -150,11 +153,11 @@
         },
         {
           "id": "update",
-          "title": "Update without starting over",
+          "title": "How to update",
           "text": [
-            "Reuse your signing profile and author certificate. Avoid uninstalling the app or regenerating your certificate. Review any installer prompt that proposes removing the existing app."
+            "Update through Apps2Samsung or install the latest `.wgt` using the same signing profile."
           ],
-          "callout": "Uninstalling can erase pairing, preferences and local records. Updating over an existing installation keeps your data when the signing certificate stays compatible.",
+          "callout": "Avoid uninstalling the app to help preserve your pairings, preferences and local records.",
           "links": [
             {
               "text": "Samsung: signing and updates",
@@ -177,12 +180,10 @@
         },
         {
           "id": "streaming-modes",
-          "title": "Choose a package (v5.0.2 preview)",
-          "lead": "Install the Normal app for PC streaming or add the Android app alongside it. Pair each TV app separately.",
-          "paragraphs": [
-            "VibeLight-v5.0.2-samirmartins.wgt — PC via WASM with VibeShine or Sunshine.",
-            "VibeLight-Android-Kit-v5.0.2.zip — Android 10+ without root. Install the APK on the phone and the Game Mode WGT on a Samsung TV from 2022 or later. Connect the controller to the phone.",
-            "The Normal app also supports Android mirroring. PC WebRTC gateway installers are not included."
+          "title": "Installation package",
+          "text": [
+            "Install **VibeLight Tizen by samirmartins** directly from the Apps2Samsung catalog or download `VibeLight-v5.0.2-samirmartins.wgt`.",
+            "To stream your games, use VibeShine (recommended) or Sunshine on your PC."
           ]
         }
       ]
@@ -228,9 +229,10 @@
           "title": "Confirm the PIN",
           "text": [],
           "steps": [
-            "Open VibeLight and select the PC. If it is missing, use Find PCs to search the network again, or Add Host and enter the computer’s local IP.",
-            "Enter the PIN shown on the TV into the PIN page of the host’s web interface.",
-            "Wait for pairing to finish, then open your game library."
+            "Open VibeLight and go to **Devices**. PC discovery runs automatically.",
+            "If your PC does not appear, select **Search again** or **Enter IP** to add it manually.",
+            "Select the PC and enter the PIN shown on the TV in the VibeShine or Sunshine web interface.",
+            "Wait for confirmation and open your game library."
           ],
           "image": {
             "name": "pair",
@@ -252,10 +254,16 @@
           "steps": [
             "Connect the PC by Ethernet to the same local network as the TV. In its BIOS/UEFI, enable Wake-on-LAN, PME or Power on by PCI-E; the name depends on the motherboard.",
             "In the operating system’s network-adapter settings, enable waking by Magic Packet where supported. Find the physical Ethernet adapter’s MAC address; on Windows, ipconfig /all shows it as Physical Address. Do not use a VPN or virtual adapter’s address.",
-            "In VibeLight, open the PC menu → Wake PC. Check the detected MAC or enter the physical adapter’s address, then use Save MAC. You can also use Wake PC in the library.",
-            "Put the PC to sleep and select Wake PC on the TV. Wait for the PC and host to start, then refresh the library and select Play. Sending the packet from the Wake PC button does not launch a game; to wake the PC and start a game in one step, use Play while the PC is off (see Turn the PC on and play)."
+            "In VibeLight, open the PC menu → **Wake PC**. Check the detected MAC address or enter the physical network adapter’s address and select **Save MAC**.",
+            {
+              "text": "Shut down or put the PC to sleep and test one of the options:",
+              "bullets": [
+                "**Wake PC** — only powers on the computer.",
+                "**Wake and play** — powers on the computer and automatically launches the selected game in the library."
+              ]
+            }
           ],
-          "callout": "Test from sleep first. Waking over Wi-Fi or after shutdown depends on the PC, adapter and power settings; the network adapter must remain powered.",
+          "callout": "**Note:** Waking from shutdown depends on your computer’s hardware support and power settings.",
           "links": [
             {
               "text": "PC missing after waking?",
@@ -276,8 +284,31 @@
           "id": "start-session",
           "title": "Play or resume",
           "text": [
-            "Connect the controller to the TV, choose a game and select Play. Resume reconnects to the running app. The connection view shows its current stage; Cancel stops the attempt."
+            "Connect your controller to the TV and select a game in the library. Before launching, review the stream settings shown in the game panel."
+          ],
+          "bullets": [
+            "**Play** — launches the selected game.",
+            "**Resume** — reconnects to the running game.",
+            "**Wake and play** — wakes the PC via Wake-on-LAN and launches the game."
+          ],
+          "after": [
+            "While the stream is preparing, press **Back** to cancel."
           ]
+        },
+        {
+          "id": "organize-library",
+          "title": "Organize your library",
+          "bullets": [
+            "**Search** — find games by name.",
+            "**A–Z** — jump straight to the starting letter.",
+            "**Visibility** — hide games on this TV or restore hidden titles.",
+            "**Favorite** — keep your preferred games highlighted.",
+            "**Profile** — customize streaming settings for each game."
+          ],
+          "after": [
+            "VibeLight automatically remembers the filter, selected game and navigation position for each PC."
+          ],
+          "keywords": "search find a-z alphabetical visibility hide favorite profile library"
         },
         {
           "id": "themes",
@@ -369,7 +400,8 @@
           "id": "library-navigation",
           "title": "Move through the library with the remote",
           "text": [
-            "Up and down move between the rows of the library: the top buttons, the PC actions (Wake PC, Play, Favorite, Profile), the filters and the games. Left and right move along a row and stop at its ends. From the first row of games, up goes to the filter nearest to that game."
+            "Use the directional buttons or analog stick to move between games, filters and actions.",
+            "The bottom action bar shows shortcuts tailored to your controller, with direct access to **Profile** and **Favorite**. Press **↑** on the bar to return to the selected game."
           ],
           "keywords": "library navigation remote focus arrows rows"
         },
@@ -377,7 +409,13 @@
           "id": "wake-and-play",
           "title": "Turn the PC on and play",
           "text": [
-            "Press Play on a PC that is off and VibeLight offers to turn it on: Wake PC and play sends the wake signal, shows the steps and the clock (up to 120 seconds) and starts the game when the PC answers; Try to play anyway starts as before. Choose what Play does under Settings → PCs and library → When the PC is off (Ask, Wake and play or Try to play anyway). It only works if the PC is set up for Wake-on-LAN, as described in Wake the PC."
+            "With Wake-on-LAN configured, select **Wake and play** in the library. VibeLight wakes the PC, waits up to two minutes for it to come online and starts the game automatically.",
+            "Customize this behavior in **Settings → PCs and library → When the PC is off**."
+          ],
+          "bullets": [
+            "**Ask** — asks for confirmation before waking the PC.",
+            "**Wake and play** — wakes the PC automatically.",
+            "**Try to play anyway** — attempts to start without sending a Wake-on-LAN signal."
           ],
           "keywords": "wake on lan play off ask setting library"
         }
@@ -418,8 +456,14 @@
           "id": "stream-profiles",
           "title": "Profiles for a PC or a game",
           "text": [
-            "A profile changes only the fields it contains: resolution, frame rate, bitrate, codec, HDR and sound. Everything else follows Settings. Priority is the game profile, then the PC profile, then Settings, field by field.",
-            "For a game, open the library, choose the game and press Profile. For a PC, open the PC card menu and choose Profile. Fields left on Default keep following Settings. Save applies from the next stream; Remove profile goes back to Settings.",
+            "A profile changes only the fields it contains: resolution, frame rate, bitrate, codec, HDR and sound. Everything else follows Settings. Priority is the game profile, then the PC profile, then Settings, field by field."
+          ],
+          "bullets": [
+            "**Game profile** — select the game in the library and open **Profile** on the bottom bar.",
+            "**PC profile** — open the device menu and select **Profile**."
+          ],
+          "after": [
+            "Changes take effect on the next stream. Check the effective settings in the summary shown in the library before playing.",
             "HDR needs HEVC or AV1: saving HDR with H.264 is refused, and a session that would start HDR with H.264 starts in SDR and says so. The start message shows the origin, such as Game profile: 720p · 25 Mbps.",
             "Settings → PCs & library → Remove all profiles removes every PC and game profile. Settings and PC pairings are kept."
           ],
@@ -434,8 +478,26 @@
           "id": "bitrate-defaults",
           "title": "Default bitrate for each resolution",
           "text": [
-            "Choosing a resolution also sets a bitrate for 30 and 60 FPS. At 30 FPS: 480p 4, 720p 10, 1080p 20, 1440p 40, 4K 60 Mbps. At 60 FPS: 480p 6, 720p 15, 1080p 30, 1440p 50, 4K 80 Mbps.",
-            "Restore defaults selects 1080p, 60 FPS and 30 Mbps. You can change the bitrate afterwards in steps of 0.5 Mbps; changing resolution later suggests the table value again."
+            "VibeLight automatically adjusts the bitrate based on the selected resolution and frame rate."
+          ],
+          "table": {
+            "headers": [
+              "Resolution",
+              "30 FPS",
+              "60 FPS",
+              "120 FPS*"
+            ],
+            "rows": [
+              ["480p", "4 Mbps", "6 Mbps", "6 Mbps"],
+              ["720p", "10 Mbps", "15 Mbps", "15 Mbps"],
+              ["1080p", "20 Mbps", "30 Mbps", "30 Mbps"],
+              ["1440p", "40 Mbps", "50 Mbps", "60 Mbps"],
+              ["4K", "60 Mbps", "80 Mbps", "120 Mbps"]
+            ]
+          },
+          "after": [
+            "* Experimental, available on compatible TVs.",
+            "**Default setting:** 1080p, 60 FPS and 30 Mbps. The bitrate can be adjusted manually in 0.5 Mbps increments."
           ],
           "keywords": "bitrate mbps default resolution table 1080p 4k"
         },
@@ -443,8 +505,9 @@
           "id": "video-latency",
           "title": "Ultra-low video latency",
           "text": [
-            "Ultra-low video latency selects a player mode that disables TV image enhancements to reduce delay. It remains off by default.",
-            "Some TVs and system versions may be unstable (including black screens or freezing on Tizen 9.0+). Enabling it on Tizen 9.0 and newer displays a Compatibility Warning."
+            "The **Ultra-low video latency** option enables the TV decoder’s low-latency mode. It remains off by default.",
+            "On some TVs, especially with Tizen 9.0 or newer, it may cause a black screen or freezing. If that happens, keep it turned off.",
+            "This setting is independent of the **Game Mode** available in your TV’s own settings."
           ],
           "keywords": "lag latency game mode pacing h264",
           "links": [
@@ -456,9 +519,11 @@
         },
         {
           "id": "audio-buffer",
-          "title": "Why not choose the smallest audio buffer?",
+          "title": "How does the audio buffer work?",
           "text": [
-            "The setting is an adaptive ceiling, not a fixed delay. Audio normally starts around 20 ms and increases its margin after underruns. A smaller ceiling can cause gaps or crackling without improving a session that is already stable."
+            "VibeLight uses an adaptive buffer that starts near 20 ms and grows as needed to prevent dropouts and crackling.",
+            "The default value of **100 ms is the maximum ceiling**, not a fixed audio delay.",
+            "We recommend keeping the default value to balance stability and low latency."
           ],
           "callout": "Change one setting at a time. Compare similar scenes and recording durations.",
           "keywords": "audio sound buffer jitter crackling"
@@ -467,7 +532,16 @@
           "id": "controls",
           "title": "Make the controller yours",
           "text": [
-            "Use Controls to map buttons, test inputs and adjust sticks or triggers. Open Analog tuning inside the mapping editor to adjust sticks and triggers. Menu sounds live in General & about; they stop before streaming."
+            "In **Settings → Controls**, you can:"
+          ],
+          "bullets": [
+            "Remap controller buttons.",
+            "Test buttons and inputs.",
+            "Customize stick and trigger response.",
+            "Enable or disable vibration."
+          ],
+          "after": [
+            "Navigation sounds can be configured in **General & about** and stop automatically when a stream starts."
           ],
           "links": [
             {
@@ -489,7 +563,16 @@
           "id": "mapping-start",
           "title": "Open the right controller profile",
           "text": [
-            "Connect the controller to the TV, then open Settings → Controls → Controller mapping outside a game. Choose Xbox, PlayStation or Switch to match your controller. Each family has its own saved layout."
+            "Connect your controller to the TV and open **Settings → Controls → Controller mapping**.",
+            "Select the family that matches your controller:"
+          ],
+          "bullets": [
+            "Xbox",
+            "PlayStation",
+            "Nintendo Switch"
+          ],
+          "after": [
+            "Each family has its own independent profile, keeping your customizations when switching between controllers."
           ],
           "image": {
             "name": "mapping",
@@ -501,18 +584,23 @@
           "id": "mapping-buttons",
           "title": "Change what a button sends",
           "steps": [
-            "Select the physical button in the controller diagram or button grid, then choose Change.",
-            "Choose the game input it should send. For example, assign physical B to A; the previous assignment is swapped, keeping each input assigned once. Triggers can swap only with triggers.",
-            "Review the swaps shown in the editor and choose Save. Cancel leaves the previously saved layout unchanged. Start or resume a stream to use the saved settings."
+            "Select the button you want in the controller diagram or grid and choose **Change**.",
+            "Choose the command you want to send to the game.",
+            "Review the changes and select **Save**."
+          ],
+          "after": [
+            "When swapping A with B, for example, VibeLight automatically swaps both inputs. Triggers can only be swapped with each other.",
+            "Changes take effect when you start or resume a stream."
           ],
           "callout": "The layout affects game input. VibeLight menu navigation keeps the original buttons, so remapping does not change how you confirm or go back."
         },
         {
           "id": "mapping-test",
           "title": "Test buttons and recover a layout",
-          "text": [
-            "Choose Test buttons and press the controller’s physical buttons to see them light up. This checks which button the TV receives; it is not a live game test of the remap.",
-            "Choose Stop test, or hold Guide / PS / Home for three seconds to leave the test. To undo customizations, choose Restore layout and then Save; this resets the selected family’s button assignments and analog tuning."
+          "bullets": [
+            "**Test buttons** — see in real time which buttons the TV recognizes, regardless of remapping.",
+            "**Stop test** — exit the test, or hold **Guide / PS / Home** for three seconds.",
+            "**Restore layout** — recover the original button mapping and analog tuning for the selected family. Confirm with **Save**."
           ]
         },
         {

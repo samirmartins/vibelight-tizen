@@ -2,18 +2,25 @@
 // Deterministic, dependency-free authoring. Pages serves the generated HTML.
 const fs=require('fs'),path=require('path');
 const root=path.resolve(__dirname,'../docs');
-const metadata={published:'5.0.1',source:'4e84641',reviewed:'2026-12-09'};
+const metadata={published:'5.0.2',source:'ee478ad',reviewed:'2026-12-30'};
 const locales={en:{name:'English',html:'en',path:'index.html'},'pt-br':{name:'Português (Brasil)',html:'pt-BR',path:'pt-br/index.html'},es:{name:'Español',html:'es',path:'es/index.html'}};
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-// Source strings allow only inline links; all other text remains escaped.
+// Source strings allow inline links, **strong**, and `code`; all other text remains escaped.
 function inline(value){
- const input=String(value??''),pattern=/\[([^\]\n]+)\]\((https:\/\/[^\s<>"')]+|#[A-Za-z0-9_-]+)\)/g;
+ const input=String(value??''),pattern=/\[([^\]\n]+)\]\((https:\/\/[^\s<>"')]+|#[A-Za-z0-9_-]+)\)|\*\*([^*\n]+)\*\*|`([^`\n]+)`/g;
  let output='',at=0;
  for(const match of input.matchAll(pattern)){
-  output+=escape(input.slice(at,match.index))+'<a href="'+escape(match[2])+'">'+escape(match[1])+'</a>';at=match.index+match[0].length;
+  output+=escape(input.slice(at,match.index));
+  if(match[1]!==undefined)output+='<a href="'+escape(match[2])+'">'+escape(match[1])+'</a>';
+  else if(match[3]!==undefined)output+='<strong>'+escape(match[3])+'</strong>';
+  else output+='<code>'+escape(match[4])+'</code>';
+  at=match.index+match[0].length;
  }
  return output+escape(input.slice(at));
 }
+function bullets(items){return '<ul class="guide-list">'+items.map(item=>'<li>'+inline(item)+'</li>').join('')+'</ul>';}
+function stepBody(p){return typeof p==='string'?'<p>'+inline(p)+'</p>':'<div class="step-body"><p>'+inline(p.text)+'</p>'+(p.bullets?bullets(p.bullets):'')+'</div>';}
+function table(t){return '<div class="table-wrap"><table class="guide-table"><thead><tr>'+t.headers.map(h=>'<th>'+escape(h)+'</th>').join('')+'</tr></thead><tbody>'+t.rows.map(r=>'<tr>'+r.map(c=>'<td>'+escape(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';}
 const svg=(name,cls='')=>'<svg class="icon '+cls+'" aria-hidden="true"><use href="#icon-'+name+'"></use></svg>';
 function jpegSize(file){
  const bytes=fs.readFileSync(file);let at=2;
@@ -43,7 +50,10 @@ function render(locale){
  const articles=d.articles.map((a,i)=>'<article id="'+a.id+'" data-page data-label="'+escape(a.nav||a.title)+'"><div class="article-heading"><p class="eyebrow">'+String(i+1).padStart(2,'0')+' / '+escape(a.eyebrow)+'</p><h1>'+escape(a.title)+'</h1><p class="article-lead">'+escape(a.intro)+'</p></div>'+a.sections.map(s=>'<section id="'+s.id+'" data-search data-keywords="'+escape(s.keywords||'')+'"><h2>'+escape(s.title)+'<a class="heading-anchor" href="#'+s.id+'" aria-label="'+escape(u.linkSection)+'">#</a></h2>'+
   (s.text||[]).map(p=>'<p>'+inline(p)+'</p>').join('')+
   (s.cards?'<div class="option-cards">'+s.cards.map((c,j)=>'<div><span class="option-index">0'+(j+1)+'</span><h3>'+escape(c.title)+'</h3><p>'+inline(c.text)+'</p></div>').join('')+'</div>':'')+
-  (s.steps?'<ol class="steps">'+s.steps.map((p,j)=>'<li><span class="step-no">'+(j+1)+'</span><p>'+inline(p)+'</p></li>').join('')+'</ol>':'')+
+  (s.steps?'<ol class="steps">'+s.steps.map((p,j)=>'<li><span class="step-no">'+(j+1)+'</span>'+stepBody(p)+'</li>').join('')+'</ol>':'')+
+  (s.bullets?bullets(s.bullets):'')+
+  (s.table?table(s.table):'')+
+  (s.after||[]).map(p=>'<p>'+inline(p)+'</p>').join('')+
   (s.illustration?illustration(s.illustration.type,s.illustration.labels)+'<p class="caption">'+inline(s.illustration.caption)+'</p>':'')+
   (s.callout?'<div class="callout">'+svg('check')+'<p>'+inline(s.callout)+'</p></div>':'')+
   (s.image?image(s.image.name,s.image.caption,s.image.alt):'')+

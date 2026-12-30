@@ -97,8 +97,7 @@
           "id": "choose-package",
           "title": "Pacote único (v5.0.0+)",
           "text": [
-            "O VibeLight é distribuído em um único pacote WGT (VibeLight-v{{published}}-samirmartins.wgt) para TVs Samsung (Tizen 5.5+).",
-            "Você pode atualizar diretamente sobre uma instalação existente sem perder pareamentos ou preferências, desde que o certificado de autor permaneça compatível."
+            "O VibeLight é distribuído em um único pacote WGT (VibeLight-v{{published}}-samirmartins.wgt) para TVs Samsung (Tizen 5.5+)."
           ],
           "cards": [
             {
@@ -119,15 +118,19 @@
           "title": "Instale na sua TV Samsung",
           "text": [],
           "steps": [
-            "Baixe um .wgt do VibeLight em Releases e o [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) no projeto oficial.",
-            "Em Apps / Configurações de aplicativos da TV, digite 12345, ative Developer Mode, informe o IP do dispositivo instalador e reinicie a TV. Os menus variam por modelo.",
-            "Abra [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung), escolha a TV e selecione seu .wgt. Siga as instruções de assinatura e instalação."
+            "Baixe e abra o [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung).",
+            "Em Apps / Configurações de aplicativos da TV, digite 12345, ative o Modo Desenvolvedor, informe o IP do dispositivo instalador e reinicie a TV.",
+            "Selecione sua TV no Apps2Samsung e procure por **VibeLight Tizen by samirmartins** no catálogo.",
+            "Siga as instruções de assinatura e instalação."
+          ],
+          "after": [
+            "Se preferir, você também pode instalar manualmente o arquivo `.wgt` pelo Apps2Samsung."
           ],
           "illustration": {
             "type": "install",
             "labels": [
               "Modo desenvolvedor",
-              "Selecionar .wgt → Instalar",
+              "Buscar VibeLight → Instalar",
               "Prepare a TV",
               "Instale seu pacote"
             ],
@@ -150,11 +153,11 @@
         },
         {
           "id": "update",
-          "title": "Atualize sem começar de novo",
+          "title": "Como atualizar",
           "text": [
-            "Reutilize o perfil de assinatura e o certificado de autor. Evite desinstalar o app ou regenerar o certificado. Leia qualquer aviso do instalador que proponha remover o aplicativo existente."
+            "Atualize pelo Apps2Samsung ou instale o `.wgt` mais recente utilizando o mesmo perfil de assinatura."
           ],
-          "callout": "Desinstalar pode apagar pareamentos, preferências e registros locais. Atualizar sobre uma instalação existente preserva seus dados quando a assinatura permanece compatível.",
+          "callout": "Evite desinstalar o aplicativo para ajudar a preservar seus pareamentos, preferências e registros locais.",
           "links": [
             {
               "text": "Samsung: assinatura e atualização",
@@ -177,12 +180,10 @@
         },
         {
           "id": "streaming-modes",
-          "title": "Escolha do pacote (prévia v5.0.2)",
-          "lead": "A versão Normal e a do kit Android podem coexistir na TV. Faça o pareamento em cada aplicativo.",
-          "paragraphs": [
-            "VibeLight-v5.0.2-samirmartins.wgt — PC via WASM com VibeShine ou Sunshine.",
-            "VibeLight-Android-Kit-v5.0.2.zip — Android 10 ou superior sem root. Instale o APK no celular e o WGT Game Mode na TV Samsung de 2022 ou posterior. Conecte o controle ao celular.",
-            "A versão Normal também espelha o Android. Os instaladores do Gateway WebRTC para PC ficam fora desta prévia."
+          "title": "Pacote de instalação",
+          "text": [
+            "Instale o **VibeLight Tizen by samirmartins** diretamente pelo catálogo do Apps2Samsung ou baixe o arquivo `VibeLight-v5.0.2-samirmartins.wgt`.",
+            "Para transmitir seus jogos, utilize o VibeShine (recomendado) ou Sunshine no PC."
           ]
         }
       ]
@@ -228,9 +229,10 @@
           "title": "Confirme o PIN",
           "text": [],
           "steps": [
-            "Abra VibeLight e selecione o PC. Se ele não aparecer, use Buscar PCs para procurar de novo na rede, ou Adicionar PC e informe o IP local do computador.",
-            "Digite o PIN mostrado na TV na página PIN da interface web do host.",
-            "Aguarde o pareamento e abra a biblioteca de jogos."
+            "Abra o VibeLight e acesse **Dispositivos**. A busca pelo PC é automática.",
+            "Se o PC não aparecer, selecione **Buscar novamente** ou **Digitar IP** para adicioná-lo manualmente.",
+            "Selecione o PC e digite o PIN exibido na TV na interface web do VibeShine ou Sunshine.",
+            "Aguarde a confirmação e abra sua biblioteca de jogos."
           ],
           "image": {
             "name": "pair",
@@ -252,10 +254,16 @@
           "steps": [
             "Conecte o PC por cabo Ethernet à mesma rede local da TV. No BIOS/UEFI, ative Wake-on-LAN, PME ou Power on by PCI-E; o nome depende da placa-mãe.",
             "Nas configurações da placa de rede do sistema, permita acordar por Magic Packet, se houver essa opção. Confira o MAC da placa Ethernet física; no Windows, ipconfig /all mostra o Endereço Físico. Não use o endereço de VPN ou adaptador virtual.",
-            "No VibeLight, abra o menu do PC → Ligar PC. Confira o MAC detectado ou informe o da placa física e use Salvar MAC. A biblioteca também tem a ação Ligar PC.",
-            "Coloque o PC em suspensão e selecione Ligar PC na TV. Aguarde o PC e o host iniciarem, atualize a biblioteca e escolha Jogar. Enviar o pacote pelo botão Ligar PC não abre um jogo; para ligar o PC e iniciar um jogo de uma vez, use Jogar com o PC desligado (veja Ligue o PC e jogue)."
+            "No VibeLight, abra o menu do PC → **Ligar PC**. Confira o endereço MAC detectado ou informe o da placa de rede física e selecione **Salvar MAC**.",
+            {
+              "text": "Desligue ou suspenda o PC e teste uma das opções:",
+              "bullets": [
+                "**Ligar PC** — apenas liga o computador.",
+                "**Ligar e jogar** — liga o computador e inicia automaticamente o jogo selecionado na biblioteca."
+              ]
+            }
           ],
-          "callout": "Teste primeiro a partir da suspensão. Acordar por Wi-Fi ou após desligar depende do PC, da placa e das opções de energia; a placa de rede precisa continuar energizada.",
+          "callout": "**Nota:** O funcionamento com o PC desligado depende do suporte e das configurações de energia do computador.",
           "links": [
             {
               "text": "O PC não apareceu depois de acordar?",
@@ -276,8 +284,31 @@
           "id": "start-session",
           "title": "Jogar ou retomar",
           "text": [
-            "Conecte o controle à TV, escolha um jogo e selecione Jogar. Retomar reconecta ao aplicativo aberto. A tela de conexão mostra a etapa atual; Cancelar interrompe a tentativa."
+            "Conecte o controle à TV e selecione um jogo na biblioteca. Antes de iniciar, confira as configurações de transmissão exibidas no painel do jogo."
+          ],
+          "bullets": [
+            "**Jogar** — inicia o jogo selecionado.",
+            "**Retomar** — reconecta ao jogo em execução.",
+            "**Ligar e jogar** — liga o PC via Wake-on-LAN e inicia o jogo."
+          ],
+          "after": [
+            "Durante a preparação da transmissão, pressione **Voltar** para cancelar."
           ]
+        },
+        {
+          "id": "organize-library",
+          "title": "Organize sua biblioteca",
+          "bullets": [
+            "**Buscar** — encontre jogos pelo nome.",
+            "**A–Z** — navegue diretamente pela letra inicial.",
+            "**Visibilidade** — oculte jogos nesta TV ou restaure títulos ocultos.",
+            "**Favoritar** — mantenha seus jogos preferidos em destaque.",
+            "**Perfil** — personalize as configurações de transmissão de cada jogo."
+          ],
+          "after": [
+            "O VibeLight memoriza automaticamente o filtro, o jogo selecionado e a posição de navegação de cada PC."
+          ],
+          "keywords": "buscar pesquisa a-z alfabetico visibilidade ocultar favoritar perfil biblioteca"
         },
         {
           "id": "themes",
@@ -369,7 +400,8 @@
           "id": "library-navigation",
           "title": "Navegue pela biblioteca com o controle",
           "text": [
-            "Cima e baixo andam entre as linhas da biblioteca: os botões do topo, as ações do PC (Wake PC, Jogar, Favorito, Perfil), os filtros e os jogos. Esquerda e direita andam ao longo da linha e param nas pontas. Da primeira linha de jogos, cima vai ao filtro mais próximo daquele jogo."
+            "Use as setas direcionais ou o analógico para navegar entre jogos, filtros e ações.",
+            "A barra inferior exibe atalhos adaptados ao controle utilizado, com acesso direto a **Perfil** e **Favoritar**. Pressione **↑** na barra para retornar ao jogo selecionado."
           ],
           "keywords": "navegacao biblioteca controle foco setas linhas"
         },
@@ -377,7 +409,13 @@
           "id": "wake-and-play",
           "title": "Ligue o PC e jogue",
           "text": [
-            "Aperte Jogar com o PC desligado e o VibeLight oferece ligá-lo: Ligar e jogar envia o sinal, mostra as etapas e o relógio (até 120 segundos) e inicia o jogo quando o PC responder; Tentar jogar mesmo assim inicia como antes. Escolha o que o Jogar faz em Configurações → PCs e biblioteca → Quando o PC estiver desligado (Perguntar, Ligar e jogar ou Tentar jogar mesmo assim). Só funciona se o PC estiver configurado para o Wake-on-LAN, como em Acorde o PC."
+            "Com o Wake-on-LAN configurado, selecione **Ligar e jogar** na biblioteca. O VibeLight liga o PC, aguarda até dois minutos pela conexão e inicia o jogo automaticamente.",
+            "Personalize esse comportamento em **Configurações → PCs e biblioteca → Quando o PC estiver desligado**."
+          ],
+          "bullets": [
+            "**Perguntar** — solicita confirmação antes de ligar o PC.",
+            "**Ligar e jogar** — liga o PC automaticamente.",
+            "**Tentar jogar mesmo assim** — tenta iniciar sem enviar o comando de Wake-on-LAN."
           ],
           "keywords": "wake on lan jogar desligado perguntar configuracao biblioteca ligar"
         }
@@ -418,8 +456,14 @@
           "id": "stream-profiles",
           "title": "Perfis para um PC ou um jogo",
           "text": [
-            "Um perfil altera apenas os campos que contém: resolução, taxa de quadros, bitrate, codec, HDR e som. O resto segue as Configurações. A prioridade é o perfil do jogo, depois o do PC, depois as Configurações, campo a campo.",
-            "Para um jogo, abra a biblioteca, escolha o jogo e pressione Perfil. Para um PC, abra o menu do cartão do PC e escolha Perfil. Campos em Padrão continuam seguindo as Configurações. Salvar vale a partir do próximo streaming; Remover perfil volta às Configurações.",
+            "Um perfil altera apenas os campos que contém: resolução, taxa de quadros, bitrate, codec, HDR e som. O resto segue as Configurações. A prioridade é o perfil do jogo, depois o do PC, depois as Configurações, campo a campo."
+          ],
+          "bullets": [
+            "**Perfil do jogo** — selecione o jogo na biblioteca e acesse **Perfil** na barra inferior.",
+            "**Perfil do PC** — abra o menu do dispositivo e selecione **Perfil**."
+          ],
+          "after": [
+            "As alterações entram em vigor na próxima transmissão. Confira as configurações efetivas no resumo exibido na biblioteca antes de jogar.",
             "O HDR exige HEVC ou AV1: salvar HDR com H.264 é recusado, e uma sessão que começaria em HDR com H.264 começa em SDR e avisa. A mensagem de início mostra a origem, como Perfil do jogo: 720p · 25 Mbps.",
             "Configurações → PCs e biblioteca → Remover todos os perfis apaga todos os perfis de PC e de jogo. Configurações e pareamentos são mantidos."
           ],
@@ -434,8 +478,26 @@
           "id": "bitrate-defaults",
           "title": "Bitrate padrão para cada resolução",
           "text": [
-            "Escolher uma resolução também define um bitrate para 30 e 60 FPS. A 30 FPS: 480p 4, 720p 10, 1080p 20, 1440p 40, 4K 60 Mbps. A 60 FPS: 480p 6, 720p 15, 1080p 30, 1440p 50, 4K 80 Mbps.",
-            "Restaurar padrões seleciona 1080p, 60 FPS e 30 Mbps. Depois você pode ajustar o bitrate em passos de 0,5 Mbps; mudar a resolução mais tarde sugere de novo o valor da tabela."
+            "O VibeLight ajusta automaticamente o bitrate conforme a resolução e a taxa de quadros selecionadas."
+          ],
+          "table": {
+            "headers": [
+              "Resolução",
+              "30 FPS",
+              "60 FPS",
+              "120 FPS*"
+            ],
+            "rows": [
+              ["480p", "4 Mbps", "6 Mbps", "6 Mbps"],
+              ["720p", "10 Mbps", "15 Mbps", "15 Mbps"],
+              ["1080p", "20 Mbps", "30 Mbps", "30 Mbps"],
+              ["1440p", "40 Mbps", "50 Mbps", "60 Mbps"],
+              ["4K", "60 Mbps", "80 Mbps", "120 Mbps"]
+            ]
+          },
+          "after": [
+            "* Experimental, disponível em TVs compatíveis.",
+            "**Configuração padrão:** 1080p, 60 FPS e 30 Mbps. O bitrate pode ser ajustado manualmente em incrementos de 0,5 Mbps."
           ],
           "keywords": "bitrate mbps padrao resolucao tabela 1080p 4k"
         },
@@ -443,8 +505,9 @@
           "id": "video-latency",
           "title": "Latência ultrabaixa de vídeo",
           "text": [
-            "Latência ultrabaixa seleciona um modo do player que desativa melhorias de imagem da TV para reduzir atraso. Continua desligada por padrão.",
-            "Algumas TVs e versões do sistema podem apresentar instabilidade (incluindo tela preta ou congelamento no Tizen 9.0+). Ativá-la no Tizen 9.0 ou superior exibe um Aviso de Compatibilidade."
+            "A opção **Latência ultrabaixa de vídeo** ativa o modo de baixa latência do decodificador da TV. Permanece desativada por padrão.",
+            "Em algumas TVs, especialmente com Tizen 9.0 ou superior, pode causar tela preta ou congelamentos. Nesse caso, mantenha-a desativada.",
+            "Essa configuração é independente do **Modo Jogo** disponível nas configurações da própria TV."
           ],
           "keywords": "lag latency game mode pacing h264",
           "links": [
@@ -456,9 +519,11 @@
         },
         {
           "id": "audio-buffer",
-          "title": "Por que não usar o menor buffer de áudio?",
+          "title": "Como funciona o buffer de áudio?",
           "text": [
-            "O valor é um limite adaptativo, não um atraso fixo. O áudio normalmente começa perto de 20 ms e aumenta a margem após faltas de amostras. Um limite menor pode causar cortes ou estalos sem melhorar uma sessão que já está estável."
+            "O VibeLight utiliza um buffer adaptativo que começa próximo de 20 ms e aumenta conforme necessário para evitar cortes e estalos.",
+            "O valor padrão de **100 ms representa o limite máximo**, e não uma latência fixa de áudio.",
+            "Recomendamos manter o valor padrão para equilibrar estabilidade e baixa latência."
           ],
           "callout": "Altere uma opção por vez. Compare cenas e tempos de registro semelhantes.",
           "keywords": "áudio som buffer jitter estalos audio sound"
@@ -467,7 +532,16 @@
           "id": "controls",
           "title": "Deixe o controle do seu jeito",
           "text": [
-            "Use Controles para mapear botões, testar entradas e ajustar analógicos ou gatilhos. Abra Ajuste analógico dentro do editor de mapeamento para ajustar analógicos e gatilhos. Sons do menu ficam em Geral e sobre; eles param antes da transmissão."
+            "Em **Configurações → Controles**, você pode:"
+          ],
+          "bullets": [
+            "Remapear botões do controle.",
+            "Testar botões e entradas.",
+            "Personalizar a resposta dos analógicos e gatilhos.",
+            "Ativar ou desativar a vibração."
+          ],
+          "after": [
+            "Os sons de navegação podem ser configurados em **Geral e sobre** e são interrompidos automaticamente ao iniciar uma transmissão."
           ],
           "links": [
             {
@@ -489,7 +563,16 @@
           "id": "mapping-start",
           "title": "Abra o perfil certo do controle",
           "text": [
-            "Conecte o controle à TV e, fora do jogo, abra Configurações → Controles → Mapeamento do controle. Escolha Xbox, PlayStation ou Switch conforme seu controle. Cada família tem seu próprio layout salvo."
+            "Conecte o controle à TV e acesse **Configurações → Controles → Mapeamento do controle**.",
+            "Selecione a família correspondente ao seu controle:"
+          ],
+          "bullets": [
+            "Xbox",
+            "PlayStation",
+            "Nintendo Switch"
+          ],
+          "after": [
+            "Cada família possui um perfil independente, preservando suas personalizações ao alternar entre controles."
           ],
           "image": {
             "name": "mapping",
@@ -501,18 +584,23 @@
           "id": "mapping-buttons",
           "title": "Mude o comando enviado por um botão",
           "steps": [
-            "Selecione o botão físico no desenho do controle ou na grade e escolha Alterar.",
-            "Escolha a entrada que ele deve enviar ao jogo. Por exemplo, atribua A ao botão físico B; a atribuição anterior é trocada, mantendo uma entrada por botão. Gatilhos só podem ser trocados entre si.",
-            "Confira as trocas mostradas no editor e escolha Salvar. Cancelar mantém o layout salvo anteriormente. Inicie ou retome uma transmissão para usar as configurações salvas."
+            "Selecione o botão desejado na imagem do controle ou na grade e escolha **Alterar**.",
+            "Escolha o comando que deseja enviar ao jogo.",
+            "Confira as alterações e selecione **Salvar**."
+          ],
+          "after": [
+            "Ao trocar A por B, por exemplo, o VibeLight inverte automaticamente os dois comandos. Os gatilhos só podem ser trocados entre si.",
+            "As alterações entram em vigor ao iniciar ou retomar uma transmissão."
           ],
           "callout": "O layout vale para os comandos enviados ao jogo. Os menus do VibeLight mantêm os botões originais para confirmar e voltar."
         },
         {
           "id": "mapping-test",
           "title": "Teste botões e recupere um layout",
-          "text": [
-            "Escolha Testar botões e pressione os botões físicos para vê-los acender. Isso confere qual botão a TV recebe; não é um teste do remapeamento dentro de um jogo.",
-            "Escolha Parar teste ou segure Guide / PS / Home por três segundos para sair do teste. Para desfazer personalizações, escolha Restaurar layout e depois Salvar; isso redefine os botões e o ajuste analógico da família selecionada."
+          "bullets": [
+            "**Testar botões** — visualize em tempo real os botões reconhecidos pela TV, independentemente do remapeamento.",
+            "**Encerrar teste** — encerre o teste ou mantenha **Guide / PS / Home** pressionado por três segundos.",
+            "**Restaurar layout** — recupere o mapeamento e os ajustes analógicos originais da família selecionada. Confirme em **Salvar**."
           ]
         },
         {
