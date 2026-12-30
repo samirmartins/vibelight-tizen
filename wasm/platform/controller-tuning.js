@@ -2,8 +2,6 @@
 // neutral: the native path still uses ClampAxis/ClampTrigger unchanged. No DOM,
 // timer, frame loop or network work exists here.
 var ControllerTuning = (function() {
-  var key = 'moonlight.controller-tuning.v2';
-  var legacyKey = 'moonlight.controller-tuning.v1';
   var families = ['xbox', 'playstation', 'nintendo'];
   var DEADZONES = [0, 0.05, 0.1, 0.15, 0.2, 0.25];
   var CURVES = [1, 0.75, 1.5, 2];
@@ -59,25 +57,9 @@ var ControllerTuning = (function() {
     families.forEach(function(family) { config.profiles[family] = copyProfile(legacy); });
     return config;
   }
-  var saved = defaults();
-  try {
-    var parsed = JSON.parse(localStorage.getItem(key));
-    if (valid(parsed)) saved = copy(parsed);
-    else {
-      var previous = JSON.parse(localStorage.getItem(legacyKey));
-      var migrated = migrate(previous);
-      if (migrated) saved = migrated;
-    }
-  } catch (e) {} // Corrupt/unavailable storage means the original response.
-  function save(config) {
-    if ((typeof isInGame !== 'undefined' && isInGame) || !valid(config)) return false;
-    try { localStorage.setItem(key, JSON.stringify(copy(config))); } catch (e) { return false; }
-    saved = copy(config);
-    return true;
-  }
-  function get() { return copy(saved); }
+  function get() { return ControllerProfiles.getTuning(); }
   function getProfile(family) {
-    return saved.profiles[family] ? copyProfile(saved.profiles[family]) : null;
+    return get().profiles[family] || null;
   }
   function reset(config, family) {
     if (!config || !config.profiles || !config.profiles[family]) return false;
@@ -89,6 +71,7 @@ var ControllerTuning = (function() {
   function configureSession() {
     if (typeof Module === 'undefined' || typeof Module._configureGamepadTuning !== 'function') return false;
     try {
+      var saved = get();
       for (var i = 0; i < families.length; i++) {
         var profile = saved.profiles[families[i]];
         Module._configureGamepadTuning(i + 1,
@@ -102,7 +85,7 @@ var ControllerTuning = (function() {
   }
   return {
     defaults: defaults, profileDefaults: profileDefaults, valid: valid,
-    get: get, getProfile: getProfile, save: save, reset: reset,
+    get: get, getProfile: getProfile, copy: copy, migrate: migrate, reset: reset,
     configureSession: configureSession,
     DEADZONES: DEADZONES, CURVES: CURVES, THRESHOLDS: THRESHOLDS
   };

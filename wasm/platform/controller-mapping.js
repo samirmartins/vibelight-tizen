@@ -1,8 +1,6 @@
 // Per-family standard gamepad permutations. No menu, polling, timers or DOM
 // work on load; a session plan is frozen before the stream starts.
 var ControllerMapping = (function() {
-  var key = 'moonlight.controller-mapping.v2';
-  var legacyKey = 'moonlight.controller-mapping.v1';
   var families = ['xbox', 'playstation', 'nintendo'];
   var editable = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15];
   var session = null;
@@ -49,22 +47,7 @@ var ControllerMapping = (function() {
     families.forEach(function(family) { config.profiles[family].map = legacy.map.slice(); });
     return config;
   }
-  var saved = defaults();
-  try {
-    var parsed = JSON.parse(localStorage.getItem(key));
-    if (valid(parsed)) saved = copy(parsed);
-    else {
-      var previous = JSON.parse(localStorage.getItem(legacyKey));
-      var migrated = migrate(previous);
-      if (migrated) saved = migrated;
-    }
-  } catch (e) {}
-  function save(config) {
-    if ((typeof isInGame !== 'undefined' && isInGame) || !valid(config)) return false;
-    try { localStorage.setItem(key, JSON.stringify(copy(config))); } catch (e) { return false; }
-    saved = copy(config);
-    return true;
-  }
+  function get() { return ControllerProfiles.getMapping(); }
   function assign(config, family, source, target) {
     var item = profile(config, family);
     if (!item || editable.indexOf(source) < 0 || editable.indexOf(target) < 0 ||
@@ -91,7 +74,7 @@ var ControllerMapping = (function() {
       required: targets.length ? Math.max.apply(null, targets) + 1 : 0};
   }
   function prepareSession() {
-    session = copy(saved);
+    session = get();
     var custom = false;
     families.forEach(function(family) {
       var item = plan(session, family);
@@ -140,8 +123,8 @@ var ControllerMapping = (function() {
     };
   }
   return {
-    defaults:defaults, valid:valid, validMap:validMap, get:function() { return copy(saved); },
-    profile:profile, save:save, assign:assign, reset:reset,
+    defaults:defaults, valid:valid, validMap:validMap, get:get,
+    profile:profile, copy:copy, migrate:migrate, assign:assign, reset:reset,
     prepareSession:prepareSession, sessionBuilder:sessionBuilder
   };
 })();

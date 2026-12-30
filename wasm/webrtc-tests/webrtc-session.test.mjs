@@ -31,13 +31,12 @@ test('the TV\'s stream settings become the engine\'s request, and what the engin
 
 test('the WebRTC session uses a snapshot of the common controller profiles without modifying either store',()=>{
   const storage=new MemoryStorage();
-  const {context}=loadTv({scripts:['platform/controller-mapping.js','platform/controller-tuning.js',...SCRIPTS],storage});
+  const {context}=loadTv({scripts:['platform/controller-mapping.js','platform/controller-tuning.js','platform/controller-profiles.js',...SCRIPTS],storage});
   const map=context.ControllerMapping.get();
   context.ControllerMapping.assign(map,'xbox',0,1);
-  assert.equal(context.ControllerMapping.save(map),true);
   const tune=context.ControllerTuning.get();
   tune.profiles.xbox.enabled=true;tune.profiles.xbox.deadzone=0.2;
-  assert.equal(context.ControllerTuning.save(tune),true);
+  assert.equal(context.ControllerProfiles.save(map,tune),true);
   const rt=context.VibeLightWebRtc;
   const adapted=context.WebRtcSession.controllerStorage(storage);
   const engine=new rt.ControllerMapping.ControllerMapping(adapted,()=>false);

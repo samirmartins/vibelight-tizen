@@ -3,7 +3,7 @@
 const assert = require('assert'), fs = require('fs'), vm = require('vm');
 const cp = require('child_process'), path = require('path'), os = require('os');
 
-function jsFixture(stored, legacy) {
+function jsFixture(stored, legacy, combined = null) {
   let value = stored === undefined ? null : stored;
   let legacyValue = legacy === undefined ? null : legacy;
   let writes = 0, calls = [];
@@ -13,11 +13,12 @@ function jsFixture(stored, legacy) {
     isInGame: false,
     localStorage: {
       getItem(key) {
+        if (key === 'moonlight.controller-profiles.v1') return combined;
         if (key === 'moonlight.controller-tuning.v2') return value;
         if (key === 'moonlight.controller-tuning.v1') return legacyValue;
         return null;
       },
-      setItem(key, next) { assert.strictEqual(key, 'moonlight.controller-tuning.v2'); value = next; writes++; }
+      setItem(key, next) { assert.strictEqual(key, 'moonlight.controller-profiles.v1'); combined = next; writes++; }
     },
     Module: {_configureGamepadTuning(...args) { calls.push(args); }}
   };
@@ -25,8 +26,9 @@ function jsFixture(stored, legacy) {
   c.document = documentProxy;
   c.window = c;
   vm.createContext(c);
-  vm.runInContext(fs.readFileSync('wasm/platform/controller-tuning.js', 'utf8'), c);
-  return {c, writes: () => writes, calls: () => calls, stored: () => value};
+  require('./fixtures/controller-profiles.cjs')(c);
+  return {c, writes: () => writes, calls: () => calls, stored: () => combined,
+    save: tuning => c.ControllerProfiles.save(c.ControllerMapping.get(), tuning)};
 }
 
 {
@@ -64,7 +66,7 @@ function jsFixture(stored, legacy) {
   cfg.profiles.xbox.invertRight = 2;
   cfg.profiles.xbox.swapSticks = true;
   cfg.profiles.xbox.triggerThreshold = 0.1;
-  assert(f.c.ControllerTuning.save(cfg));
+  assert(f.save(cfg));
   assert.strictEqual(f.writes(), 1);
   assert(f.c.ControllerTuning.configureSession());
   assert.strictEqual(f.calls().length, 3, 'one native configuration per family');
@@ -74,16 +76,16 @@ function jsFixture(stored, legacy) {
   cfg.profiles.xbox.deadzone = 0;
   assert.strictEqual(f.c.ControllerTuning.get().profiles.xbox.deadzone, 0.1, 'save copies');
 
-  f = jsFixture(f.stored());
+  f = jsFixture(null, null, f.stored());
   cfg = f.c.ControllerTuning.get();
   assert(cfg.profiles.xbox.enabled, 'reload restores the opt-in response');
   assert(!cfg.profiles.playstation.enabled, 'reload keeps other families separate');
   f.c.isInGame = true;
-  assert(!f.c.ControllerTuning.save(f.c.ControllerTuning.defaults()), 'cannot save during a stream');
+  assert(!f.save(f.c.ControllerTuning.defaults()), 'cannot save during a stream');
   f.c.isInGame = false;
   const previous = f.stored();
   f.c.localStorage.setItem = () => { throw Error('quota'); };
-  assert(!f.c.ControllerTuning.save(f.c.ControllerTuning.defaults()));
+  assert(!f.save(f.c.ControllerTuning.defaults()));
   assert.strictEqual(f.stored(), previous, 'failed storage keeps the previous values');
 
   const legacy = JSON.stringify({version: 1, enabled: true, deadzone: 0.1, curve: 1.5,
@@ -110,7 +112,6 @@ function jsFixture(stored, legacy) {
   const menu = fs.readFileSync('wasm/platform/controller-mapping-menu.js', 'utf8');
   for (const id of ['cm-tuning-enabled', 'cm-deadzone', 'cm-curve', 'cm-invert-left',
     'cm-invert-right', 'cm-swap-sticks', 'cm-trigger-threshold', 'cm-analog-back']) assert(menu.includes(id), id);
-  assert(menu.includes('ControllerTuning.save(tuning)'), 'editor saves the analog response');
   assert(menu.includes('ControllerTuning.reset(tuning, family)'), 'editor resets only the selected family');
   const index = fs.readFileSync('wasm/platform/index.js', 'utf8');
   const start = index.slice(index.indexOf('function startGame('), index.indexOf('// Stop the running app title'));

@@ -494,9 +494,8 @@ var ControllerMappingMenu = (function() {
     focusElement('controllerMappingBtn');
   }
   function save() {
-    if (!ControllerMapping.save(draft)) { setStatus('Could not save. Check storage and try again; your previous layout is unchanged.'); return; }
-    if (!ControllerTuning.save(tuning)) { setStatus('Could not save the analog response. Check storage and try again.'); return; }
-    var saved = tuning.enabled ? 'Analog tuning saved. It applies to the next stream.' : 'Controller settings saved.';
+    if (!ControllerProfiles.save(draft, tuning)) { setStatus('Could not save. Check storage and try again; your previous layout is unchanged.'); return; }
+    var saved = tuning.profiles[family].enabled ? 'Analog tuning saved. It applies to the next stream.' : 'Controller settings saved.';
     close();
     if (typeof snackbarLog === 'function') snackbarLog(translate(saved));
   }

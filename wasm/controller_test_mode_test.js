@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('assert'),fs=require('fs'),vm=require('vm');
 const menu=fs.readFileSync('wasm/platform/controller-mapping-menu.js','utf8');
-function fixture() {
+function fixture(storage={getItem:()=>null,setItem(){}}) {
   const nodes=new Map(),listeners=new Map();
   function classes(node) {
     return {contains:c=>node.className.split(' ').includes(c),
@@ -42,17 +42,107 @@ function fixture() {
     setInterval(fn){holdTimers.push(fn);return holdTimers.length;},
     clearInterval(){},Date:{now:()=>1000},
     requestAnimationFrame(){throw Error('no animation frames in the editor');},cancelAnimationFrame(){},
-    addEventListener,removeEventListener,localStorage:{getItem:()=>null,setItem(){}},
+    addEventListener,removeEventListener,localStorage:storage,
     openUtilityDialog(){nodes.get('controllerMappingDialog').open=true;context.isDialogOpen=true;},
     closeUtilityDialog(){nodes.get('controllerMappingDialog').open=false;context.isDialogOpen=false;},
     focusElement(){},Navigation:{change(v){context.view=v;}}};
   context.window=context;vm.createContext(context);
-  vm.runInContext(fs.readFileSync('wasm/platform/controller-mapping.js','utf8'),context);
-  vm.runInContext(fs.readFileSync('wasm/platform/controller-tuning.js','utf8'),context);
+  require('./fixtures/controller-profiles.cjs')(context);
   vm.runInContext(menu,context);
   return {c:context,node:id=>nodes.get(id),open(){context.ControllerMappingMenu.open();},
     dispatch,listeners:name=>(listeners.get(name)||[]).length,
     flushTimers(){while(holdTimers.length)holdTimers.shift()();}};
+}
+function editProfile(editor,family) {
+  const click=id=>editor.node('cm-'+id).onclick();
+  click('family-'+family);
+  click('key-1');click('change');click('target-0');
+  click('analog-row');click('tuning-enabled');click('deadzone');click('deadzone');click('analog-back');
+}
+function checkProfile(editor,family,swapped,deadzone) {
+  const map=editor.c.ControllerMapping.get().profiles[family].map;
+  const tuning=editor.c.ControllerTuning.getProfile(family);
+  assert.deepStrictEqual(Array.from(map.slice(0,2)),swapped?[1,0]:[0,1],family+' layout');
+  assert.strictEqual(tuning.enabled,deadzone>0,family+' analog setting');
+  assert.strictEqual(tuning.deadzone,deadzone,family+' deadzone');
+}
+// Reproduce a quota failure on either of the old writes, or on the entire new record.
+for(const failure of ['first','second']) {
+  const data=new Map(),storage={getItem:key=>data.get(key)??null,setItem(key,value){
+    if(failure==='first'||key!=='moonlight.controller-mapping.v2')throw Error('quota');
+    data.set(key,value);
+  }};
+  const editor=fixture(storage);
+  editor.open();editProfile(editor,'xbox');editor.node('cm-save').onclick();
+  assert(editor.node('cm-status').textContent.includes('Could not save'));
+  assert(editor.node('controllerMappingDialog').open);
+  editor.node('cm-cancel').onclick();
+  editor.open();
+  checkProfile(editor,'xbox',false,0);
+  checkProfile(fixture(storage),'xbox',false,0);
+  assert.strictEqual(data.size,0);
+  storage.setItem=(key,value)=>data.set(key,value);
+  editProfile(editor,'xbox');editor.node('cm-save').onclick();
+  checkProfile(fixture(storage),'xbox',true,0.1);
+}
+{
+  const data=new Map(),messages=[],families=['xbox','playstation','nintendo'];
+  let writes=0;
+  const storage={getItem:key=>data.get(key)??null,setItem(key,value){writes++;data.set(key,value);}};
+  const editor=fixture(storage);
+  editor.c.snackbarLog=message=>messages.push(message);
+  for(const family of families) {
+    editor.open();editProfile(editor,family);
+    editor.node('cm-save').onclick();
+    assert.strictEqual(messages.pop(),'Analog tuning saved. It applies to the next stream.');
+    checkProfile(fixture(storage),family,true,0.1);
+  }
+  assert.strictEqual(writes,3,'one write per save');
+  assert.strictEqual(data.size,1);
+  for(const [i,family] of families.entries()) {
+    editor.open();editor.node('cm-family-'+family).onclick();
+    editor.node('cm-reset').onclick();editor.node('cm-save').onclick();
+    assert.strictEqual(messages.pop(),'Controller settings saved.');
+    const reload=fixture(storage);
+    families.forEach((name,j)=>checkProfile(reload,name,j>i,j>i?0.1:0));
+  }
+}
+{
+  const old=fixture().c, map=old.ControllerMapping.get(), tune=old.ControllerTuning.get();
+  old.ControllerMapping.assign(map,'playstation',6,7);
+  Object.assign(tune.profiles.playstation,{enabled:true,deadzone:0.2});
+  const data=new Map([['moonlight.controller-mapping.v2',JSON.stringify(map)],
+    ['moonlight.controller-tuning.v2',JSON.stringify(tune)]]);
+  const legacy=[...data],key='moonlight.controller-profiles.v1';
+  const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+  const editor=fixture(storage),c=editor.c;
+  checkProfile(editor,'playstation',false,0.2);
+  assert.strictEqual(c.ControllerMapping.get().profiles.playstation.map[6],7);
+  assert.deepStrictEqual([...data],legacy,'loading is read-only');
+  const badMap=c.ControllerMapping.get(),badTune=c.ControllerTuning.get();
+  badMap.profiles.xbox.map[0]=1;badTune.profiles.xbox.deadzone=2;
+  assert(!c.ControllerProfiles.save(badMap,tune));
+  assert(!c.ControllerProfiles.save(map,badTune));
+  assert.deepStrictEqual([...data],legacy,'validate both halves before writing');
+  editor.open();editProfile(editor,'xbox');editor.node('cm-save').onclick();
+  assert.deepStrictEqual([...data].slice(0,2),legacy,'downgrading keeps the old profiles');
+  checkProfile(fixture(storage),'xbox',true,0.1);
+  const committed=data.get(key),record=JSON.parse(committed);
+  const retry=fixture({...storage,setItem(){throw Error('quota');}});
+  retry.open();retry.node('cm-reset').onclick();retry.node('cm-save').onclick();
+  checkProfile(retry,'xbox',true,0.1);
+  assert.strictEqual(data.get(key),committed);
+  for(const corrupt of ['{',JSON.stringify({...record,mapping:badMap}),JSON.stringify({...record,tuning:badTune})]) {
+    data.set(key,corrupt);
+    const reload=fixture(storage);
+    checkProfile(reload,'xbox',false,0);
+    checkProfile(reload,'playstation',false,0.2);
+  }
+  data.set(key,committed);
+  const unavailable=fixture({...storage,getItem(){throw Error('denied');}});
+  checkProfile(unavailable,'xbox',false,0);
+  assert(!unavailable.c.ControllerProfiles.save(map,tune));
+  assert.strictEqual(data.get(key),committed,'a read failure must not overwrite the profile');
 }
 const f=fixture();f.open();
 const dialog=f.node('controllerMappingDialog');

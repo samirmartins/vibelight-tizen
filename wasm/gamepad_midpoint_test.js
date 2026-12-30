@@ -99,10 +99,10 @@ function scenario() {
 
   // Use a real saved PlayStation swap, including for a tap entirely between frames.
   context.localStorage = {getItem: () => null, setItem() {}};
-  vm.runInContext(fs.readFileSync('wasm/platform/controller-mapping.js', 'utf8'), context);
+  require('./fixtures/controller-profiles.cjs')(context);
   const mapping = context.ControllerMapping, config = mapping.get();
   mapping.assign(config, 'playstation', 0, 1);
-  assert(mapping.save(config));
+  assert(context.ControllerProfiles.save(config, context.ControllerTuning.get()));
   mapping.prepareSession();
   context.startGamepadSnapshot(false);
   tick();
