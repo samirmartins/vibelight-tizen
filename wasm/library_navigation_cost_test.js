@@ -69,6 +69,14 @@ checks.push((async () => {
   assert(!f.calls.some(call => call.appId === 7));
   fire(160); await f.flush();
   assert(f.calls.some(call => call.appId === 7));
+  f.c.VibeLightThemes = {layoutMode: () => 'carousel'};
+  f.calls.length = 0;
+  first = 7;
+  lib.move(1,0);
+  lib.move(1,0);
+  first = 8;
+  fire(50); await f.flush();
+  assert(f.calls.some(call => call.appId === 9),'load one title ahead during a held direction');
 })());
 checks.push(check((f,lib) => {
   let writes = 0;

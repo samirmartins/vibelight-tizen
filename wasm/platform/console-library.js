@@ -134,6 +134,8 @@ var ConsoleLibrary = (function() {
   // enters the screen decodes far fewer pixels. Boxes (index CSS): Split card 20% of the viewport wide, Grid card up
   // to 16% of it (max 330 px) tall, Carousel 276 px square. The big cover keeps the original.
   var thumbs = new Map(), thumbBytes = 0, maxThumbBytes = 32 * 1024 * 1024;
+  var nextCover = 0;
+  var COVER_SCROLL_MS = 50, COVER_REST_MS = 160;
   var coverRun = null, prefetchTimer = 0, coverTimer = 0, coverWanted = null;
   var placeholderCover = 'static/res/placeholder_error.svg';
   function clearCardCover(card) {
@@ -755,10 +757,11 @@ var ConsoleLibrary = (function() {
   }
   function select(appId, deferArt) {
     if (!active || isInGame || !id(appId) || id(appId) === selected) return;
+    nextCover = 0;
     selected = id(appId); record().focus = selected; queueFocus(); updateSelection(!!deferArt, true);
     if (deferArt && coverRun && typeof el('game-grid').getBoundingClientRect === 'function') {
       clearTimeout(prefetchTimer);
-      prefetchTimer = setTimeout(function() { prefetchTimer = 0; planCovers(); }, 160);
+      prefetchTimer = setTimeout(function() { prefetchTimer = 0; nextCover = 0; planCovers(); }, COVER_REST_MS);
     }
     // A loaded card needs no cover work on focus alone. Scrolling triggers its own coalesced update.
     if (!selectedCard || !selectedCard._mlCoverTitle) scheduleCovers();
@@ -868,6 +871,7 @@ var ConsoleLibrary = (function() {
     return planCovers(true);
   }
   function stopCoverRun(keepDecodes) {
+    nextCover = 0;
     clearTimeout(prefetchTimer); prefetchTimer = 0;
     clearTimeout(coverTimer); coverTimer = 0;
     if (coverScope) coverScope.cancel();
@@ -910,6 +914,8 @@ var ConsoleLibrary = (function() {
     var run = coverRun;
     if (!run || !valid(run.token) || !run.scope.active) return Promise.resolve();
     var wanted = coverPriorities(cardsInOrder);
+    // Keep at most one predicted neighbor across layout gaps larger than the normal margin.
+    if (prefetchTimer && nextCover && positions.has(nextCover) && !wanted.has(nextCover)) wanted.set(nextCover, 2);
     var previous = coverWanted || positions;
     coverWanted = wanted;
     previous.forEach(function(priority, appId) {
@@ -922,7 +928,7 @@ var ConsoleLibrary = (function() {
     remaining.forEach(function(app) {
       var card = el('game-container-' + app.id);
       if (!card || run.inFlight.has(app.id)) return;
-      if (prefetchTimer && wanted.get(app.id) === 2) return;
+      if (prefetchTimer && app.id !== nextCover && wanted.get(app.id) === 2) return;
       // A prefetched card evicted for budget can become visible: retry at the higher priority.
       if (run.attempted.has(app.id) && (card._mlCoverTitle === app.title || run.attempted.get(app.id) <= wanted.get(app.id))) return;
       if (card._mlCoverTitle !== app.title) {
@@ -966,7 +972,7 @@ var ConsoleLibrary = (function() {
         typeof window === 'undefined' || !(window.innerHeight > 0) || typeof el('game-grid').getBoundingClientRect !== 'function') return;
     coverTimer = setTimeout(function() {
       coverTimer = 0; planCovers();
-    }, 50);
+    }, COVER_SCROLL_MS);
   }
   function connect(current, token) {
     return host.connect(current).then(function(address) {
@@ -1118,9 +1124,12 @@ var ConsoleLibrary = (function() {
     return typeof grid.scrollWidth === 'number' && typeof grid.clientWidth === 'number' &&
       grid.clientWidth > 0 && grid.scrollWidth > grid.clientWidth;
   }
-  function moveTo(card) {
+  function moveTo(card, stride) {
     if (document.activeElement === card && Number(card.dataset.appId) === selected) return;
     select(card.dataset.appId, true);
+    var neighbor = stride && cardsInOrder[positions.get(selected) + stride];
+    nextCover = neighbor ? Number(neighbor.dataset.appId) : 0;
+    if (neighbor && !neighbor._mlCoverTitle) scheduleCovers();
     focusCards();
   }
   function move(dx,dy) {
@@ -1137,7 +1146,7 @@ var ConsoleLibrary = (function() {
       } else {
         nextIndex = Math.max(0, Math.min(cards.length - 1, index + dx));
       }
-      moveTo(cards[nextIndex]);
+      moveTo(cards[nextIndex], Math.sign(dx));
       return;
     }
     var columns = gridColumns(grid);
@@ -1159,13 +1168,13 @@ var ConsoleLibrary = (function() {
         var maxRow = Math.floor((cards.length - 1) / columns);
         targetRow = Math.max(0, Math.min(maxRow, targetRow));
         var dest = Math.min(cards.length - 1, targetRow * columns + Math.min(columns - 1, preferredCol));
-        moveTo(cards[dest]);
+        moveTo(cards[dest], Math.sign(dy) * columns);
         return;
       }
     }
     if (dy < 0 && index < columns) { navFromGrid(cards[index]); return; }
     var target = dy ? Math.max(0,Math.min(cards.length-1,index+dy*columns)) : Math.max(Math.floor(index/columns)*columns,Math.min(cards.length-1,Math.floor(index/columns)*columns+columns-1,index+dx));
-    moveTo(cards[target]);
+    moveTo(cards[target], Math.sign(dy) * columns);
   }
   function pageStep(delta) {
     if (isHorizontalLayout()) move(delta * 4, 0);
