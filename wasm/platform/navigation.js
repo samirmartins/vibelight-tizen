@@ -54,10 +54,11 @@ function clickElement(target) {
     return;
   }
   // Prevent clicking if the element is disabled based on common disabled states
-  if (element.disabled || element.getAttribute('aria-disabled') === 'true' || element.classList.contains('is-disabled')) {
+  const blockedGameMode = element.id === 'gameModeBtn' && !gameModeAvailable();
+  if (blockedGameMode || element.disabled || element.getAttribute('aria-disabled') === 'true' || element.classList.contains('is-disabled')) {
     console.warn('%c[navigation.js, clickElement]', 'color: gray;', 'Cannot click the disabled target element:', element);
     // Check if the disabled element is the Game Mode switch
-    if (element.id === 'gameModeBtn' && parseFloat(platformVer) === 5.5) {
+    if (blockedGameMode) {
       // Show a warning message when attempting to enable game mode on Tizen 5.5 platform
       setTimeout(() => {
         warningDialog('Unsupported Feature',

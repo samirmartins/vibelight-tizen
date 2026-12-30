@@ -460,6 +460,22 @@ function provideStorage(context, values) {
   assert.strictEqual(defaults('#gameModeBtn').checked, false);
   assert.strictEqual(defaults('#gameModeBtn').disabled, true);
   assert.strictEqual(defaults('#framePacingBtn').checked, true);
+  const resetControl = makeNode('gameModeBtn'), chain = loadIndexApp.chain();
+  const restored = loadIndexApp.restoreDefaults({platformVer: '5.5', document: {
+    querySelector: selector => selector === '#gameModeBtn' ? resetControl : chain, getElementById: () => chain
+  }});
+  assert.strictEqual(restored.stored.gameMode, false);
+  assert.strictEqual(resetControl.checked, false);
+  assert.strictEqual(resetControl.disabled, true);
+  assert.strictEqual((await loadPreferences(restored.stored, '5.5'))('#gameModeBtn').disabled, true);
+  for (const platform of ['5.5', '6.0', '9.0']) {
+    for (const gameMode of [undefined, false, true]) {
+      const get = await loadPreferences(gameMode === undefined ? {} : {gameMode}, platform);
+      const control = get('#gameModeBtn');
+      assert.strictEqual(control.checked, platform !== '5.5' && !!gameMode, platform + ' saved ' + gameMode);
+      assert.strictEqual(control.disabled, platform === '5.5', platform + ' saved ' + gameMode);
+    }
+  }
 
   const legacy = {
     resolution: '7680:4320', frameRate: '60', bitrate: '25',

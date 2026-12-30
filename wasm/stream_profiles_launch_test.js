@@ -23,6 +23,16 @@ async function run(options = {}) {
   const f = h.make(), resume = !!options.resume;
   const r = h.launch(f, 'none', resume, options.source, options.audio);
   const c = f.c, launches = [], refresh = [], diagnostics = [], notices = [], stages = [];
+  if (options.platform) {
+    c.platformVer = options.platform;
+    const query = c.$;
+    c.$ = selector => {
+      const node = query(selector);
+      if (selector === '#gameModeSwitch') node.hasClass = () => true;
+      return node;
+    };
+    c.$.parseXML = query.parseXML;
+  }
   c.StreamStartup = {begin() {}, finish() {}, cover() {}, native() {}, active: () => true, failure: () => '',
     stage: text => stages.push(text)};
   c.maxSupportedWidth = options.maxWidth || 3840;
@@ -63,6 +73,12 @@ async function run(options = {}) {
 const A = {width: 2, height: 3, fps: 4, bitrate: 5, audio: 16, codec: 19, hdr: 20};
 
 (async () => {
+  // A stale checked switch must not bypass the platform restriction.
+  for (const resume of [false, true]) for (const platform of ['5.5', '6.0', '9.0']) {
+    const result = await run({resume, platform});
+    assert.strictEqual(result.args[22], platform === '5.5' ? 0 : 1, 'decoder mode on ' + platform);
+    assert.strictEqual(result.diagnostics[0].config.gameMode, platform !== '5.5');
+  }
   // Exercise the actual HTTP serializer after resolving all three preference layers.
   const mismatches = [];
   for (const resume of [false, true]) {

@@ -18,6 +18,25 @@ for(const commit of ['abcdef1234567890','__BUILD_COMMIT__','not-a-commit']){
  if(commit==='abcdef1234567890')assert(node.innerText.includes(commit.slice(0,12)));
  else{assert(!node.innerText.includes(commit));assert(node.innerText.includes('Unavailable'));}
 }
+// Check both remote navigation and a late pointer event on an unsupported TV.
+{
+ const writes=[],warnings=[],control={id:'gameModeBtn',nodeType:1,checked:true,disabled:false,
+  getAttribute(){},classList:{contains:()=>false},querySelector:()=>null,click(){assert.fail('blocked switch clicked');},
+  MaterialSwitch:{off(){control.checked=false;},disable(){control.disabled=true;}}};
+ const extra={platformVer:'5.5',setTimeout:fn=>fn(),storeData:(...args)=>writes.push(args),
+  warningDialog:title=>warnings.push(title)};
+ const {app,handlers}=loadIndexApp.attachListeners(extra);
+ app.$=()=>({parent:()=>({hasClass:()=>control.checked})});
+ app.document.querySelector=()=>control;
+ handlers['#gameModeSwitch click']();
+ assert.deepStrictEqual(writes,[],'a pointer event cannot persist a blocked setting');
+ assert.strictEqual(control.checked,false);
+ assert.strictEqual(control.disabled,true);
+ const remote=loadIndexApp({...extra,document:loadIndexApp.chain()},['wasm/platform/navigation.js']);
+ control.disabled=false; // MDL may not have applied the disabled class yet.
+ remote.clickElement(control);
+ assert.deepStrictEqual(warnings,['Unsupported Feature']);
+}
 for(const [ver,expectWarn] of [['8.0',false],['9.0',true],['10.0',true]]){
  const warnings=[];
  const gm=loadIndexApp({console:{log(){},error(){}},platformVer:ver,storeData(){},snackbarLogLong(){},

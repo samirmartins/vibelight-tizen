@@ -2192,7 +2192,7 @@ function startGame(host, appID, audioPrepared) {
       const audioJitterMs = parseInt($('#jitterSlider').val());
       const playHostAudio = $('#playHostAudioSwitch').parent().hasClass('is-checked') ? 1 : 0;
       const fullRange = $('#fullRangeSwitch').parent().hasClass('is-checked') ? 1 : 0;
-      const gameMode = $('#gameModeSwitch').parent().hasClass('is-checked') ? 1 : 0;
+      const gameMode = gameModeAvailable() && $('#gameModeSwitch').parent().hasClass('is-checked') ? 1 : 0;
       const disableWarnings = $('#disableWarningsSwitch').parent().hasClass('is-checked') ? 1 : 0;
       const performanceStats = 0; // Statistics require explicit activation in this game.
 
@@ -2796,7 +2796,23 @@ function saveFullRange() {
   }, 100);
 }
 
+function gameModeAvailable() {
+  return parseFloat(platformVer) !== 5.5;
+}
+
+function applyGameModePreference(enabled) {
+  const control = document.querySelector('#gameModeBtn').MaterialSwitch;
+  const available = gameModeAvailable();
+  if (available && enabled) control.on();
+  else control.off();
+  if (!available) control.disable();
+}
+
 function saveGameMode() {
+  if (!gameModeAvailable()) {
+    applyGameModePreference(false);
+    return;
+  }
   setTimeout(() => {
     const chosenGameMode = $('#gameModeSwitch').parent().hasClass('is-checked');
     console.log('%c[index.js, saveGameMode]', 'color: green;', 'Saving game mode state: ' + chosenGameMode);
@@ -2913,24 +2929,12 @@ function restoreDefaultsSettingsValues() {
   document.querySelector('#fullRangeBtn').MaterialSwitch.off();
   storeData('fullRange', defaultFullRange, null);
 
-  // Game Mode defaults off on every platform version.
-  //
-  // This switch selects the EMSS ultra low latency mode, and it is the setting
-  // that freezes playback on the first frame on some models. It is also the
-  // switch that must stay off in the ForceGM build, where the panel is put into
-  // Game Mode by the widget metadata instead. Defaulting it on meant a fresh
-  // install could land on the one combination that does not work.
+  // EMSS ultra low latency can freeze playback on some models. Default to off.
   const defaultGameMode = false;
-  document.querySelector('#gameModeBtn').MaterialSwitch.off();
+  applyGameModePreference(defaultGameMode);
   storeData('gameMode', defaultGameMode, null);
   document.querySelector('#framePacingBtn').MaterialSwitch.on();
   storeData('framePacingExperimental', true, null);
-  if (parseFloat(platformVer) === 5.5) {
-    // Tizen 5.5 has no support for it at all, so the switch is not offered
-    document.querySelector('#gameModeBtn').MaterialSwitch.disable();
-  }
-
-
 
   const defaultDisableWarnings = false;
   document.querySelector('#disableWarningsBtn').MaterialSwitch.off();
@@ -3186,18 +3190,7 @@ function loadUserDataCb() {
 
   console.log('%c[index.js, loadUserDataCb]', 'color: green;', 'Load stored gameMode preferences.');
   getPreferenceData('gameMode', function(previousValue) {
-    if (previousValue.gameMode == null) {
-      // Off on every version: this is the switch that freezes playback on some
-      // models, and it must stay off in the ForceGM build
-      document.querySelector('#gameModeBtn').MaterialSwitch.off();
-      if (parseFloat(platformVer) === 5.5) {
-        document.querySelector('#gameModeBtn').MaterialSwitch.disable(); // No support at all on 5.5
-      }
-    } else if (previousValue.gameMode == false) {
-      document.querySelector('#gameModeBtn').MaterialSwitch.off();
-    } else {
-      document.querySelector('#gameModeBtn').MaterialSwitch.on();
-    }
+    applyGameModePreference(previousValue.gameMode);
   });
 
 
