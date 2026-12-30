@@ -256,6 +256,7 @@ var ConsoleLibrary = (function() {
     selectedCard = null;
   }
   function pause() {
+    dropPendingPlay();
     cancel();
     if (active && !isInGame && host && host.external && host.close) host.close();
     clearTimeout(launchTimer); launchTimer = 0; launchPending = false;
@@ -964,7 +965,13 @@ var ConsoleLibrary = (function() {
     if ((checking && refreshPending) || (host.webrtcOnly && retryTimer)) {
       // A check is running: wait for its answer. This click is the gesture that lets the audio start.
       prepareStreamAudio();
-      pendingPlay = { appId: appId };
+      var notice = el('libraryWaiting'), title = picked().title;
+      if (notice) notice.hidden = true;
+      pendingPlay = { appId: appId, timer: setTimeout(function() {
+        if (!pendingPlay || !notice) return;
+        notice.textContent = 'Preparing ' + title + '… Checking connection. Back to cancel.';
+        notice.hidden = false;
+      }, 200) };
       return;
     }
     decidePlay(appId, false);
@@ -979,16 +986,22 @@ var ConsoleLibrary = (function() {
     if (typeof stopAudioScheduler === 'function') stopAudioScheduler(true);
   }
   // The check that Play was waiting for has an answer (or the library is leaving).
+  function clearWaiting() {
+    clearTimeout(pendingPlay.timer);
+    pendingPlay = null;
+    var notice = el('libraryWaiting');
+    if (notice) notice.hidden = true;
+  }
   function resumePendingPlay() {
     var pending = pendingPlay;
     if (!pending) return;
-    pendingPlay = null;
+    clearWaiting();
     if (!active || isInGame || !apps.some(function(app) { return app.id === pending.appId; })) { releasePlayAudio(); return; }
     decidePlay(pending.appId, true);
   }
   function dropPendingPlay() {
     if (!pendingPlay) return;
-    pendingPlay = null;
+    clearWaiting();
     releasePlayAudio();
   }
   // Wake and play. Only a finished check that found the PC off, with a MAC to wake, changes what
@@ -1165,6 +1178,7 @@ var ConsoleLibrary = (function() {
   }
   function open(pc) {
     if (!pc || isDialogOpen || document.hidden) return Promise.resolve();
+    dropPendingPlay();
     cancel();
     if (active && host && host !== pc && host.external && host.close) host.close();
     stopPollingHosts(); stopSubnetScanner();
@@ -1215,7 +1229,7 @@ var ConsoleLibrary = (function() {
     accept: function() { play(selected); }, favorite: favorite,
     showHomeButton: function() { if (preferred()) { bind(); el('libraryHomeBtn').style.display = 'inline-flex'; } },
     settings: function() { settingsReturn = active; hide(); },
-    backAction: function() { exitAppDialog(); },
+    backAction: function() { if (pendingPlay) return dropPendingPlay(); exitAppDialog(); },
     back: function() { if (!settingsReturn) return false; settingsReturn = false; var pc = preferred(); if (!pc) return false; Navigation.pop(); open(pc); return true; }
   };
 })();

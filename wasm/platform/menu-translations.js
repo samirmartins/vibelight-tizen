@@ -1,5 +1,7 @@
 // Bundled English, Brazilian Portuguese and Spanish menu text.
 var MenuTranslations = [
+  ["Preparing {0}… Checking connection. Back to cancel.", "Preparando {0}… Verificando conexão. Voltar para cancelar.", "Preparando {0}… Verificando conexión. Volver para cancelar."],
+
   ["Enter this PIN in the VibeShine or Sunshine web interface on your PC.", "Digite este PIN na interface web do VibeShine ou Sunshine no PC.", "Introduce este PIN en la interfaz web de VibeShine o Sunshine en tu PC."],
   ["More options", "Mais opções", "Más opciones"],
   ["For NVIDIA GameStream, enter the PIN in GeForce Experience.", "Para NVIDIA GameStream, digite o PIN no GeForce Experience.", "Para NVIDIA GameStream, introduce el PIN en GeForce Experience."],
