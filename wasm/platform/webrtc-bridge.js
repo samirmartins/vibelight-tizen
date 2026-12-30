@@ -841,7 +841,7 @@ var WebRtcBridge = (function() {
     }
     if (values) {
       var fields = {resolution:'Resolution',frameRate:'Frame rate',codec:'Video codec',hdr:'HDR',audio:'Audio',
-        bitrate:'Bitrate',fullRange:'Full range',playHostAudio:'Play audio on host',optimizeGames:'Optimize games'};
+        bitrate:'Bitrate',fullRange:'Full range',playHostAudio:'Play audio on phone',optimizeGames:'Optimize games'};
       function display(key, value) {
         if (typeof value === 'boolean') return tr(value ? 'On' : 'Off');
         if (key === 'resolution') return value.replace(':','×');

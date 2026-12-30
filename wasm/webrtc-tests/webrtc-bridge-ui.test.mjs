@@ -550,15 +550,16 @@ test('partial scans tolerate one miss without keeping a disconnected phone indef
 test('phone review requires a choice, leaves the profile intact and refuses stale double acceptance',async()=>{
   const t=tv(), calls=[];
   appShell(t,calls);
-  const current=Object.freeze({resolution:'3840:2160',frameRate:'60',bitrate:80,codec:'HEVC',audio:'Stereo',hdr:false});
+  const current=Object.freeze({resolution:'3840:2160',frameRate:'60',bitrate:80,codec:'HEVC',audio:'Stereo',hdr:false,playHostAudio:true});
   t.context.currentStreamSettings=()=>current;
-  const gateway={ready:true,capabilities:{videoModes:[{width:1920,height:1080,fps:60}],codecs:['h264'],bitrateRangeKbps:{min:500,max:40000}}};
+  const gateway={ready:true,capabilities:{playHostAudio:false,videoModes:[{width:1920,height:1080,fps:60}],codecs:['h264'],bitrateRangeKbps:{min:500,max:40000}}};
   t.context.WebRtcHost.create=()=>({deviceKind:'android',gateway:()=>gateway});
   await t.bridge.openWebRtcLibrary({id:'test',hostname:'Phone',webrtc:{fingerprint:FP1}});
   const answers=[];
   for(const label of ['Cancel','Edit profile','Use once']){
     assert(t.context.__libraryHost.reviewAndroid(1,value=>answers.push(value)));
     assert.match(t.dialogTexts().join(' '),/3840×2160 → 1920×1080/);
+    assert.match(t.dialogTexts().join(' '),/Play audio on phone\s+On → Off/);
     const button=t.button(label);
     button.click();button.click();
   }
