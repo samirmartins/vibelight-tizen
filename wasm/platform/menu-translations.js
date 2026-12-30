@@ -1,5 +1,13 @@
 // Bundled English, Brazilian Portuguese and Spanish menu text.
 var MenuTranslations = [
+  ["Use once", "Usar só desta vez", "Usar solo esta vez"],
+  ["Edit profile", "Editar perfil", "Editar perfil"],
+  ["Android stream settings", "Ajustes para transmitir do Android", "Ajustes para transmitir desde Android"],
+  ["Check the Android stream settings and try again.", "Confira os ajustes do Android e tente novamente.", "Revisa los ajustes de Android e inténtalo de nuevo."],
+  ["No compatible settings available.", "Nenhuma configuração compatível disponível.", "No hay ajustes compatibles disponibles."],
+  ["Full range", "Faixa completa", "Rango completo"],
+  ["Optimize games", "Otimizar jogos", "Optimizar juegos"],
+
   ["Select", "Selecionar", "Seleccionar"],
   ["Page", "Página", "Página"],
   ["Filters", "Filtros", "Filtros"],

@@ -714,7 +714,8 @@ var WebRtcBridge = (function() {
       return existing;
     }
     var host = WebRtcHost.create({ runtime: runtime(), trust: trust(), store: DualHostStore, storage: localStorage, entry: card });
-    host.play = function(numericId) { return playOn(host, numericId); };
+    host.reviewAndroid = function(id, answer) { return reviewAndroid(host, id, answer); };
+    host.play = function(numericId, audioReady, approved) { return playOn(host, numericId, approved); };
     hostsByFingerprint[fingerprint] = host;
     return host;
   }
@@ -811,14 +812,56 @@ var WebRtcBridge = (function() {
   }
 
   // The Library's Play on a WebRTC host: the settings of the TV (and the PC's or game's profile, as for WASM) go to the host.
-  function playOn(host, numericId) {
-    var appId = host.appIdFor(Number(numericId));
-    if (appId === null) { say(tr('This game is no longer available on the host.')); return Promise.resolve({ status: 'failed' }); }
+  function launchSettings(host, numericId) {
     var current = typeof currentWebRtcSettings === 'function' ? currentWebRtcSettings() :
       (typeof currentStreamSettings === 'function' ? currentStreamSettings() : null);
-    if (!current) return Promise.resolve({ status: 'failed' });
+    if (!current) return null;
     var profile = typeof effectiveStreamProfile === 'function' ? effectiveStreamProfile(host, numericId, current) : null;
-    if (profile && profile.values) current = Object.assign({}, current, profile.values);
+    return Object.assign({}, current, profile && profile.values);
+  }
+
+  function reviewAndroid(host, id, answer) {
+    var gateway = host.gateway(), prefs = runtime().Preferences;
+    var current = launchSettings(host, id);
+    if (!gateway || !gateway.ready || !current) return false;
+    var caps = gateway.capabilities;
+    var plan = WebRtcSession.androidPlan(current, caps, prefs.defaults);
+    if (!plan.problem && !plan.notice && !WebRtcSession.problemWith(current, prefs)) return false;
+    var values = WebRtcSession.androidAlternative(current, caps, prefs);
+    var lines = [], actions = [], settled = false;
+    function option(key, label, value) {
+      actions.push({id:key, label:tr(label), onClick:function() {
+        if (settled) return;
+        settled = true;
+        closeDialog();
+        answer(value);
+      }});
+    }
+    if (values) {
+      var fields = {resolution:'Resolution',frameRate:'Frame rate',codec:'Video codec',hdr:'HDR',audio:'Audio',
+        bitrate:'Bitrate',fullRange:'Full range',playHostAudio:'Play audio on host',optimizeGames:'Optimize games'};
+      function display(key, value) {
+        if (typeof value === 'boolean') return tr(value ? 'On' : 'Off');
+        if (key === 'resolution') return value.replace(':','×');
+        if (key === 'audio') return tr({'51Surround':'5.1','71Surround':'7.1'}[value] || value);
+        return value + (key === 'frameRate' ? ' FPS' : key === 'bitrate' ? ' Mbps' : '');
+      }
+      Object.keys(fields).forEach(function(key) {
+        if (String(current[key]) !== String(values[key])) lines.push(tr(fields[key]) + '   ' +
+          display(key,current[key]) + ' → ' + display(key,values[key]));
+      });
+      option('androidOnce','Use once',values);
+    } else lines.push(tr(plan.problem || 'No compatible settings available.'));
+    option('androidEdit','Edit profile','edit');
+    option('dualPairCancel','Cancel',null);
+    return show({title:tr('Android stream settings'),lines:lines,actions:actions});
+  }
+
+  function playOn(host, numericId, approved) {
+    var appId = host.appIdFor(Number(numericId));
+    if (appId === null) { say(tr('This game is no longer available on the host.')); return Promise.resolve({ status: 'failed' }); }
+    var current = approved || launchSettings(host, numericId);
+    if (!current) return Promise.resolve({ status: 'failed' });
     // Everything that can be refused before the screen changes hands is checked first: the Library stays where it is.
     var problem = WebRtcSession.problemWith(current, runtime().Preferences);
     if (problem) {
@@ -833,6 +876,10 @@ var WebRtcBridge = (function() {
     var notice = null;
     if (host.deviceKind === 'android') {
       var plan = WebRtcSession.androidPlan(current, gateway.capabilities, runtime().Preferences.defaults);
+      if (plan.notice && !plan.problem) {
+        say(tr('Check the Android stream settings and try again.'));
+        return Promise.resolve({status:'failed'});
+      }
       if (plan.problem) { say(tr(plan.problem)); return Promise.resolve({status:'failed', problem:plan.problem}); }
       current = plan.values; notice = plan.notice;
     }

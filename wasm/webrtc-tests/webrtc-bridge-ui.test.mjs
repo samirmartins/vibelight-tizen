@@ -546,3 +546,24 @@ test('partial scans tolerate one miss without keeping a disconnected phone indef
   await scan([]);
   assert.equal(grid.querySelector('.webrtc-found-card'),null);
 });
+
+test('phone review requires a choice, leaves the profile intact and refuses stale double acceptance',async()=>{
+  const t=tv(), calls=[];
+  appShell(t,calls);
+  const current=Object.freeze({resolution:'3840:2160',frameRate:'60',bitrate:80,codec:'HEVC',audio:'Stereo',hdr:false});
+  t.context.currentStreamSettings=()=>current;
+  const gateway={ready:true,capabilities:{videoModes:[{width:1920,height:1080,fps:60}],codecs:['h264'],bitrateRangeKbps:{min:500,max:40000}}};
+  t.context.WebRtcHost.create=()=>({deviceKind:'android',gateway:()=>gateway});
+  await t.bridge.openWebRtcLibrary({id:'test',hostname:'Phone',webrtc:{fingerprint:FP1}});
+  const answers=[];
+  for(const label of ['Cancel','Edit profile','Use once']){
+    assert(t.context.__libraryHost.reviewAndroid(1,value=>answers.push(value)));
+    assert.match(t.dialogTexts().join(' '),/3840×2160 → 1920×1080/);
+    const button=t.button(label);
+    button.click();button.click();
+  }
+  assert.equal(answers.length,3);
+  assert.equal(answers[0],null);assert.equal(answers[1],'edit');
+  assert.equal(answers[2].bitrate,40);assert.equal(answers[2].codec,'H264');
+  assert.equal(current.bitrate,80);assert.equal(t.context.isInGame,false);
+});

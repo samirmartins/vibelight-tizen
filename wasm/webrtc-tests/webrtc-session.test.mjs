@@ -245,3 +245,17 @@ test('only a capable Android host receives the capture bounds flag',()=>{
     assert.equal(rt.Preferences.streamRequest('7',settings).video.captureBounds,expected);
   }
 });
+
+test('one-session Android proposals must satisfy both endpoints without editing the profile',()=>{
+  const {context}=loadTv({scripts:SCRIPTS}),S=context.WebRtcSession,prefs=context.VibeLightWebRtc.Preferences;
+  const current=Object.freeze({...UI,frameRate:'120',audio:'51Surround',hdr:true,bitrate:80});
+  const caps={videoModes:[{width:1920,height:1080,fps:30},{width:1920,height:1080,fps:60}],codecs:['h264'],
+    hdr:false,audioChannels:[2],bitrateRangeKbps:{min:1000,max:40000}};
+  const result=S.androidAlternative(current,caps,prefs);
+  assert.equal(result.frameRate,'60');assert.equal(result.codec,'H264');assert.equal(result.bitrate,40);
+  assert.equal(result.audio,'Stereo');assert.equal(result.hdr,false);
+  assert.equal(S.problemWith(result,prefs),null);
+  assert.equal(S.androidPlan(result,caps,prefs.defaults).problem,null);
+  assert.equal(S.androidAlternative(current,{...caps,videoModes:[]},prefs),null);
+  assert.equal(S.androidAlternative(current,{...caps,codecs:['other']},prefs),null);
+});

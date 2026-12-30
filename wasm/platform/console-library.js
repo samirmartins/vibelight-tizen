@@ -1065,7 +1065,7 @@ var ConsoleLibrary = (function() {
     if (focused) focusCards();
     if (coverRun) planCovers(false);
   }
-  function launch(appId, audioReady) {
+  function launch(appId, audioReady, approved) {
     var chosenHost = host;
     afterStream = chosenHost;
     var r = record();
@@ -1077,7 +1077,7 @@ var ConsoleLibrary = (function() {
     launchTimer = setTimeout(function() { launchPending = false; launchTimer = 0; },2000);
     // Keep the original manual launcher in the user's audio gesture.
     // A host that is not a WASM PC (a WebRTC gateway) starts the stream itself.
-    if (chosenHost.external === true && typeof chosenHost.play === 'function') chosenHost.play(appId, audioReady);
+    if (chosenHost.external === true && typeof chosenHost.play === 'function') chosenHost.play(appId, audioReady, approved);
     else startGame(chosenHost,appId,audioReady);
   }
   function play(appId) {
@@ -1100,6 +1100,15 @@ var ConsoleLibrary = (function() {
     decidePlay(appId, false);
   }
   function decidePlay(appId, audioPrepared) {
+    if (phone() && host.reviewAndroid) {
+      var owner = host, token = epoch;
+      if (host.reviewAndroid(appId, function(answer) {
+        if (audioPrepared) releasePlayAudio();
+        if (!answer || owner !== host || !valid(token) || !positions.has(appId)) return;
+        if (answer === 'edit') openStreamProfileEditor('game', host, byId.get(appId));
+        else launch(appId, false, answer);
+      })) return;
+    }
     var mode = wakeMode();
     if (mode === 'ask') { askWakePlay(appId, audioPrepared); return; }
     if (mode === 'wake') { if (!audioPrepared) prepareStreamAudio(); startWakePlay(appId, true); return; }

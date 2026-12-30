@@ -68,6 +68,31 @@ var WebRtcSession = (function() {
     return {values:values,notice:notice.length ? 'Android host adjustment: ' + notice.join(' · ') + '.' : null,problem:null};
   }
 
+  // Offer only modes advertised by the phone and accepted by the TV.
+  function androidAlternative(current, caps, preferences) {
+    if (!caps || !Array.isArray(caps.videoModes)) return null;
+    var requested = settingsFrom(current, preferences.defaults);
+    var modes = caps.videoModes.slice().filter(function(mode) {
+      return mode && mode.width <= requested.width && mode.height <= requested.height && mode.fps <= requested.fps;
+    }).sort(function(a,b) { return b.width - a.width || b.fps - a.fps; });
+    for (var i = 0; i < modes.length; i++) {
+      var mode = modes[i], range = caps.bitrateRangeKbps;
+      var codecs = mode.codecs || caps.codecs;
+      if (!Array.isArray(codecs)) continue;
+      var codec = [requested.codec,'hevc','h264'].find(function(c) { return codecs.indexOf(c) !== -1; });
+      if (!codec) continue;
+      var values = Object.assign({}, current, {
+        resolution: mode.width + ':' + mode.height, frameRate: String(mode.fps),
+        codec: codec.toUpperCase(), hdr: requested.hdr && caps.hdr === true && codec !== 'h264'
+      });
+      if (range) values.bitrate = Math.max(range.min, Math.min(range.max, requested.bitrateKbps)) / 1000;
+      if (Array.isArray(caps.audioChannels) && caps.audioChannels.indexOf(requested.audioChannels) < 0) values.audio = 'Stereo';
+      var plan = androidPlan(values, caps, preferences.defaults);
+      if (!plan.problem && !problemWith(plan.values, preferences)) return plan.values;
+    }
+    return null;
+  }
+
   // Use the common menu's persisted profiles without copying secrets or changing
   // either storage schema. Read only at session preparation; the engine freezes them.
   function controllerStorage(storage) {
@@ -272,5 +297,5 @@ var WebRtcSession = (function() {
     };
   }
 
-  return { create: create, settingsFrom: settingsFrom, problemWith: problemWith, androidPlan: androidPlan, controllerStorage: controllerStorage };
+  return { create: create, settingsFrom: settingsFrom, problemWith: problemWith, androidPlan: androidPlan, androidAlternative: androidAlternative, controllerStorage: controllerStorage };
 })();
