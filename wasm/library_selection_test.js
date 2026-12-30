@@ -7,12 +7,17 @@ const key='moonlight.console.v1',focusKey=key+'.focus';
 function selected(f){return Array.from(f.node('game-grid').children).filter(card=>card.tabIndex===0).map(card=>Number(card.dataset.appId));}
 function view(f){return JSON.stringify({title:f.node('libraryTitle').textContent,play:f.node('libraryPlay').textContent,
  cards:f.node('game-grid').children.map(card=>[card.dataset.appId,card.tabIndex,card.classList.contains('hovered')])});}
-function choose(f,id){f.card(id).onfocus();}
+function settle(f) {
+ for (const [id,t] of f.timers) if(t.ms===200) { f.timers.delete(id);t.fn(); }
+}
+function choose(f,id){f.card(id).onfocus();settle(f);}
 (async()=>{
  const a=fixture(120),b=fixture(120,{source:baseline});await a.open();await b.open();
  const initialTimers=a.timers.size,initialCovers=a.calls.length;
  a.writes.length=b.writes.length=0;a.mutations.classes=a.mutations.tabs=b.mutations.classes=b.mutations.tabs=0;
- for(let i=0;i<500;i++) {const appId=2+i%119;choose(a,appId);choose(b,appId);assert.strictEqual(view(a),view(b));}
+ for(let i=0;i<500;i++) {const appId=2+i%119;a.card(appId).onfocus();choose(b,appId);assert.strictEqual(view(a),view(b));}
+ assert.equal(a.writes.length,0,'no storage writes while scrolling');
+ settle(a);assert.equal(a.writes.length,1);
  assert(a.writes.every(w=>w.key===focusKey));assert(b.writes.every(w=>w.key===key));
  const compactBytes=a.writes.reduce((n,w)=>n+w.value.length,0),fullBytes=b.writes.reduce((n,w)=>n+w.value.length,0);
  assert(compactBytes<fullBytes/100,'compact storage is independent of the app catalog');

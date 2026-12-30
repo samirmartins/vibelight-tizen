@@ -23,7 +23,22 @@ var ConsoleLibrary = (function() {
 
   // Compact focus persistence: merge before opening any PC, not just its owner.
   // A single bounded record avoids serializing every cached app on each move.
-  var selectedCard = null;
+  var selectedCard = null, focusTimer = 0;
+  var cardsInOrder = [], positions = new Map(), byId = new Map();
+  function indexCards(cards, items) {
+    cardsInOrder = cards;
+    positions.clear();
+    cards.forEach(function(card, index) { positions.set(Number(card.dataset.appId), index); });
+    byId.clear();
+    items.forEach(function(app) { byId.set(app.id, app); });
+  }
+  function queueFocus() {
+    clearTimeout(focusTimer);
+    focusTimer = setTimeout(saveFocus, 200);
+  }
+  function flushFocus() {
+    if (focusTimer) saveFocus();
+  }
   try {
     var savedFocus = JSON.parse(localStorage.getItem(key + '.focus'));
     if (Array.isArray(savedFocus) && savedFocus.length === 2 &&
@@ -35,6 +50,7 @@ var ConsoleLibrary = (function() {
     }
   } catch (e) {} // Keep the legacy focus when compact storage is unavailable.
   function saveFocus() {
+    clearTimeout(focusTimer); focusTimer = 0;
     try { localStorage.setItem(key + '.focus', JSON.stringify([String(host.serverUid), record().focus])); }
     catch (e) { save(); } // Keep the last good focus if every write fails.
   }
@@ -208,6 +224,7 @@ var ConsoleLibrary = (function() {
     return r;
   }
   function save() {
+    clearTimeout(focusTimer); focusTimer = 0;
     try {
       localStorage.setItem(key, JSON.stringify(prefs));
       // Only retire the compact override after every host's focus is saved.
@@ -235,6 +252,7 @@ var ConsoleLibrary = (function() {
     clearTimeout(retryTimer); retryTimer = 0;
   }
   function hide(preserveLaunch) {
+    flushFocus();
     dropPendingPlay(); // leaving the library: a Play still waiting for the check starts nothing
     if (!preserveLaunch && typeof startGame === 'function' && startGame.pending) startGame.pending.cancel();
     cancel();
@@ -252,10 +270,12 @@ var ConsoleLibrary = (function() {
     // Called before streaming. Late replies cannot render, save or start tasks.
     hide(true);
     el('game-grid').textContent = '';
+    indexCards([], []);
     dropThumbs(); // no cover thumbnail is kept during gameplay
     selectedCard = null;
   }
   function pause() {
+    flushFocus();
     dropPendingPlay();
     cancel();
     if (active && !isInGame && host && host.external && host.close) host.close();
@@ -496,7 +516,7 @@ var ConsoleLibrary = (function() {
     });
     focusNav(0, target.name);
   }
-  function picked() { return apps.find(function(app) { return app.id === selected; }); }
+  function picked() { return byId.get(selected) || apps.find(function(app) { return app.id === selected; }); }
   function hostReady() { return host.online && (!host.ppkstr || host._authenticatedOnline === true); }
   function heroArtShown() {
     var modeNow = layoutMode();
@@ -591,7 +611,7 @@ var ConsoleLibrary = (function() {
   }
   function select(appId, deferArt) {
     if (!active || isInGame || !id(appId) || id(appId) === selected) return;
-    selected = id(appId); record().focus = selected; saveFocus(); updateSelection(!!deferArt);
+    selected = id(appId); record().focus = selected; queueFocus(); updateSelection(!!deferArt);
     // A loaded card needs no cover work on focus alone. Scrolling triggers its own coalesced update.
     if (!selectedCard || !selectedCard._mlCoverTitle) scheduleCovers();
   }
@@ -655,6 +675,7 @@ var ConsoleLibrary = (function() {
       cards.forEach(function(card) { fragment.appendChild(card); });
       grid.textContent = ''; grid.appendChild(fragment);
     }
+    indexCards(cards, items);
     renderedHost = host;
     el('libraryEmpty').hidden = items.length !== 0;
     el('libraryEmpty').textContent = apps.length ? 'No games in this section. Choose All games.' : 'Start the PC and Sunshine, then use Refresh PC and library.';
@@ -870,8 +891,7 @@ var ConsoleLibrary = (function() {
   }
   function focusCards() {
     var grid = el('game-grid');
-    var cards = Array.from(grid.children);
-    var card = cards.find(function(node) { return Number(node.dataset.appId) === selected; });
+    var card = cardsInOrder[positions.get(selected)];
     if (!card) { Navigation.change(Views.AppsNav); focusNav(0); return; }
     focusElement(card);
     if (typeof card.scrollIntoView === 'function') {
@@ -891,8 +911,8 @@ var ConsoleLibrary = (function() {
   }
   function move(dx,dy) {
     var grid = el('game-grid');
-    var cards = Array.from(grid.children), index = cards.findIndex(function(node) { return Number(node.dataset.appId) === selected; });
-    if (index < 0) { Navigation.change(Views.AppsNav); focusNav(0); return; }
+    var cards = cardsInOrder, index = positions.get(selected);
+    if (index === undefined) { Navigation.change(Views.AppsNav); focusNav(0); return; }
     var mode = layoutMode();
     if (mode === 'showcase-rail' || mode === 'carousel') {
       if (dy < 0) { navFromGrid(cards[index], mode === 'carousel' ? 'header' : 'filters'); return; }
@@ -1178,12 +1198,14 @@ var ConsoleLibrary = (function() {
   }
   function open(pc) {
     if (!pc || isDialogOpen || document.hidden) return Promise.resolve();
+    flushFocus();
     dropPendingPlay();
     cancel();
     if (active && host && host !== pc && host.external && host.close) host.close();
     stopPollingHosts(); stopSubnetScanner();
     clearTimeout(launchTimer); launchTimer = 0; launchPending = false;
     cancelHeroArt();
+    byId.clear();
     host = pc; api = pc; active = true; busy = checking = false;
     prefs.preferred = String(pc.serverUid); filter = 'all';
     var r = record(); apps = cleanApps(pc._memCachedApplist || r.apps);
@@ -1224,7 +1246,7 @@ var ConsoleLibrary = (function() {
     move: move, pageStep: pageStep, select: select, selectedId: function() { return selected; },
     onThemeLayoutChange: onThemeLayoutChange, flushHeroArt: syncHeroArtNow,
     focusCards: focusCards, focusNav: focusNav, navMove: navMove,
-    __testSeed: function(pc, list, initialId) { host = pc; apps = list; selected = initialId || (list[0] ? list[0].id : 0); active = true; preferredCol = null; updateSelection(); },
+    __testSeed: function(pc, list, initialId) { host = pc; apps = list; indexCards(Array.from(el('game-grid').children), apps); selected = initialId || (list[0] ? list[0].id : 0); active = true; preferredCol = null; updateSelection(); },
     acceptNav: function() { var names = controls(); if (names.length) el(names[Math.max(0,Math.min(navIndex,names.length-1))]).click(); },
     accept: function() { play(selected); }, favorite: favorite,
     showHomeButton: function() { if (preferred()) { bind(); el('libraryHomeBtn').style.display = 'inline-flex'; } },
