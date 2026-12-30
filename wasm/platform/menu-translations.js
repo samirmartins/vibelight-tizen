@@ -548,7 +548,7 @@ var MenuTranslations = [
   ["Accept", "Aceitar", "Aceptar"],
   ["Library filters", "Filtros da biblioteca", "Filtros de la biblioteca"],
   ["Page the library", "Paginar a biblioteca", "Paginar la biblioteca"],
-  ["Favorite game", "Jogo favorito", "Juego favorito"],
+  ["Toggle favorite", "Favoritar / Desfavoritar", "Añadir / Quitar favorito"],
   ["D-pad / Left stick", "Direcional / Analógico esquerdo", "Cruceta / Stick izquierdo"],
   ["Filter the library: all games, favorites, recent.", "Filtre a biblioteca: todos, favoritos, recentes.", "Filtre la biblioteca: todos, favoritos, recientes."],
   ["Page the library up or down.", "Avance ou volte uma página da biblioteca.", "Avance o retroceda una página de la biblioteca."],

@@ -1390,6 +1390,11 @@ var ConsoleLibrary = (function() {
     input.oninput = populate;
     openUtilityDialog('libraryPicker', populate(), 'pickerClose', name);
   }
+  function openProfile() {
+    var app = picked();
+    if (!active || !app || busy || isInGame || isDialogOpen || typeof openStreamProfileEditor !== 'function') return;
+    openStreamProfileEditor('game', host, app, section || 'game-container-' + app.id);
+  }
   function bind() {
     if (bound) return; bound = true;
     if (typeof document.addEventListener === 'function') {
@@ -1399,10 +1404,7 @@ var ConsoleLibrary = (function() {
     el('libraryPlay').onclick = function() { play(selected); };
     el('libraryWake').onclick = wake;
     el('libraryFavorite').onclick = favorite;
-    el('libraryProfile').onclick = function() {
-      var app = picked();
-      if (app && !busy && typeof openStreamProfileEditor === 'function') openStreamProfileEditor('game', host, app);
-    };
+    el('libraryProfile').onclick = openProfile;
     ['librarySearch','libraryAZ','libraryVisibility'].forEach(function(name) {
       var button = el(name);
       if (button) button.onclick = function() { openPicker(name); };
@@ -1492,7 +1494,7 @@ var ConsoleLibrary = (function() {
     invalidateCovers: invalidateCovers,
     pause: pause, resume: resume,
     open: open, ready: ready, hide: hide, suspend: suspend, visible: function() { return active; },
-    input: input,
+    input: input, openProfile: openProfile,
     profileChanged: function() { summarySettings = null; if (active && !isInGame) updateSelection(); },
     move: move, pageStep: pageStep, select: select, selectedId: function() { return selected; },
     onThemeLayoutChange: onThemeLayoutChange, flushHeroArt: syncHeroArtNow,

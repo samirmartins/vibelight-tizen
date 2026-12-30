@@ -39,6 +39,9 @@ async function verify(mode) {
   lib.focusNav(0, 'libraryFavorite');
   lib.navMove('up');
   assert.equal(f.node('keyAction').textContent, 'Play');
+  f.c.openStreamProfileEditor = (scope, host, app, opener) => { opened = [app.id, opener]; };
+  lib.openProfile();
+  assert.deepEqual(opened, [5, 'game-container-5']);
   f.suspend();
 }
 (async () => {

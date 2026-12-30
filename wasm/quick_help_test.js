@@ -72,13 +72,14 @@ function fixture() {
   assert.strictEqual(f.calls.push.length, 1);
   assert.strictEqual(f.calls.focus, 1);
   const rows = f.find('quickHelpRows').children;
-  assert.strictEqual(rows.length, 10);
+  assert.strictEqual(rows.length, 11);
   const text = rows.map(row => row.children.map(child => child.textContent).join('=')).join('\n');
   assert(text.includes('Accept=✕'), 'accept glyph follows the family');
   assert(text.includes('Back=○'), 'back glyph follows the family');
   assert(text.includes('Library filters=L1 / R1'));
   assert(text.includes('Page the library=L2 / R2'));
-  assert(text.includes('Favorite game=□'));
+  assert(text.includes('Game profile=□'));
+  assert(text.includes('Toggle favorite=△'));
   assert(text.includes('Quick help=Options'));
   assert(text.includes('Game menu=PS'));
   assert(text.includes('Navigation guide=PS'));
@@ -119,6 +120,8 @@ function fixture() {
     const text = rows.map(row => row.children.map(child => child.textContent).join('=')).join('\n');
     assert(text.includes('Accept=A'), 'controller 2 Nintendo glyphs are used');
     assert(text.includes('Game menu=HOME'));
+    assert(text.includes('Game profile=X'));
+    assert(text.includes('Toggle favorite=Y'));
     g.c.QuickHelp.close();
   }
 

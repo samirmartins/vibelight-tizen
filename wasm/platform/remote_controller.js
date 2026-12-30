@@ -96,8 +96,10 @@ function remoteControllerHandler(e) {
       Navigation.press();
       break;
     case tvKey.KEY_CHANNEL_DOWN:
-      // Triggers the switch action
-      Navigation.switch();
+      if (!isInGame && typeof ConsoleLibrary !== 'undefined' && ConsoleLibrary.visible() && !isDialogOpen) {
+        if (!e.repeat) ConsoleLibrary.openProfile();
+        if (e.cancelable) e.preventDefault();
+      } else Navigation.switch();
       break;
     case tvKey.KEY_RED:
       // Terminate the connection

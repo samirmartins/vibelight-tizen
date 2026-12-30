@@ -205,6 +205,20 @@ for(let t=200;t<700;t+=16){crossAction.axis(t%32?.79:.81);crossAction.advance(t+
 assert.deepStrictEqual(crossAction.moves,[['accept',16]],'held axis is suppressed after confirming a screen change');
 crossAction.axis(0);crossAction.advance(736);crossAction.axis(.8);crossAction.advance(752);
 assert.deepStrictEqual(crossAction.moves.at(-1),['right',752]);
+// The left face button opens the profile once. The top button still favorites.
+{
+ const f=fixture();
+ let profiles=0;
+ f.c.ConsoleLibrary.openProfile=()=>profiles++;
+ f.button(2,true);f.advance(80);f.button(2,false);f.advance(112);
+ assert.equal(profiles,1);
+ f.button(3,true);f.advance(128);f.button(3,false);f.advance(176);
+ assert.equal(f.moves.filter(m=>m[0]==='press').length,1);
+ f.c.isDialogOpen=true;
+ f.button(2,true);f.advance(208);
+ assert.equal(profiles,1,'no second dialog');
+}
+
 // New menu-only controls: filters, pages, help, guide and Nintendo A/B.
 {
  const f=fixture();

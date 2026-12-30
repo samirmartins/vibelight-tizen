@@ -2293,12 +2293,12 @@ function currentWebRtcSettings() {
 }
 
 // Opens the profile popup for a PC (scope 'host') or for one of its games.
-function openStreamProfileEditor(scope, host, app) {
+function openStreamProfileEditor(scope, host, app, opener) {
   if (typeof StreamProfileMenu === 'undefined') return false;
   var request = {
     scope: scope, uid: host.serverUid, title: scope === 'host' ? host.hostname : app.title,
     settings: currentStreamSettings(), limits: {maxWidth: maxSupportedWidth},
-    opener: scope === 'host' ? 'host-container-' + host.serverUid : 'libraryProfile'
+    opener: scope === 'host' ? 'host-container-' + host.serverUid : opener || 'libraryProfile'
   };
   if (scope === 'game') request.appId = app.id;
   return StreamProfileMenu.open(request);

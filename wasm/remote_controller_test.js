@@ -24,9 +24,19 @@ function env(active) {
     context.handler(event);
     return event;
   };
-  return {press, calls};
+  return {press, calls, context};
 }
 const element = (tag, extra = {}) => Object.assign({tagName: tag, type: '', isContentEditable: false}, extra);
+
+{
+  const e = env(element('BUTTON'));
+  e.context.isDialogOpen = false;
+  e.context.ConsoleLibrary = {visible: () => true, openProfile: () => e.calls.push('profile')};
+  e.press(KEYS.KEY_CHANNEL_DOWN);
+  e.context.isDialogOpen = true;
+  e.press(KEYS.KEY_CHANNEL_DOWN);
+  assert.deepStrictEqual(e.calls, ['profile','switch']);
+}
 
 // OK on buttons, toggles and rows: the app acts once and the browser default is cancelled.
 for (const active of [element('BUTTON'), element('DIV'), element('A'), element('LI'), element('INPUT', {type: 'checkbox'}),

@@ -135,7 +135,7 @@ var LibraryNavigation = (function() {
     // not meaningful when left and right change together.
     detail.changes.forEach(function(change) {
       if (change.type === 'button') {
-        if ((change.index >= 4 && change.index <= 9) || change.index === 3 || change.index === 16 ||
+        if ((change.index >= 2 && change.index <= 9) || change.index === 16 ||
             (change.index >= 12 && change.index <= 15) ||
             change.index === accept || change.index === back) {
           var fresh = digital(pad, change.index, !!change.pressed, now);
@@ -144,6 +144,9 @@ var LibraryNavigation = (function() {
           } else if (change.pressed && fresh) {
             if (change.index === accept) action = 'accept';
             else if (change.index === back) action = 'back';
+            else if (change.index === 2) extra = function() {
+              if (!isDialogOpen && typeof ConsoleLibrary !== 'undefined' && ConsoleLibrary.visible()) ConsoleLibrary.openProfile();
+            };
             else if (change.index === 3 || change.index === 8) action = 'press';
             else if (change.index === 4) extra = function() { filterStep(-1); };
             else if (change.index === 5) extra = function() { filterStep(1); };

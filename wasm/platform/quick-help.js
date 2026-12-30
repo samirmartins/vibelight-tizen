@@ -66,7 +66,8 @@ var QuickHelp = (function() {
     if (typeof ConsoleLibrary !== 'undefined' && ConsoleLibrary.visible()) {
       addRow('Library filters', labels.lb + ' / ' + labels.rb);
       addRow('Page the library', labels.lt + ' / ' + labels.rt);
-      addRow('Favorite game', labels.face2);
+      addRow('Game profile', labels.face2);
+      addRow('Toggle favorite', labels.face3);
     }
     addRow('Quick help', labels.start);
     addRow('Game menu', labels.guide);
