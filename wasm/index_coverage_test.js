@@ -8,7 +8,7 @@ function makeNode(id = '', tag = 'DIV') {
   const data = {};
   const listeners = {};
   const node = {
-    id, tagName: tag, nodeType: 1, value: '192.168.1.10', checked: true, disabled: false, open: false,
+    id, tagName: tag, nodeType: 1, value: '192.0.2.10', checked: true, disabled: false, open: false,
     innerHTML: '', textContent: '', className: '', style: {}, children: [], options: [],
     dataset: data,
     MaterialSwitch: {
@@ -196,7 +196,7 @@ function fixture() {
     componentHandler: { upgradeElement() {}, upgradeDom() {} },
     tizen: {
       application: {
-        getAppInfo: () => ({ id: 'MoonLightS.MoonlightWasm', name: 'VibeLight', version: '5.0.2' }),
+        getAppInfo: () => ({ id: 'VibeLightT.VibeLight', name: 'VibeLight', version: '5.0.2' }),
         getCurrentApplication: () => ({ exit() {} })
       },
       systeminfo: { getCapability: () => '9.0' }
@@ -235,21 +235,21 @@ const {app, getNode, dataStore, makeJq, jqHandlers, keyboard, opened} = fixture(
 assert.strictEqual(app.isValidPort(47989), true);
 assert.strictEqual(app.isValidPort(0), false);
 assert.strictEqual(app.isValidPort(70000), false);
-assert.strictEqual(app.isValidHostAddress('192.168.1.10'), true);
+assert.strictEqual(app.isValidHostAddress('192.0.2.10'), true);
 assert.strictEqual(app.isValidHostAddress('gaming-pc.local'), true);
 assert.strictEqual(app.isValidHostAddress(''), false);
-assert.strictEqual(app.isPotentialAddressWithOptionalPort('192.168.1.10:47989'), true);
+assert.strictEqual(app.isPotentialAddressWithOptionalPort('192.0.2.10:47989'), true);
 assert.strictEqual(app.isPotentialAddressWithOptionalPort('[fd12:3456::1]:47989'), true);
 assert.strictEqual(typeof app.isPotentialAddressWithOptionalPort(''), 'boolean');
-assert.deepEqual(app.parseHostAndPortInput('192.168.1.10:47989'), { valid: true, addr: '192.168.1.10', port: 47989 });
+assert.deepEqual(app.parseHostAndPortInput('192.0.2.10:47989'), { valid: true, addr: '192.0.2.10', port: 47989 });
 assert.deepEqual(app.parseHostAndPortInput('[fd12:3456::1]:48000'), { valid: true, addr: 'fd12:3456::1', port: 48000 });
 assert.deepEqual(app.parseHostAndPortInput('[fd12:3456::1]'), { valid: true, addr: 'fd12:3456::1', port: 47989 });
-assert.deepEqual(app.parseHostAndPortInput('192.168.1.10'), { valid: true, addr: '192.168.1.10', port: 47989 });
+assert.deepEqual(app.parseHostAndPortInput('192.0.2.10'), { valid: true, addr: '192.0.2.10', port: 47989 });
 assert.strictEqual(app.parseHostAndPortInput('').valid, false);
 assert.strictEqual(app.parseHostAndPortInput('[]').valid, false);
 assert.strictEqual(app.parseHostAndPortInput('bad host name').valid, false);
-assert.strictEqual(app.parseHostAndPortInput('192.168.1.10:abc').valid, false);
-assert.strictEqual(app.parseHostAndPortInput('192.168.1.10:99999').valid, false);
+assert.strictEqual(app.parseHostAndPortInput('192.0.2.10:abc').valid, false);
+assert.strictEqual(app.parseHostAndPortInput('192.0.2.10:99999').valid, false);
 assert.strictEqual(app.parseHostAndPortInput('[fd12:3456::1]:99999').valid, false);
 app.updateIpAddressInputValidationState();
 
@@ -325,8 +325,8 @@ app.fullscreenWasmModule();
 app.handleOnScreenOverlays();
 
 const fakeHost = {
-  serverUid: 'uid-cov-1', hostname: 'CovPC', address: '192.168.1.10',
-  online: true, paired: true, currentGame: 0, macAddress: '02:00:00:00:00:01',
+  serverUid: 'uid-cov-1', hostname: 'CovPC', address: '192.0.2.10',
+  online: true, paired: true, currentGame: 0, macAddress: '12:34:56:78:9a:bc',
   httpPort: 47989, httpsPort: 47984,
   refreshServerInfo: () => Promise.resolve(),
   getAppListWithCacheFlush: () => Promise.resolve([]),
@@ -470,8 +470,8 @@ function provideStorage(context, values) {
     framePacingExperimental: false, disableWarnings: false,
     hosts: {
       'uid-restored': {
-        hostname: 'RestoredPC', address: '192.168.1.50', userEnteredAddress: '192.168.1.50',
-        serverUid: 'uid-restored', paired: true, macAddress: '02:00:00:00:00:02'
+        hostname: 'RestoredPC', address: '192.0.2.50', userEnteredAddress: '192.0.2.50',
+        serverUid: 'uid-restored', paired: true, macAddress: '00:00:00:00:00:00'
       }
     }
   };
@@ -521,7 +521,7 @@ function provideStorage(context, values) {
   contAdd();
 
   // Valid WASM-only new host
-  dataStore['#ipAddressTextInput'] = { val: '192.168.1.77:47989' };
+  dataStore['#ipAddressTextInput'] = { val: '192.0.2.77:47989' };
   app._nvRefreshFail = false;
   app._nvPairFail = false;
   contAdd();
@@ -529,8 +529,8 @@ function provideStorage(context, values) {
 
   // Valid WASM-only existing host
   app.addHostDialog();
-  app.hosts['uid-192.168.1.77'] = new app.NvHTTP('192.168.1.77', 'u', '192.168.1.77');
-  app.hosts['uid-192.168.1.77'].paired = true;
+  app.hosts['uid-192.0.2.77'] = new app.NvHTTP('192.0.2.77', 'u', '192.0.2.77');
+  app.hosts['uid-192.0.2.77'].paired = true;
   contAdd();
   await new Promise(r => setTimeout(r, 20));
 
@@ -550,7 +550,7 @@ function provideStorage(context, values) {
   app.WebRtcBridge.enabled = () => false;
 
   // Exercise pairingDialog: no cert, offline, already paired, in-game, cancel, pair success, pair failure (idle + busy)
-  const pHost = new app.NvHTTP('192.168.1.88', 'u', '192.168.1.88');
+  const pHost = new app.NvHTTP('192.0.2.88', 'u', '192.0.2.88');
   app.pairingCert = null;
   app.pairingDialog(pHost, () => {}, () => {});
   app.pairingCert = 'FAKE-CERT';
@@ -648,7 +648,7 @@ function provideStorage(context, values) {
   ipIn.setCustomValidity = () => {};
   ipIn.value = '';
   app.updateIpAddressInputValidationState();
-  ipIn.value = '192.168.1.10:47989';
+  ipIn.value = '192.0.2.10:47989';
   app.updateIpAddressInputValidationState();
   ipIn.value = 'bad host';
   app.updateIpAddressInputValidationState();
