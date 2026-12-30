@@ -2166,6 +2166,11 @@ function startGame(host, appID, audioPrepared) {
         audioConfig = streamProfile.values.audio;
         profileSuffix = streamProfileSuffix(streamProfile);
       }
+      // Limelight encodes the speaker mask in the high word and the channel count in the low word.
+      var surroundAudioInfo = 0x00030002;
+      if (audioConfig === '51Surround') surroundAudioInfo = 0x003f0006;
+      else if (audioConfig === '71Surround') surroundAudioInfo = 0x063f0008;
+      else audioConfig = 'Stereo';
       // Experimental 120 FPS reaches the stream only on a panel measured near 120 Hz; anywhere else
       // it becomes 60 and the user is told. A 120 FPS start is guarded until it connects.
       if (typeof HighRefresh !== 'undefined') {
@@ -2206,9 +2211,9 @@ function startGame(host, appID, audioPrepared) {
       return launchScope.request(function() {
         var mode = streamWidth + 'x' + streamHeight + 'x' + frameRate;
         if (host.currentGame == appID) {
-          return host.resumeApp(mode, optimizeGames, rikey, rikeyid, hdrMode, playHostAudio, 0x030002, gamepadMask);
+          return host.resumeApp(mode, optimizeGames, rikey, rikeyid, hdrMode, playHostAudio, surroundAudioInfo, gamepadMask);
         }
-        return host.launchApp(appID, mode, optimizeGames, rikey, rikeyid, hdrMode, playHostAudio, 0x030002, gamepadMask);
+        return host.launchApp(appID, mode, optimizeGames, rikey, rikeyid, hdrMode, playHostAudio, surroundAudioInfo, gamepadMask);
       }, 30000).then(function(launchResult) {
         if (!launchCurrent()) return;
         var $xml = $($.parseXML(String(launchResult)));
@@ -2262,7 +2267,7 @@ function currentStreamSettings() {
     bitrate: parseFloat($('#bitrateSlider').val()),
     codec: $('#selectCodec').data('value').toString(),
     hdr: $('#hdrModeSwitch').parent().hasClass('is-checked'),
-    audio: $('#selectAudio').data('value').toString()
+    audio: String($('#selectAudio').data('value'))
   };
 }
 

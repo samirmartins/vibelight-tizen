@@ -34,10 +34,10 @@ function fixture(options={}) {
 }
 function deferred(){let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};}
 // Each revision runs its full index.js in the same simulated TV environment.
-function realLauncher(f,stage,resume=false,source) {
+function realLauncher(f,stage,resume=false,source,audio='Stereo') {
  const c=f.c,gate=deferred(),calls=[];
  const q=selector=>({off(){return this;},on(){return this;},children(){return this;},show(){return this;},hide(){return this;},
-  data(){return ({'#selectResolution':'1920:1080','#selectFramerate':60,'#selectAudio':2,'#selectCodec':'H264'})[selector];},
+  data(){return ({'#selectResolution':'1920:1080','#selectFramerate':60,'#selectAudio':audio,'#selectCodec':'H264'})[selector];},
   val(){return selector==='#jitterSlider'?'100':'30';},
   parent(){return this;},hasClass(){return false;},css(){return this;},text(...args){return args.length?this:'fixture';},find(){return this;},
   attr(name){return name==='status_code'?'200':'';}});

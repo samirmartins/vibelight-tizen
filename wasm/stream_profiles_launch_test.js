@@ -9,11 +9,19 @@ const released = cp.execFileSync('git', ['cat-file', 'blob', 'v4.0.4:wasm/platfo
 const h = {require, console};
 vm.createContext(h);
 vm.runInContext(prelude + '\nglobalThis.make=fixture;globalThis.launch=realLauncher;', h);
+const http = {sendMessage(kind, [url]) {
+  assert.strictEqual(kind, 'openUrl');
+  return new URL(url);
+}};
+vm.runInNewContext(fs.readFileSync('wasm/static/js/utils.js', 'utf8'), http);
+const pc = Object.assign(Object.create(http.NvHTTP.prototype), {
+  _baseUrlHttps: 'https://example.test', _buildUidStr: () => 'uniqueid=fixture'
+});
 
 // Fixture globals: 1080p60, 30 Mbps, H.264, SDR, stereo (see realLauncher).
 async function run(options = {}) {
   const f = h.make(), resume = !!options.resume;
-  const r = h.launch(f, 'none', resume, options.source);
+  const r = h.launch(f, 'none', resume, options.source, options.audio);
   const c = f.c, launches = [], refresh = [], diagnostics = [], notices = [], stages = [];
   c.StreamStartup = {begin() {}, finish() {}, cover() {}, native() {}, active: () => true, failure: () => '',
     stage: text => stages.push(text)};
@@ -55,6 +63,38 @@ async function run(options = {}) {
 const A = {width: 2, height: 3, fps: 4, bitrate: 5, audio: 16, codec: 19, hdr: 20};
 
 (async () => {
+  // Exercise the actual HTTP serializer after resolving all three preference layers.
+  const mismatches = [];
+  for (const resume of [false, true]) {
+    const method = resume ? 'resumeApp' : 'launchApp';
+    const baseline = await run({resume, source: released, profiles: false});
+    const stereo = pc[method](...baseline.launches[0]);
+    for (const [audio, info] of [['Stereo', 0x00030002], ['51Surround', 0x003f0006], ['71Surround', 0x063f0008]]) {
+      const other = audio === '51Surround' ? '71Surround' : '51Surround';
+      for (const [layer, options] of Object.entries({
+        global: {audio},
+        pc: {audio: other, profiles: {'fixture-pc': {host: {audio}}}},
+        game: {audio: other, profiles: {'fixture-pc': {host: {audio: other}, games: {2: {audio}}}}}
+      })) {
+        const result = await run({resume, ...options});
+        const url = pc[method](...result.launches[0]);
+        assert.strictEqual(result.args[A.audio], audio);
+        assert.strictEqual(result.diagnostics[0].config.audio, audio);
+        assert.deepStrictEqual(result.args, baseline.args.map((v, i) => i === A.audio ? audio : v));
+        if (url.searchParams.get('surroundAudioInfo') !== String(info)) mismatches.push([url.pathname, layer, audio]);
+        url.searchParams.set('surroundAudioInfo', String(0x00030002));
+        assert.strictEqual(url.href, stereo.href, 'only the channel layout may change');
+      }
+    }
+  }
+  assert.deepStrictEqual(mismatches, [], 'host and client must request the same audio layout');
+  for (const resume of [false, true]) for (const audio of ['unknown', null]) {
+    const invalid = await run({resume, audio});
+    assert.strictEqual(invalid.args[A.audio], 'Stereo');
+    assert.strictEqual(invalid.diagnostics[0].config.audio, 'Stereo');
+    assert.strictEqual(invalid.launches[0][resume ? 6 : 7], 0x00030002);
+  }
+
   // No profile (module absent, empty, or only another PC/game): identical to v4.0.4.
   for (const resume of [false, true]) {
     const baseline = await run({source: released, profiles: false, resume});
