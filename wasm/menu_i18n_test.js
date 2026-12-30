@@ -15,7 +15,7 @@ for (const row of rows) {
   }
 }
 const nativeStages = [...fs.readFileSync('moonlight-common-c/src/Connection.c','utf8').match(/stageNames\[STAGE_MAX\] = \{([\s\S]*?)\};/)[1].matchAll(/"([^"]+)"/g)].map(m => 'Starting '+m[1]+'...').sort();
-const pairing = 'If your host PC is running VibeShine (recommended) or Sunshine (all GPUs), open the VibeShine or Sunshine web interface to enter the PIN.';
+const pairing = 'Enter this PIN in the VibeShine or Sunshine web interface on your PC.';
 assert(fs.readFileSync('wasm/platform/index.js','utf8').includes(pairing), 'pairing copy names VibeShine');
 assert(rows.some(row => row[0] === pairing), 'pairing copy has translations');
 const moduleSource = fs.readFileSync('wasm/platform/menu-i18n.js','utf8');
