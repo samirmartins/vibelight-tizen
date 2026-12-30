@@ -2,10 +2,11 @@
 var LibraryNavigation = (function() {
   var pads = Object.create(null), owner = null, direction = null, timer = null, epoch = 0, nextRepeatAt = 0;
   var suspended = false;
-  var activate = 0.5, release = 0.35, initialDelay = 350, repeatInterval = 100;
+  var activate = 0.5, release = 0.35, initialDelay = 250, repeatInterval = 90;
   // Digital buttons mirror the stick hysteresis: act on the first press, then
   // require a stable release before accepting another edge from the same pad.
-  var buttonRelease = 50;
+  // Ignore a single noisy 16 ms sample but accept two neutral polls.
+  var directionRelease = 24, buttonRelease = 50;
 
   function available() {
     return !suspended && !isInGame && !document.hidden &&
@@ -81,7 +82,7 @@ var LibraryNavigation = (function() {
     if (!state) state = pad.buttons[index] = {pressed: false, releasedAt: -1e9};
     var fresh = false;
     if (pressed) {
-      fresh = !state.pressed && now - state.releasedAt >= buttonRelease;
+      fresh = !state.pressed && now - state.releasedAt >= (index >= 12 && index <= 15 ? directionRelease : buttonRelease);
       state.pressed = true;
     } else {
       state.pressed = false;

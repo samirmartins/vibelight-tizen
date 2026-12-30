@@ -50,6 +50,12 @@ function fixture(legacy=false) {
   unplug(slot){pads[slot]=null;c.dispatchEvent({type:'gamepaddisconnected',gamepad:{index:slot}});}};
 }
 // Real 16 ms polling and the real index.js listener, not a rewritten algorithm.
+for (const gap of [32,48,64]) {
+ const f=fixture();
+ f.button(15,true);f.advance(80);f.button(15,false);f.advance(80+gap);
+ f.button(15,true);f.advance(144+gap);f.button(15,false);f.advance(700);
+ assert.deepStrictEqual(f.moves,[['right',16],['right',96+gap]],'second directional tap at '+gap);
+}
 const baseline=fixture(true),current=fixture();
 for(const f of [baseline,current]){f.axis(.8);f.advance(200);}
 assert.deepStrictEqual(baseline.moves[0],['right',166]);
@@ -57,7 +63,7 @@ assert.deepStrictEqual(current.moves[0],['right',16]);
 const noiseOld=fixture(true),noise=fixture();
 for(let t=0;t<800;t+=16){for(const f of [noiseOld,noise]){f.axis(t%32?.79:.81);f.advance(t+16);}}
 assert.strictEqual(noiseOld.moves.length,0,'reproduce analog debounce starvation in stable');
-assert.deepStrictEqual(noise.moves.map(m=>m[1]),[16,366,466,566,666,766]);
+assert.deepStrictEqual(noise.moves.map(m=>m[1]),[16,266,356,446,536,626,716]);
 assert.strictEqual(noise.stats().peak,2,'one poll plus one repeat, despite analog noise');
 assert.strictEqual(noise.stats().raf,0,'no animation-frame repeat chains');
 for(const legacy of [true,false]) {
@@ -75,16 +81,16 @@ for(const kind of ['neutral-axis','unrelated-release']) {
   f.advance(t+16);
  }
  assert.strictEqual(a.moves.length,1,'reproduce interrupted D-pad repeat: '+kind);
- assert.deepStrictEqual(b.moves.map(m=>m[1]),[16,366,466,566,666,766,866,966]);
+ assert.deepStrictEqual(b.moves.map(m=>m[1]),[16,266,356,446,536,626,716,806,896,986]);
 }
 for(const [first,second]of [[14,15],[15,14],[12,13],[13,12]]) {
  const f=fixture();f.button(first,true);f.advance(200);f.button(first,false);f.button(second,true);f.advance(800);
- assert.deepStrictEqual(f.moves.map(m=>m[1]),[16,208,558,658,758],'symmetric direction reversal');
+ assert.deepStrictEqual(f.moves.map(m=>m[1]),[16,208,458,548,638,728],'symmetric direction reversal');
 }
 const hysteresis=fixture();hysteresis.axis(.51);hysteresis.advance(16);
 for(let t=16;t<500;t+=16){hysteresis.axis(t%32?.49:.52,.02);hysteresis.advance(t+16);}
-assert.deepStrictEqual(hysteresis.moves.map(m=>m[1]),[16,366,466]);
-hysteresis.axis(.34);hysteresis.advance(800);assert.strictEqual(hysteresis.moves.length,3);
+assert.deepStrictEqual(hysteresis.moves.map(m=>m[1]),[16,266,356,446]);
+hysteresis.axis(.34);hysteresis.advance(800);assert.strictEqual(hysteresis.moves.length,4);
 const diagonal=fixture();
 for(let t=0;t<800;t+=16){diagonal.axis(t%32?.79:.81,t%32?.81:.79);diagonal.advance(t+16);}
 assert(diagonal.moves.every(m=>m[0]==='right'),'diagonal noise keeps a stable axis');
@@ -92,11 +98,11 @@ diagonal.axis(.4,.95);diagonal.advance(816);assert.strictEqual(diagonal.moves.at
 const digital=fixture();digital.button(15,true);digital.button(12,true);digital.advance(500);
 assert(digital.moves.every(m=>m[0]==='right'),'one stable direction for a digital diagonal');
 digital.button(14,true);digital.button(12,false);digital.advance(800);
-assert.strictEqual(digital.moves.length,3,'opposite directions cancel, never fall through to analog');
+assert.strictEqual(digital.moves.length,4,'opposite directions cancel, never fall through to analog');
 const priority=fixture();priority.button(15,true);priority.axis(-.9);priority.advance(500);
 assert(priority.moves.every(m=>m[0]==='right'),'digital direction takes priority over analog');
 const multiple=fixture();multiple.button(15,true);multiple.advance(100);
-multiple.axis(.02,0,1);multiple.advance(500);assert.strictEqual(multiple.moves.length,3);
+multiple.axis(.02,0,1);multiple.advance(500);assert.strictEqual(multiple.moves.length,4);
 multiple.button(14,true,1);multiple.advance(520);assert.strictEqual(multiple.moves.at(-1)[0],'left');
 multiple.axis(.01);multiple.advance(540);assert.strictEqual(multiple.moves.at(-1)[0],'left','old controller noise cannot steal focus back');
 multiple.button(15,false);multiple.advance(1000);assert.strictEqual(multiple.moves.at(-1)[0],'left');
@@ -115,7 +121,7 @@ for(const transition of ['dialog','hidden','game','stop','library']) {
 const reset=fixture();reset.axis(.8);reset.advance(20);
 const stale=Array.from(reset.timers.values()).find(t=>!t.interval).fn;
 reset.hide();reset.show();reset.button(13,true);reset.advance(32);stale();reset.advance(500);
-assert.deepStrictEqual(reset.moves.map(m=>m[0]),['right','down','down','down'],'old queued callback is inert');
+assert.deepStrictEqual(reset.moves.map(m=>m[0]),['right','down','down','down','down'],'old queued callback is inert');
 for(const legacy of [true,false]){
  const f=fixture(legacy);f.c.ConsoleLibrary.visible=()=>false;f.axis(.8);f.advance(200);
  assert.deepStrictEqual(f.moves,[['right',legacy?166:16]],'Settings and PC menus use corrected directional behavior');
@@ -134,7 +140,7 @@ for(const [button,action] of [[0,'accept'],[1,'back'],[3,'press'],[8,'press']]) 
 const dpadBounce=fixture();dpadBounce.button(15,true);dpadBounce.advance(16);
 dpadBounce.button(15,false);dpadBounce.advance(32);dpadBounce.button(15,true);dpadBounce.advance(48);
 dpadBounce.advance(400);
-assert.deepStrictEqual(dpadBounce.moves.map(m=>m[1]),[16,366],'D-pad bounce resumes the planned repeat');
+assert.deepStrictEqual(dpadBounce.moves.map(m=>m[1]),[16,266,356],'D-pad bounce resumes the planned repeat');
 const dpadView=fixture();dpadView.button(15,true);dpadView.advance(16);dpadView.c.LibraryNavigation.viewChanged();
 dpadView.button(15,false);dpadView.advance(32);dpadView.button(15,true);dpadView.advance(48);
 dpadView.advance(1000);assert.deepStrictEqual(dpadView.moves,[['right',16]],'held D-pad stays suppressed after a view change');
@@ -155,12 +161,12 @@ for(const context of ['Settings','PCs','AddHostDialog','PairingDialog']) {
  for(const f of [a,b]){f.c.ConsoleLibrary.visible=()=>false;f.c.isDialogOpen=context.endsWith('Dialog');}
  for(let t=0;t<800;t+=16)for(const f of [a,b]){f.axis(t%32?.79:.81,.01);f.advance(t+16);}
  assert.strictEqual(a.moves.length,0,context+' baseline analog jitter starvation reproduced');
- assert.deepStrictEqual(b.moves.map(m=>m[1]),[16,366,466,566,666,766],context+' uses shared corrected handler');
+ assert.deepStrictEqual(b.moves.map(m=>m[1]),[16,266,356,446,536,626,716],context+' uses shared corrected handler');
  const digitalA=fixture(true),digitalB=fixture();
  for(const f of [digitalA,digitalB]){f.c.ConsoleLibrary.visible=()=>false;f.c.isDialogOpen=context.endsWith('Dialog');f.button(13,true);}
  for(let t=0;t<1000;t+=16)for(const f of [digitalA,digitalB]){f.axis(t%32?.01:.02);f.advance(t+16);}
  assert.strictEqual(digitalA.moves.length,1,context+' baseline D-pad cancellation reproduced');
- assert.strictEqual(digitalB.moves.length,8,context+' D-pad repeat survives analog noise');
+ assert.strictEqual(digitalB.moves.length,10,context+' D-pad repeat survives analog noise');
 }
 // Run the production navigation stack too: settings/host/dialog transitions
 // must invalidate timers without transferring a held stick to the next view.
@@ -190,9 +196,9 @@ navigation.pop();stack.c.isDialogOpen=false;stack.advance(1000);
 assert.strictEqual(stack.moves.length,2,'pop cancels held dialog repeat');
 stack.axis(0);stack.advance(1024);stack.axis(.8);stack.advance(1040);
 const beforeSameView=stack.moves.length;navigation.change(settings);stack.advance(1400);
-assert.strictEqual(stack.moves.length,beforeSameView+1,'reentering the same view does not interrupt its repeat');
+assert.strictEqual(stack.moves.length,beforeSameView+2,'reentering the same view does not interrupt its repeat');
 navigation.change(hosts);stack.advance(1800);
-assert.strictEqual(stack.moves.length,beforeSameView+1,'change cancels old view repeat');
+assert.strictEqual(stack.moves.length,beforeSameView+2,'change cancels old view repeat');
 stack.axis(0);stack.advance(1824);stack.button(13,true);stack.advance(1840);
 assert.strictEqual(stack.moves.at(-1)[0],'PCs:down');
 navigation.stop();assert.strictEqual(popupCloses,1,'stop closes an active settings popup through the production helper');const stopped=stack.moves.length;stack.axis(.8);stack.advance(2500);
@@ -271,4 +277,4 @@ assert.deepStrictEqual(crossAction.moves.at(-1),['right',752]);
  assert.deepStrictEqual(f.moves.map(move=>move[0]),['accept']);
 }
 assert(!read('CMakeLists.txt').includes('video_recovery_fixture'), 'native fixture stays out of app');
-console.log('library_navigation_test: real polling/listener and view stack; library/Settings/PCs/add-PC/pairing corrected, 350/100 ms single timer, hysteresis, button/D-pad bounce gate with preserved repeat cadence, reversal, two pads, modal transitions/held-axis suppression, stale callbacks, confirm/back, Nintendo A/B, LB/RB filters, LT/RT/right-stick pages, Start/Guide help and stop/start PASS (synthetic timing, not TV latency)');
+console.log('library_navigation_test: real polling/listener and view stack; library/Settings/PCs/add-PC/pairing corrected, 250/90 ms single timer, hysteresis, button/D-pad bounce gate with preserved repeat cadence, reversal, two pads, modal transitions/held-axis suppression, stale callbacks, confirm/back, Nintendo A/B, LB/RB filters, LT/RT/right-stick pages, Start/Guide help and stop/start PASS (synthetic timing, not TV latency)');
