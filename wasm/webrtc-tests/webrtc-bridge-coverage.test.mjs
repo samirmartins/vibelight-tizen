@@ -161,7 +161,8 @@ test('WebRtcBridge covers probeForAddHost, decorateHostCard, onWasmHostRemoved, 
 
   // Exercise openWebRtcLibrary -> host.play() -> playOn, sessionFor, enterStreamScreen, leaveStreamScreen, stopWebRtcStream
   let capturedHost = null;
-  context.showApps = host => { capturedHost = host; return Promise.resolve(); };
+  // ConsoleLibrary.open owns showAppsMode in the running application.
+  context.showApps = host => { capturedHost = host; context.showAppsMode(); return Promise.resolve(); };
   let sessionOpts = null;
   const origSessionCreate = context.WebRtcSession.create;
   context.WebRtcSession.create = opts => {
@@ -214,9 +215,11 @@ test('WebRtcBridge covers probeForAddHost, decorateHostCard, onWasmHostRemoved, 
   assert.notEqual(dom.byId.get('webrtcVideo').style.display, 'none', 'stream entry must not set inline display:none on the actual video sibling');
   sessionOpts.onError('stream error', 'resolution');
   sessionOpts.onError('generic error');
+  const modesBeforeReturn = showAppsModeCalled;
   bridge.stopWebRtcStream();
   assert.equal(context.isInGame, false);
-  assert.ok(suspended >= 1 && stoppedPoll >= 1 && stoppedNav >= 1 && showAppsModeCalled >= 1);
+  assert.ok(suspended >= 1 && stoppedPoll >= 1 && stoppedNav >= 1);
+  assert.equal(showAppsModeCalled - modesBeforeReturn, 1, 'one menu transition on stream return');
 
   context.WebRtcSession.problemWith = origProblem;
   context.WebRtcSession.create = origSessionCreate;

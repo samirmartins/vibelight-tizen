@@ -511,3 +511,19 @@ test('partial scans tolerate one miss without keeping a disconnected gateway ind
   await scan([]);
   assert.equal(grid.querySelector('.webrtc-found-card'),null);
 });
+
+test('Returning from WebRTC lets the library restore menu mode once',async()=>{
+  const t=tv(),g=t.context,calls=[];
+  appShell(t,calls);
+  let finish;
+  g.WebRtcSession.create=options=>{finish=options.onEnded;return {start(){}};};
+  g.WebRtcSession.problemWith=()=>null;
+  g.WebRtcHost.create=()=>({hostname:'PC',appIdFor:()=> 'game',gateway:()=>({ready:true})});
+  g.ConsoleLibrary.open=host=>{g.__libraryHost=host;g.showAppsMode();};
+  assert(await t.bridge.openWebRtcLibrary({id:'pc',webrtc:{fingerprint:FP1}}));
+  await g.__libraryHost.play(1);
+  calls.length=0;
+  finish();
+  assert.deepEqual(calls,['apps-mode','nav-start']);
+  assert.equal(g.isInGame,false);
+});

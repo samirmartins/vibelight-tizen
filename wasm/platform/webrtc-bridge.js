@@ -774,7 +774,6 @@ var WebRtcBridge = (function() {
     if (typeof StreamStartup !== 'undefined' && StreamStartup.active()) StreamStartup.finish();
     if (typeof AppLifecycle !== 'undefined' && AppLifecycle.deferMenu(host)) return;
     isInGame = false;
-    if (typeof showAppsMode === 'function') showAppsMode();
     return typeof showApps === 'function' ? showApps(host) : ConsoleLibrary.open(host);
   }
 
