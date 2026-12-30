@@ -56,9 +56,10 @@ controls reference on the TV.
 
 ## Interface
 
-![VibeLight 5.0.2 interface: Split, Grid, Showcase and Carousel layouts, Prism, Emerald, Midnight and Classic color palettes, controller mapping, diagnostics, in-game menu and shortcuts](docs/images/interface.gif)
+![VibeLight 5.0.2 preview with fictional games in four library layouts, controller mapping, diagnostics, stream menu, shortcuts, text entry and Wake and Play](docs/images/interface.gif)
 
-Artificial PC, game and session data · [Image credits and licenses](docs/images/ATTRIBUTION.md).
+Actual VibeLight interface · Fictional games · AI-generated cover artwork<br>
+Simulated PCs and session data · [Image credits and licenses](docs/images/ATTRIBUTION.md).
 
 ## Features
 
