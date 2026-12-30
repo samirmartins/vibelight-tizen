@@ -1369,7 +1369,13 @@ var ConsoleLibrary = (function() {
     var search = name === 'librarySearch', alphabet = name === 'libraryAZ', manage = !search && !alphabet;
     var input = el('pickerInput'), results = el('pickerResults'), preview = el('pickerPreview');
     var hideButton = el('pickerHide'), r = record(), target = picked();
-    var close = function() { closeUtilityDialog('libraryPicker'); };
+    function close() {
+      closeUtilityDialog('libraryPicker');
+      input.oninput = hideButton.onclick = el('pickerClose').onclick = null;
+      input.value = preview.textContent = results.textContent = '';
+      buttons.clear();
+      if (Views.UtilityDialog.controls === pickerControls) Views.UtilityDialog.controls = [];
+    }
     el('pickerClose').onclick = close;
     el('pickerTitle').textContent = search ? 'Search by title' : alphabet ? 'Go to letter' : 'Manage hidden titles';
     input.hidden = !search;
@@ -1389,7 +1395,7 @@ var ConsoleLibrary = (function() {
     }
     hideButton.onclick = function() { visibility(target, true); };
     results.textContent = '';
-    var buttons = new Map();
+    var buttons = new Map(), pickerControls;
     function populate() {
       var names = search ? ['pickerInput'] : hideButton.hidden ? [] : ['pickerHide'];
       var hidden = manage && new Set(r.hidden);
@@ -1430,7 +1436,7 @@ var ConsoleLibrary = (function() {
       });
       el('pickerEmpty').hidden = !!results.children.length;
       names.push('pickerClose');
-      Views.UtilityDialog.controls = names;
+      Views.UtilityDialog.controls = pickerControls = names;
       return names;
     }
     input.oninput = populate;

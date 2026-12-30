@@ -70,6 +70,9 @@ async function browse() {
   assert.deepEqual(buttons().map(n => n.textContent), ['Árvore']);
   assert.strictEqual(buttons()[0], tree, 'reuse search results across edits');
   f.node('pickerClose').click();
+  assert.equal(buttons().length,0);
+  assert.strictEqual(input.oninput,null);
+  assert.equal(f.c.Views.UtilityDialog.controls.length,0);
   f.node('libraryAZ').click();
   assert.deepEqual(buttons().map(n => n.textContent), ['#','A','G']);
   buttons()[1].onfocus();
