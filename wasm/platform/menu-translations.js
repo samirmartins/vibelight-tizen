@@ -1,5 +1,18 @@
 // Bundled English, Brazilian Portuguese and Spanish menu text.
 var MenuTranslations = [
+  ["Mirror screen", "Espelhar tela", "Duplicar pantalla"],
+  ["Open app", "Abrir aplicativo", "Abrir aplicación"],
+  ["Checking phone…", "Verificando celular…", "Verificando móvil…"],
+  ["Phone connected · Loading apps…", "Celular conectado · Carregando apps…", "Móvil conectado · Cargando apps…"],
+  ["Phone connected · {0} apps", "Celular conectado · {0} apps", "Móvil conectado · {0} apps"],
+  ["Refresh apps", "Atualizar apps", "Actualizar apps"],
+  ["Choose All games or refresh apps on the phone.", "Escolha Todos os jogos ou atualize os apps do celular.", "Elige Todos los juegos o actualiza las apps del móvil."],
+  ["Phone unavailable. Check the host on your phone and refresh apps.", "Celular indisponível. Confira o host no celular e atualize os apps.", "Móvil no disponible. Comprueba el host del móvil y actualiza las apps."],
+  ["Pair the phone in Devices.", "Pareie o celular em Dispositivos.", "Vincula el móvil en Dispositivos."],
+  ["Starting phone stream…", "Iniciando transmissão do celular…", "Iniciando transmisión del móvil…"],
+  ["Stop streaming", "Encerrar transmissão", "Finalizar transmisión"],
+  ["Keeps the app open on the phone", "Mantém o aplicativo aberto no celular", "Mantiene la aplicación abierta en el móvil"],
+
   ["Paired", "Pareado", "Vinculado"],
   ["Paired · Offline · OK: Wake PC", "Pareado · Offline · OK: Ligar PC", "Vinculado · Sin conexión · OK: Encender PC"],
 

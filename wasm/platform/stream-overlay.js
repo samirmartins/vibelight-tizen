@@ -183,6 +183,7 @@ var StreamOverlay = (function() {
     refresh();
   }
 
+  var phoneMenu = false;
   function actions() {
     var all = [
       {id: 'resume', icon: 'play_arrow', label: function() { return translate('Resume'); },
@@ -197,8 +198,8 @@ var StreamOverlay = (function() {
        meta: 'Keys sent to the PC', run: openShortcuts},
       {id: 'text', icon: 'edit', label: function() { return translate('Type text'); },
        meta: 'Typed on the TV, sent to the PC', run: openText},
-      {id: 'disconnect', icon: 'link_off', label: function() { return translate('Disconnect'); },
-       meta: busy ? 'Closing on the PC may continue.' : 'Keeps the game on the PC',
+      {id: 'disconnect', icon: 'link_off', label: function() { return translate(phoneMenu ? 'Stop streaming' : 'Disconnect'); },
+       meta: phoneMenu ? 'Keeps the app open on the phone' : busy ? 'Closing on the PC may continue.' : 'Keeps the game on the PC',
        run: function() {
          if (!disconnect()) {
            failed('Could not stop the stream.');
@@ -209,6 +210,7 @@ var StreamOverlay = (function() {
        run: askEndGame}
     ];
     return all.filter(function(item) {
+      if (phoneMenu && ['shortcuts','text','end'].indexOf(item.id) >= 0) return false;
       if (item.id === 'shortcuts') return typeof StreamShortcuts !== 'undefined';
       if (item.id === 'text') return typeof StreamText !== 'undefined';
       return true;
@@ -245,7 +247,10 @@ var StreamOverlay = (function() {
   }
 
   function build() {
-    if (built) return;
+    var rtc = webRtc(), android = !!(rtc && rtc.androidSession && rtc.androidSession());
+    if (built && android === phoneMenu) return;
+    if (built) root.parentNode.removeChild(root);
+    phoneMenu = android;
     root = create('div', 'streamOverlay');
     root.hidden = true;
     var panel = create('div', 'streamOverlayPanel');

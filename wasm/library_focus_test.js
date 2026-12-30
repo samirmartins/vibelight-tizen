@@ -37,9 +37,9 @@ async function setup(options = {}) {
   // Down goes to the nearest control of the row below; from the last row it goes to the grid.
   {
     const t = await setup();
-    t.at('libraryPCsBtn'); t.lib.navMove('down'); assert.strictEqual(t.last(), 'libraryWake', 'header to the actions row');
-    t.at('languageBtn'); t.lib.navMove('down'); assert.strictEqual(t.last(), 'libraryWake');
-    t.at('libraryWake'); t.lib.navMove('down'); assert.strictEqual(t.last(), 'libraryVisibility', 'actions to the filters row, nearest on the screen');
+    t.at('libraryPCsBtn'); t.lib.navMove('down'); assert.strictEqual(t.last(), 'libraryPlay', 'header to the actions row');
+    t.at('languageBtn'); t.lib.navMove('down'); assert.strictEqual(t.last(), 'libraryPlay');
+    t.at('libraryPlay'); t.lib.navMove('down'); assert.strictEqual(t.last(), 'libraryRefresh', 'actions to the filters row, nearest on the screen');
     t.at('libraryProfile'); t.lib.navMove('down'); assert.strictEqual(t.last(), 'libraryRefresh');
     t.at('libraryFavorites'); t.lib.navMove('down'); assert.deepStrictEqual(t.changes, ['grid'], 'filters to the grid');
     t.at('libraryRefresh'); t.lib.navMove('down'); assert.deepStrictEqual(t.changes, ['grid']);
@@ -48,10 +48,10 @@ async function setup(options = {}) {
   // Up goes to the nearest control of the row above and stops at the header.
   {
     const t = await setup();
-    t.at('libraryFavorites'); t.lib.navMove('up'); assert.strictEqual(t.last(), 'libraryWake', 'filters to the actions row');
+    t.at('libraryFavorites'); t.lib.navMove('up'); assert.strictEqual(t.last(), 'libraryPlay', 'filters to the actions row');
     t.lib.navMove('up'); assert.strictEqual(t.last(), 'quitRunningAppBtn', 'actions to the header, nearest on the screen');
     t.focused.length = 0; t.lib.navMove('up'); assert.deepStrictEqual(t.focused, [], 'the header is the top: nothing above, the focus stays');
-    t.at('libraryAll'); t.lib.navMove('up'); assert.strictEqual(t.last(), 'libraryWake');
+    t.at('libraryAll'); t.lib.navMove('up'); assert.strictEqual(t.last(), 'libraryPlay');
   }
 
   // Left and right stay inside their row, with no jump to the next or previous row.
@@ -62,16 +62,16 @@ async function setup(options = {}) {
     t.lib.navMove('left'); assert.strictEqual(t.last(), 'libraryVisibility');
     t.at('libraryAll'); t.lib.navMove('left'); assert.strictEqual(t.last(), 'libraryAll', 'the row starts here');
     t.at('quitRunningAppBtn'); t.lib.navMove('right'); assert.strictEqual(t.last(), 'quitRunningAppBtn', 'not Wake PC, which is another row');
-    t.at('libraryWake'); t.lib.navMove('left'); assert.strictEqual(t.last(), 'libraryWake', 'not the header');
-    t.lib.navMove('right'); assert.strictEqual(t.last(), 'libraryPlay');
-    t.lib.navMove('right'); t.lib.navMove('right'); assert.strictEqual(t.last(), 'libraryProfile');
+    t.at('libraryPlay'); t.lib.navMove('left'); assert.strictEqual(t.last(), 'libraryPlay', 'not the header');
+    t.lib.navMove('right'); assert.strictEqual(t.last(), 'libraryFavorite');
+    t.lib.navMove('right'); assert.strictEqual(t.last(), 'libraryProfile');
     t.lib.navMove('right'); assert.strictEqual(t.last(), 'libraryProfile');
   }
 
   // Without a running game the quit button is not shown, and the header ends at Settings.
   {
     const t = await setup({running: false});
-    t.at('libraryWake'); t.lib.navMove('up'); assert.strictEqual(t.last(), 'settingsBtn');
+    t.at('libraryPlay'); t.lib.navMove('up'); assert.strictEqual(t.last(), 'settingsBtn');
     t.at('settingsBtn'); t.lib.navMove('right'); assert.strictEqual(t.last(), 'settingsBtn');
   }
 

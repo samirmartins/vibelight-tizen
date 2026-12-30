@@ -92,3 +92,19 @@ async function browse() {
   assert(f.card(3));
 }
 browse().catch(e => {console.error(e); process.exitCode = 1;});
+
+async function android() {
+  const f = fixture();
+  f.host.deviceKind = 'android';
+  f.host.appIdFor = id => id === 1 ? '1' : 'app.example';
+  await f.open();
+  assert.equal(f.node('libraryPlay').textContent,'Mirror screen');
+  assert(f.node('libraryWake').hidden);
+  assert(!f.node('libraryStatus').textContent.includes('PC'));
+  f.c.ConsoleLibrary.select(2);
+  assert.equal(f.node('libraryPlay').textContent,'Open app');
+  f.host.online=false;
+  await f.open();
+  assert(!/PC|Sunshine/.test(f.node('libraryStatus').textContent));
+}
+android().catch(e => {console.error(e); process.exitCode = 1;});

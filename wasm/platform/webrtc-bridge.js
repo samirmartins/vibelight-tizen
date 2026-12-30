@@ -699,7 +699,7 @@ var WebRtcBridge = (function() {
   }
 
   var hostsByFingerprint = {};
-  var session = null;
+  var session = null, androidSession = false;
 
   function hostFor(card) {
     var fingerprint = card.webrtc.fingerprint;
@@ -795,6 +795,8 @@ var WebRtcBridge = (function() {
       },
       onStatus: function(message) { say(tr(message)); },
       onError: function(message, problem) {
+        if (host.deviceKind === 'android' && /Allow screen capture on the phone/i.test(String(message)))
+          message = 'Allow screen capture on the phone, then start again';
         if (typeof StreamStartup !== 'undefined' && StreamStartup.active()) StreamStartup.finish();
         if (problem) say(tr('The chosen {0} cannot be streamed over WebRTC. Change it in Settings.').replace('{0}', tr(problem)));
         else say(tr(String(message)));
@@ -835,12 +837,13 @@ var WebRtcBridge = (function() {
       current = plan.values; notice = plan.notice;
     }
     session = null;
+    androidSession = host.deviceKind === 'android';
     var run = sessionFor(host, notice);
     enterStreamScreen();
     if (typeof StreamStartup !== 'undefined') {
       StreamStartup.begin(host, function() { run.stop(); });
       StreamStartup.external();
-      StreamStartup.stage(notice || 'Starting the game on the PC...');
+      StreamStartup.stage(notice || (androidSession ? 'Starting phone stream…' : 'Starting the game on the PC...'));
     }
     return run.start(host, appId, current);
   }
@@ -874,6 +877,7 @@ var WebRtcBridge = (function() {
     streamStatsVisible: function() { return !!session && session.statsVisible(); },
     streamStatsRecording: function() { return !!session && session.statsRecording(); },
     suspendWebRtcStream: function() { if (session) session.suspend(); },
+    androidSession: function() { return androidSession; },
     streamActive: function() { return !!session && session.active(); },
     discoverGateways: discoverGateways,
     cancelDiscovery: cancelDiscovery,

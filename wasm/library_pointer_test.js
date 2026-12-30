@@ -7,7 +7,7 @@ const {fixture} = require('./fixtures/console-library.cjs');
 const BOXES = {
   libraryPCsBtn: [0, 0, 100, 40], themeBtn: [110, 0, 100, 40], languageBtn: [220, 0, 100, 40], settingsBtn: [330, 0, 100, 40],
   libraryWake: [800, 100, 100, 40], libraryPlay: [910, 100, 100, 40], libraryFavorite: [1020, 100, 100, 40], libraryProfile: [1130, 100, 100, 40],
-  libraryAll: [0, 200, 100, 40], libraryFavorites: [110, 200, 100, 40], libraryRecent: [220, 200, 100, 40], libraryRefresh: [1100, 200, 100, 40]
+  libraryAll: [0, 200, 100, 40], libraryFavorites: [110, 200, 100, 40], libraryRecent: [220, 200, 100, 40], librarySearch: [330,200,90,40], libraryAZ: [430,200,90,40], libraryVisibility: [530,200,90,40], libraryRefresh: [1100, 200, 100, 40]
 };
 const rect = ([left, top, width, height]) => ({left, top, width, height, right: left + width, bottom: top + height});
 
@@ -48,7 +48,7 @@ async function setup(options = {}) {
     assert.deepStrictEqual(t.changes, ['nav']);
     t.focused.length = 0;
     t.lib.navMove('up');
-    assert.strictEqual(t.focused[t.focused.length - 1], 'libraryWake', 'up starts from Recent, the control that was clicked');
+    assert.strictEqual(t.focused[t.focused.length - 1], 'libraryPlay', 'up starts from Recent, the control that was clicked');
   }
   // OK presses the control that has the focus, not the one the arrows left earlier.
   {
@@ -97,11 +97,11 @@ async function setup(options = {}) {
     const t = await setup();
     t.lib.focusNav(0, 'libraryPCsBtn');
     t.lib.navMove('down');
-    assert.strictEqual(t.focused[t.focused.length - 1], 'libraryWake');
+    assert.strictEqual(t.focused[t.focused.length - 1], 'libraryPlay');
     t.lib.navMove('down');
     assert.strictEqual(t.focused[t.focused.length - 1], 'libraryRefresh');
     t.lib.navMove('left'); t.lib.navMove('left');
-    assert.strictEqual(t.focused[t.focused.length - 1], 'libraryFavorites');
+    assert.strictEqual(t.focused[t.focused.length - 1], 'libraryAZ');
     assert(t.changes.length <= 1, 'no view ping-pong: ' + t.changes.join(','));
   }
   // Without the listener API or a view check the library still starts and works.
