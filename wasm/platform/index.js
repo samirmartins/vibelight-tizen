@@ -63,29 +63,22 @@ function attachListeners() {
   $('#restoreDefaultsBtn').on('click', restoreDefaultsDialog);
   $('#quitRunningAppBtn').on('click', quitAppDialog);
   $('#bitrateSlider').on('input', saveBitrate);
-  $('#ipAddressFieldModeSwitch').on('click', saveIpAddressFieldMode);
+  Object.keys(SWITCH_PREFERENCES).forEach(key => {
+    const preference = SWITCH_PREFERENCES[key];
+    $(switchSelector(key)).on('click', preference.onClick || (() => saveSwitch(key)));
+  });
   $('#ipAddressTextInput').on('input', updateIpAddressInputValidationState);
-  $('#sortAppsListSwitch').on('click', saveSortAppsList);
   if (typeof WakeAndPlay !== 'undefined') {
     var wakePlayButton = document.getElementById('wakePlayPolicyBtn');
     WakeAndPlay.show(wakePlayButton, localStorage);
     $('#wakePlayPolicyBtn').on('click', function() { WakeAndPlay.cycle(wakePlayButton, localStorage); });
   }
-  $('#optimizeGamesSwitch').on('click', saveOptimizeGames);
   $('#removeAllHostsBtn').on('click', deleteAllHostsDialog);
   $('#removeAllProfilesBtn').on('click', deleteAllProfilesDialog);
-  $('#rumbleFeedbackSwitch').on('click', saveRumbleFeedback);
-  $('#mouseEmulationSwitch').on('click', saveMouseEmulation);
   $('#controllerMappingBtn').on('click', function() { ControllerMappingMenu.open(); });
   $('#jitterSlider').on('input', saveAudioJitter);
   // Material wraps range inputs; their clicks must stay inside the open popup.
   $('.videoBitrateMenu, .audioJitterMenu').on('click', event => event.stopPropagation());
-  $('#playHostAudioSwitch').on('click', savePlayHostAudio);
-  $('#hdrModeSwitch').on('click', saveHdrMode);
-  $('#fullRangeSwitch').on('click', saveFullRange);
-  $('#gameModeSwitch').on('click', saveGameMode);
-  $('#framePacingSwitch').on('click', saveFramePacing);
-  $('#disableWarningsSwitch').on('click', saveDisableWarnings);
   $('#diagnosticsReportBtn').on('click', SessionDiagnostics.show);
   $('#diagnosticsHistoryBtn').on('click', DiagnosticView.history);
   $('#languageSettingsBtn').on('click', function(){MenuI18n.openSettings();});
@@ -2562,43 +2555,67 @@ function standardBitratePresets() {
 
 
 
-function saveIpAddressFieldMode() {
-  setTimeout(() => {
-    const chosenIpAddressFieldMode = $('#ipAddressFieldModeSwitch').parent().hasClass('is-checked');
-    console.log('%c[index.js, saveIpAddressFieldMode]', 'color: gray;', 'Operation recorded; private details omitted.');
-    storeData('ipAddressFieldMode', chosenIpAddressFieldMode, null);
-  }, 100);
+// The storage key also names the Material control, except for frame pacing.
+// Keep the historical scalar conversions for TVs upgraded from older versions.
+const SWITCH_PREFERENCES = {
+  ipAddressFieldMode: {defaultOn: true, legacy: () => true, afterApply: handleIpAddressFieldMode},
+  sortAppsList: {defaultOn: false},
+  optimizeGames: {defaultOn: true},
+  rumbleFeedback: {defaultOn: true},
+  mouseEmulation: {defaultOn: false},
+  playHostAudio: {defaultOn: false},
+  hdrMode: {defaultOn: false, onClick: saveHdrMode},
+  fullRange: {defaultOn: false},
+  gameMode: {defaultOn: false, legacy: Boolean, onClick: saveGameMode, apply: applyGameModePreference},
+  framePacingExperimental: {id: 'framePacing', defaultOn: true, legacy: () => false},
+  disableWarnings: {defaultOn: false}
+};
+
+function switchSelector(key) {
+  return '#' + (SWITCH_PREFERENCES[key].id || key) + 'Switch';
 }
 
-function saveSortAppsList() {
-  setTimeout(() => {
-    const chosenSortAppsList = $('#sortAppsListSwitch').parent().hasClass('is-checked');
-    console.log('%c[index.js, saveSortAppsList]', 'color: green;', 'Saving sort apps list state: ' + chosenSortAppsList);
-    storeData('sortAppsList', chosenSortAppsList, null);
-  }, 100);
+function switchValue(preference, value) {
+  if (value == null) return preference.defaultOn;
+  if (typeof value === 'boolean') return value;
+  return preference.legacy ? preference.legacy(value) : value != false;
 }
 
-function saveOptimizeGames() {
-  setTimeout(() => {
-    const chosenOptimizeGames = $('#optimizeGamesSwitch').parent().hasClass('is-checked');
-    console.log('%c[index.js, saveOptimizeGames]', 'color: green;', 'Saving optimize games state: ' + chosenOptimizeGames);
-    storeData('optimizeGames', chosenOptimizeGames, null);
-  }, 100);
+function applySwitch(key, enabled) {
+  const preference = SWITCH_PREFERENCES[key];
+  if (preference.apply) {
+    preference.apply(enabled);
+    return;
+  }
+  const control = document.querySelector('#' + (preference.id || key) + 'Btn').MaterialSwitch;
+  if (enabled) control.on();
+  else control.off();
+  if (preference.afterApply) preference.afterApply();
 }
 
-function saveRumbleFeedback() {
-  setTimeout(() => {
-    const chosenRumbleFeedback = $('#rumbleFeedbackSwitch').parent().hasClass('is-checked');
-    console.log('%c[index.js, saveRumbleFeedback]', 'color: green;', 'Saving rumble feedback state: ' + chosenRumbleFeedback);
-    storeData('rumbleFeedback', chosenRumbleFeedback, null);
-  }, 100);
+function loadSwitches() {
+  Object.keys(SWITCH_PREFERENCES).forEach(key => {
+    getPreferenceData(key, previous => {
+      // Temporary defaults on a failed read must never trigger a write.
+      applySwitch(key, switchValue(SWITCH_PREFERENCES[key], previous[key]));
+    });
+  });
 }
 
-function saveMouseEmulation() {
+function restoreSwitches() {
+  Object.keys(SWITCH_PREFERENCES).forEach(key => {
+    const value = SWITCH_PREFERENCES[key].defaultOn;
+    applySwitch(key, value);
+    storeData(key, value, null);
+  });
+}
+
+function saveSwitch(key, afterChange) {
+  // Let Material finish updating the label before reading its checked state.
   setTimeout(() => {
-    const chosenMouseEmulation = $('#mouseEmulationSwitch').parent().hasClass('is-checked');
-    console.log('%c[index.js, saveMouseEmulation]', 'color: green;', 'Saving mouse emulation state: ' + chosenMouseEmulation);
-    storeData('mouseEmulation', chosenMouseEmulation, null);
+    const enabled = $(switchSelector(key)).parent().hasClass('is-checked');
+    storeData(key, enabled, null);
+    if (afterChange) afterChange(enabled);
   }, 100);
 }
 
@@ -2646,14 +2663,6 @@ function saveAudioJitter() {
   storeData('audioJitterDefaultRevision', AUDIO_JITTER_DEFAULT_REVISION, null);
 }
 
-function savePlayHostAudio() {
-  setTimeout(() => {
-    const chosenPlayHostAudio = $('#playHostAudioSwitch').parent().hasClass('is-checked');
-    console.log('%c[index.js, savePlayHostAudio]', 'color: gray;', 'Operation recorded; private details omitted.');
-    storeData('playHostAudio', chosenPlayHostAudio, null);
-  }, 100);
-}
-
 function saveVideoCodec() {
   var chosenVideoCodec = $(this).data('value');
   const selectedH264Codec = $('#h264').data('value');
@@ -2666,7 +2675,7 @@ function saveVideoCodec() {
     snackbarLog('HDR has been disabled due to unsupported H.264 codec.');
     // Turn off the HDR mode switch and save the state
     $('#hdrModeSwitch').parent().removeClass('is-checked');
-    updateHdrMode();
+    saveSwitch('hdrMode');
   } else { // Selecting other video codecs while HDR mode is disabled
     // Continue to select the SDR profile of other video codecs
     updateVideoCodec(this, chosenVideoCodec);
@@ -2705,46 +2714,13 @@ function saveHdrMode() {
     const chosenHevcCodec = $('#hevc').data('value');
     const chosenAv1Codec = $('#av1').data('value');
 
-    // Handle HDR mode switch based on the selected codec
-    if (selectedVideoCodec === chosenH264Codec) { // H.264
-      // H.264 does not support HDR profile, so stay on H.264 codec
-      snackbarLog('H.264 codec does not support the HDR profile.');
-      // Turn off the HDR mode switch and save the state
+    if (selectedVideoCodec === chosenH264Codec ||
+        (selectedVideoCodec !== chosenHevcCodec && selectedVideoCodec !== chosenAv1Codec)) {
+      snackbarLog(selectedVideoCodec === chosenH264Codec ?
+        'H.264 codec does not support the HDR profile.' : 'Selected codec does not support the HDR profile.');
       $('#hdrModeSwitch').parent().removeClass('is-checked');
-      updateHdrMode();
-    } else if (selectedVideoCodec === chosenHevcCodec) { // HEVC
-      // Select the HDR profile of the HEVC codec (HEVC Main10)
-      // Toggle the HDR mode switch and save the state
-      updateHdrMode();
-    } else if (selectedVideoCodec === chosenAv1Codec) { // AV1
-      // Select the HDR profile of the AV1 codec (AV1 Main10)
-      // Toggle the HDR mode switch and save the state
-      updateHdrMode();
-    } else { // Undefined
-      // Unknown codec format does not support HDR profile
-      snackbarLog('Selected codec does not support the HDR profile.');
-      // Turn off the HDR mode switch and save the state
-      $('#hdrModeSwitch').parent().removeClass('is-checked');
-      updateHdrMode();
     }
-  }, 100);
-}
-
-function updateHdrMode() {
-  setTimeout(() => {
-    const chosenHdrMode = $('#hdrModeSwitch').parent().hasClass('is-checked');
-    console.log('%c[index.js, updateHdrMode]', 'color: green;', 'Saving HDR mode state: ' + chosenHdrMode);
-    storeData('hdrMode', chosenHdrMode, null);
-
-    // Update the bitrate value based on the selected HDR state
-  }, 100);
-}
-
-function saveFullRange() {
-  setTimeout(() => {
-    const chosenFullRange = $('#fullRangeSwitch').parent().hasClass('is-checked');
-    console.log('%c[index.js, saveFullRange]', 'color: green;', 'Saving full range state: ' + chosenFullRange);
-    storeData('fullRange', chosenFullRange, null);
+    saveSwitch('hdrMode');
   }, 100);
 }
 
@@ -2765,11 +2741,7 @@ function saveGameMode() {
     applyGameModePreference(false);
     return;
   }
-  setTimeout(() => {
-    const chosenGameMode = $('#gameModeSwitch').parent().hasClass('is-checked');
-    console.log('%c[index.js, saveGameMode]', 'color: green;', 'Saving game mode state: ' + chosenGameMode);
-    storeData('gameMode', chosenGameMode, null);
-
+  saveSwitch('gameMode', chosenGameMode => {
     // Warning for Tizen 9.0 and newer when enabling game mode
     if (parseFloat(platformVer) >= 9.0 && chosenGameMode) {
       // Show the Warning dialog and push the view
@@ -2784,25 +2756,7 @@ function saveGameMode() {
       // Show a warning message when disabling game mode
       snackbarLogLong('Warning: Disabling game mode may increase latency and affect your game streaming performance!');
     }
-  }, 100);
-}
-
-function saveFramePacing() {
-  setTimeout(() => {
-    storeData('framePacingExperimental',
-      $('#framePacingSwitch').parent().hasClass('is-checked'), null);
-  }, 100);
-}
-
-
-
-
-function saveDisableWarnings() {
-  setTimeout(() => {
-    const chosenDisableWarnings = $('#disableWarningsSwitch').parent().hasClass('is-checked');
-    console.log('%c[index.js, saveDisableWarnings]', 'color: green;', 'Saving disable warnings state: ' + chosenDisableWarnings);
-    storeData('disableWarnings', chosenDisableWarnings, null);
-  }, 100);
+  });
 }
 
 // Reset all settings to their default state and save the value data
@@ -2823,34 +2777,9 @@ function restoreDefaultsSettingsValues() {
   $('#bitrateSlider')[0].MaterialSlider.change(defaultBitrate);
   storeData('bitrate', defaultBitrate, null);
 
-  const defaultIpAddressFieldMode = true;
-  document.querySelector('#ipAddressFieldModeBtn').MaterialSwitch.on();
-  storeData('ipAddressFieldMode', defaultIpAddressFieldMode, null);
-  handleIpAddressFieldMode();
-
-  const defaultSortAppsList = false;
-  document.querySelector('#sortAppsListBtn').MaterialSwitch.off();
-  storeData('sortAppsList', defaultSortAppsList, null);
-
+  restoreSwitches();
   if (typeof WakeAndPlay !== 'undefined') WakeAndPlay.reset(document.getElementById('wakePlayPolicyBtn'), localStorage);
   if (typeof VibeLightThemes !== 'undefined') VibeLightThemes.reset();
-
-  // Matches DEFAULT_SOPS in moonlight-android: let the host pick game settings
-  // that suit the stream.
-  const defaultOptimizeGames = true;
-  document.querySelector('#optimizeGamesBtn').MaterialSwitch.on();
-  storeData('optimizeGames', defaultOptimizeGames, null);
-
-  // Default ON for new preferences and explicit resets; preserve saved choices.
-  const defaultRumbleFeedback = true;
-  document.querySelector('#rumbleFeedbackBtn').MaterialSwitch.on();
-  storeData('rumbleFeedback', defaultRumbleFeedback, null);
-
-  // Conservative default: Start keeps its normal controller meaning unless the
-  // user explicitly enables the long-press mouse mode.
-  const defaultMouseEmulation = false;
-  document.querySelector('#mouseEmulationBtn').MaterialSwitch.off();
-  storeData('mouseEmulation', defaultMouseEmulation, null);
 
   const defaultAudioConfig = 'Stereo';
   $('#selectAudio').text('Stereo').data('value', defaultAudioConfig);
@@ -2865,35 +2794,9 @@ function restoreDefaultsSettingsValues() {
   storeData('audioJitterMs', defaultAudioJitterMs, null);
   storeData('audioJitterDefaultRevision', AUDIO_JITTER_DEFAULT_REVISION, null);
 
-  const defaultPlayHostAudio = false;
-  document.querySelector('#playHostAudioBtn').MaterialSwitch.off();
-  storeData('playHostAudio', defaultPlayHostAudio, null);
-
   const defaultVideoCodec = 'H264';
   $('#selectCodec').text('H.264').data('value', defaultVideoCodec);
   storeData('videoCodec', defaultVideoCodec, null);
-
-  const defaultHdrMode = false;
-  document.querySelector('#hdrModeBtn').MaterialSwitch.off();
-  storeData('hdrMode', defaultHdrMode, null);
-
-  const defaultFullRange = false;
-  document.querySelector('#fullRangeBtn').MaterialSwitch.off();
-  storeData('fullRange', defaultFullRange, null);
-
-  // EMSS ultra low latency can freeze playback on some models. Default to off.
-  const defaultGameMode = false;
-  applyGameModePreference(defaultGameMode);
-  storeData('gameMode', defaultGameMode, null);
-  document.querySelector('#framePacingBtn').MaterialSwitch.on();
-  storeData('framePacingExperimental', true, null);
-
-  const defaultDisableWarnings = false;
-  document.querySelector('#disableWarningsBtn').MaterialSwitch.off();
-  storeData('disableWarnings', defaultDisableWarnings, null);
-
-  const defaultPerformanceStats = false;
-
 }
 
 function initSamsungKeys() {
@@ -3008,60 +2911,7 @@ function loadUserDataCb() {
   });
 
 
-  console.log('%c[index.js, loadUserDataCb]', 'color: green;', 'Load stored ipAddressFieldMode preferences.');
-  getPreferenceData('ipAddressFieldMode', function(previousValue) {
-    if (previousValue.ipAddressFieldMode === false) {
-      document.querySelector('#ipAddressFieldModeBtn').MaterialSwitch.off();
-    } else {
-      document.querySelector('#ipAddressFieldModeBtn').MaterialSwitch.on();
-    }
-    // Handle the IP address field visibility based on switch state
-    handleIpAddressFieldMode();
-  });
-
-  console.log('%c[index.js, loadUserDataCb]', 'color: green;', 'Load stored sortAppsList preferences.');
-  getPreferenceData('sortAppsList', function(previousValue) {
-    if (previousValue.sortAppsList == null) {
-      document.querySelector('#sortAppsListBtn').MaterialSwitch.off(); // Set the default state
-    } else if (previousValue.sortAppsList == false) {
-      document.querySelector('#sortAppsListBtn').MaterialSwitch.off();
-    } else {
-      document.querySelector('#sortAppsListBtn').MaterialSwitch.on();
-    }
-  });
-
-  console.log('%c[index.js, loadUserDataCb]', 'color: green;', 'Load stored optimizeGames preferences.');
-  getPreferenceData('optimizeGames', function(previousValue) {
-    if (previousValue.optimizeGames == null) {
-      document.querySelector('#optimizeGamesBtn').MaterialSwitch.on(); // Set the default state
-    } else if (previousValue.optimizeGames == false) {
-      document.querySelector('#optimizeGamesBtn').MaterialSwitch.off();
-    } else {
-      document.querySelector('#optimizeGamesBtn').MaterialSwitch.on();
-    }
-  });
-
-  console.log('%c[index.js, loadUserDataCb]', 'color: green;', 'Load stored rumbleFeedback preferences.');
-  getPreferenceData('rumbleFeedback', function(previousValue) {
-    if (previousValue.rumbleFeedback == null) {
-      document.querySelector('#rumbleFeedbackBtn').MaterialSwitch.on(); // Set the default state
-    } else if (previousValue.rumbleFeedback == false) {
-      document.querySelector('#rumbleFeedbackBtn').MaterialSwitch.off();
-    } else {
-      document.querySelector('#rumbleFeedbackBtn').MaterialSwitch.on();
-    }
-  });
-
-  console.log('%c[index.js, loadUserDataCb]', 'color: green;', 'Load stored mouseEmulation preferences.');
-  getPreferenceData('mouseEmulation', function(previousValue) {
-    if (previousValue.mouseEmulation == null) {
-      document.querySelector('#mouseEmulationBtn').MaterialSwitch.off(); // Set the default state
-    } else if (previousValue.mouseEmulation == false) {
-      document.querySelector('#mouseEmulationBtn').MaterialSwitch.off();
-    } else {
-      document.querySelector('#mouseEmulationBtn').MaterialSwitch.on();
-    }
-  });
+  loadSwitches();
 
   console.log('%c[index.js, loadUserDataCb]', 'color: green;', 'Load stored audioConfig preferences.');
   getPreferenceData('audioConfig', function(previousValue) {
@@ -3095,17 +2945,6 @@ function loadUserDataCb() {
     });
   });
 
-  console.log('%c[index.js, loadUserDataCb]', 'color: green;', 'Load stored playHostAudio preferences.');
-  getPreferenceData('playHostAudio', function(previousValue) {
-    if (previousValue.playHostAudio == null) {
-      document.querySelector('#playHostAudioBtn').MaterialSwitch.off(); // Set the default state
-    } else if (previousValue.playHostAudio == false) {
-      document.querySelector('#playHostAudioBtn').MaterialSwitch.off();
-    } else {
-      document.querySelector('#playHostAudioBtn').MaterialSwitch.on();
-    }
-  });
-
   console.log('%c[index.js, loadUserDataCb]', 'color: green;', 'Load stored videoCodec preferences.');
   getPreferenceData('videoCodec', function(previousValue) {
     if (previousValue.videoCodec != null) {
@@ -3117,53 +2956,6 @@ function loadUserDataCb() {
       });
     }
   });
-
-  console.log('%c[index.js, loadUserDataCb]', 'color: green;', 'Load stored hdrMode preferences.');
-  getPreferenceData('hdrMode', function(previousValue) {
-    if (previousValue.hdrMode == null) {
-      document.querySelector('#hdrModeBtn').MaterialSwitch.off(); // Set the default state
-    } else if (previousValue.hdrMode == false) {
-      document.querySelector('#hdrModeBtn').MaterialSwitch.off();
-    } else {
-      document.querySelector('#hdrModeBtn').MaterialSwitch.on();
-    }
-  });
-
-  console.log('%c[index.js, loadUserDataCb]', 'color: green;', 'Load stored fullRange preferences.');
-  getPreferenceData('fullRange', function(previousValue) {
-    if (previousValue.fullRange == null) {
-      document.querySelector('#fullRangeBtn').MaterialSwitch.off(); // Set the default state
-    } else if (previousValue.fullRange == false) {
-      document.querySelector('#fullRangeBtn').MaterialSwitch.off();
-    } else {
-      document.querySelector('#fullRangeBtn').MaterialSwitch.on();
-    }
-  });
-
-  console.log('%c[index.js, loadUserDataCb]', 'color: green;', 'Load stored gameMode preferences.');
-  getPreferenceData('gameMode', function(previousValue) {
-    applyGameModePreference(previousValue.gameMode);
-  });
-
-
-  getPreferenceData('framePacingExperimental', function(previousValue) {
-    const control = document.querySelector('#framePacingBtn').MaterialSwitch;
-    // Keep the existing storage key and explicit saved choices across updates.
-    if (previousValue.framePacingExperimental == null || previousValue.framePacingExperimental === true) control.on();
-    else control.off();
-  });
-
-  console.log('%c[index.js, loadUserDataCb]', 'color: green;', 'Load stored disableWarnings preferences.');
-  getPreferenceData('disableWarnings', function(previousValue) {
-    if (previousValue.disableWarnings == null) {
-      document.querySelector('#disableWarningsBtn').MaterialSwitch.off(); // Set the default state
-    } else if (previousValue.disableWarnings == false) {
-      document.querySelector('#disableWarningsBtn').MaterialSwitch.off();
-    } else {
-      document.querySelector('#disableWarningsBtn').MaterialSwitch.on();
-    }
-  });
-
 
   // Legacy statistics preferences never authorize collection in a new game.
 

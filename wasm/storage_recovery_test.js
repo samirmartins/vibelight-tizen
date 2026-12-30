@@ -10,6 +10,46 @@ function make(mode) {
  c.fixtureDb=db;if(mode!=='open')vm.runInContext('db = fixtureDb',c);
  return {c,requests,writes,tx:()=>tx};
 }
+// Only an unversioned 50 ms default is migrated. An explicit 50 ms choice survives.
+for(const [revision,jitter,expected] of [[null,null,'100'],[null,'50','100'],[2,'50','50'],[2,'80','80'],
+ ['error','50','100'],[2,'error','100']]) {
+ const values={audioJitterDefaultRevision:revision,audioJitterMs:jitter},writes=[],slider=[];
+ const app=loadIndexApp({
+  getData(key,cb){
+   if(!Object.hasOwn(values,key))return;
+   const value=values[key];
+   cb(value==='error'?{status:'error'}:value===null?{status:'missing'}:{status:'ok',value});
+  },
+  storeData:(key,value)=>writes.push([key,value]),
+  $:selector=>selector==='#jitterSlider'?[{MaterialSlider:{change:v=>slider.push(v)}}]:{html(){}}
+ });
+ app.loadUserDataCb();
+ assert.deepStrictEqual(slider,[expected]);
+ const updates=[];
+ if(revision!=='error'&&jitter!=='error'){
+  if(jitter!==expected)updates.push(['audioJitterMs',expected]);
+  updates.push(['audioJitterDefaultRevision',2]);
+ }
+ assert.deepStrictEqual(writes,updates);
+}
+for(const mode of ['abort','invalid','missing']) {
+ const f=make('ok'),key='framePacingExperimental',reads=[],writes=[];
+ f.c.getPreferenceData(key,(_,result)=>reads.push(result));
+ const request=f.requests[0];
+ if(mode==='abort')f.tx().onabort({});
+ else{request.result=mode==='invalid'?'{}':undefined;request.onsuccess();f.tx().oncomplete();}
+ assert.strictEqual(reads[0].status,mode==='missing'?'missing':'error');
+ if(mode!=='missing'){
+  assert.strictEqual(reads[0].code,mode==='invalid'?'shape':'read');
+  f.c.storeData(key,true,result=>writes.push(result));
+  assert.strictEqual(writes[0].code,'read-pending');
+  assert.strictEqual(f.writes.length,0);
+  f.c.getPreferenceData(key,previous=>assert.strictEqual(previous[key],false));
+  f.requests[1].result='false';f.requests[1].onsuccess();f.tx().oncomplete();
+ }
+ f.c.storeData(key,false,()=>{});
+ assert.deepStrictEqual(f.writes,[{key,value:'false'}],'missing or successfully retried reads allow explicit changes');
+}
 for(const mode of ['throw','error','abort','parse','missing','ok','duplicate','open']) {
  const f=make(mode),results=[];
  assert.doesNotThrow(()=>f.c.getData('cert',r=>results.push(r)));
