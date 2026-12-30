@@ -59,9 +59,7 @@ echo 'Running build-tools/build-docs.cjs --check'
 timeout --kill-after=5s "$((60 * scale))s" node build-tools/build-docs.cjs --check
 echo 'Running WebRTC behavioral tests (acceptance backends reported separately)'
 bash build-tools/run-webrtc-tests.sh
-echo 'Running unsigned release and gateway packaging contract tests'
-bash android-host/release-build-test.sh
-bash android-host/license-assets-test.sh
+echo 'Running gateway packaging contract tests'
 python3 -B webrtc-gateway/tests/test_build_recipes.py
 python3 -B webrtc-gateway/tests/test_appimage_build.py
 echo 'Core behavioral, scope-contract, packaging contract and documentation tests passed for configured backends; hardware and signed builds are separate.'

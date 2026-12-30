@@ -68,13 +68,11 @@ dir.stamp
 *.insyncdl.*
 .~*
 
-android-host/.gradle/
-android-host/app/build/
 .gradle-cache/
 dist/
 .win-build/
-android-host/core/.gradle/
-android-host/core/build/
+build-tools/webrtc-fixture/.gradle/
+build-tools/webrtc-fixture/build/
 *.apk
 *.AppImage
 

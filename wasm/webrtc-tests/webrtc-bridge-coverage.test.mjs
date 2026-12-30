@@ -106,7 +106,7 @@ test('WebRtcBridge covers probeForAddHost, decorateHostCard, onWasmHostRemoved, 
     NativeWebSocket: {
       NativeWebSocketNetwork: class {
         request() {
-          if (probeOk) return Promise.resolve({ fingerprint: 'a'.repeat(64), deviceKind: 'android', name: 'Pixel' });
+          if (probeOk) return Promise.resolve({ fingerprint: 'a'.repeat(64), deviceKind: 'pc', name: 'Pixel' });
           return Promise.reject(new Error('refused'));
         }
         close() {}
@@ -114,7 +114,7 @@ test('WebRtcBridge covers probeForAddHost, decorateHostCard, onWasmHostRemoved, 
     }
   };
   const found = await bridge.probeForAddHost('192.168.1.20', 8000);
-  assert.equal(found.deviceKind, 'android');
+  assert.equal(found.deviceKind, 'pc');
   assert.equal(found.name, 'Pixel');
   probeOk = false;
   assert.equal(await bridge.probeForAddHost('192.168.1.20', 8000), null);
@@ -176,13 +176,13 @@ test('WebRtcBridge covers probeForAddHost, decorateHostCard, onWasmHostRemoved, 
   const origHostCreate = context.WebRtcHost.create;
   context.WebRtcHost.create = () => ({
     dualId: 'dual-rtc',
-    hostname: 'Phone',
+    hostname: 'PC',
     address: '192.168.1.30',
     appIdFor: id => (id === 10 ? 'app.game' : null),
     gateway: () => ({ ready: gwReady })
   });
 
-  const rtcCard = { id: 'dual-rtc', hostname: 'Phone', webrtc: { fingerprint: 'c'.repeat(64), address: '192.168.1.30', port: 8000 } };
+  const rtcCard = { id: 'dual-rtc', hostname: 'PC', webrtc: { fingerprint: 'c'.repeat(64), address: '192.168.1.30', port: 8000 } };
   assert.equal(await bridge.openWebRtcLibrary(rtcCard), true);
   // Second open hits hostsByFingerprint cache
   assert.equal(await bridge.openWebRtcLibrary(rtcCard), true);

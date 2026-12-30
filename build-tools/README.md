@@ -51,12 +51,13 @@ full local interoperability use the existing Docker images and isolated test
 source:
 
 ```bash
-android-host/core/test.sh test
-android-host/core/tv-tests.sh
-android-host/core/gateway-acceptance.sh
+docker build -t vibelight-webrtc-fixture:local build-tools/webrtc-fixture
+build-tools/webrtc-fixture/test.sh test
+build-tools/webrtc-fixture/tv-tests.sh
+build-tools/webrtc-fixture/gateway-acceptance.sh <gateway-build-dir>
 ```
 
-The TV harness requires the Android backend and reports the separate PC gateway
+The TV harness requires the JVM fixture and reports the separate PC gateway
 tests as unavailable unless a gateway is configured. The PC gateway acceptance
 uses its built-in test media, not a real user's host or credentials. A missing
 required backend or an unknown skip is a failure. CI does not sign or publish

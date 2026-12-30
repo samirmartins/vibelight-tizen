@@ -1,5 +1,5 @@
 // Starting and ending a stream with a WebRTC host (platform/webrtc-session.js): the TV's own stream settings become the
-// engine's request, the engine's SessionController runs the conversation with the real phone-side host, and everything is
+// engine's request, the engine's SessionController runs the conversation with the real fixture, and everything is
 // released at the end. The video itself needs a screen; its negotiation is checked with the TV's own verifier.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +7,7 @@ import {fixture} from '../fixtures/console-library.cjs';
 import {loadTv,MemoryStorage} from './helpers/tv-env.mjs';
 import {harnessAvailable,startHarness} from './helpers/harness.mjs';
 
-const skip=!harnessAvailable&&'needs the android-host/core harness';
+const skip=!harnessAvailable&&'needs the build-tools/webrtc-fixture harness';
 const SCRIPTS=['platform/dual-host-store.js','platform/webrtc-pairing.js','platform/webrtc-host.js','platform/webrtc-session.js'];
 const until=async(check,what,ms=8000)=>{const end=Date.now()+ms;while(Date.now()<end){if(check())return;await new Promise(r=>setTimeout(r,10));}assert.fail('timed out waiting for '+what);};
 const UI={resolution:'1920:1080',frameRate:'60',bitrate:20,codec:'HEVC',hdr:false,audio:'Stereo'};
@@ -62,7 +62,7 @@ async function connected(host){
 
 function answerOffer(gateway){const media={prepare(){},close(){this.closed=true;},candidate:async()=>{},async offer(message){await gateway.send({version:1,type:'answer',sessionId:message.sessionId,sdp:'v=0\r\n'});media.onReady();}};return media;}
 
-test('ten Android sessions return to an authenticated Library without manual refresh',{skip},async()=>{
+test('ten PC sessions return to an authenticated Library without manual refresh',{skip},async()=>{
   const host=await startHarness();
   try{
     const {context,rt,h,video}=await connected(host);
@@ -88,10 +88,10 @@ test('ten Android sessions return to an authenticated Library without manual ref
         const retry=[...f.timers].find(([,timer])=>timer.ms===4000);
         assert(retry,'detect the late disconnect');
         f.timers.delete(retry[0]);retry[1].fn();
-        await until(()=>h.online&&/Phone connected · 2 apps/.test(f.node('libraryStatus').textContent),'automatic recovery');
+        await until(()=>h.online&&/PC online · 2 games/.test(f.node('libraryStatus').textContent),'automatic recovery');
       }
       assert(h.online&&h.gateway().ready,'authenticated after cycle '+cycle);
-      assert.match(f.node('libraryStatus').textContent,/Phone connected · 2 apps/);
+      assert.match(f.node('libraryStatus').textContent,/PC online · 2 games/);
     }
     library.hide();assert.equal(await host.settle(0),0);
   }finally{await host.stop();}
@@ -131,7 +131,7 @@ test('a host that cannot serve the request reports it, and the TV ends the attem
     const e=await connected(host),errors=[],states=[];
     const session=e.context.WebRtcSession.create({runtime:e.rt,video:e.video,storage:e.context.localStorage,onState:s=>states.push(s),onError:m=>errors.push(m),
       mediaFactory:()=>({prepare(){},close(){},candidate:async()=>{},offer:async()=>{}})});
-    // 4K is not something the phone-side host offers (the settings are valid for the engine, refused by the host).
+    // 4K is not something the fixture offers (the settings are valid for the engine, refused by the host).
     await session.start(e.h,'1',{...UI,resolution:'3840:2160',bitrate:80});
     await until(()=>errors.length>0,'the host\'s refusal');
     assert.match(errors[0],/resolution/i);await until(()=>!session.active(),'the end of the attempt');
@@ -190,11 +190,11 @@ test('the live TV session attaches pointer input, uses the common overlay and re
   const session=context.WebRtcSession.create({runtime,video,storage:context.localStorage,document:doc,onEnded:()=>{ended++;},onNotice:message=>notices.push(message),
     mediaFactory:()=>({prepare(){},close(){},candidate:async()=>{},async offer(){this.onReady();}})});
   assert.equal((await session.start(host,'1',UI)).status,'started');
-  listener({type:'session-status',state:'starting',sessionId:1,message:'Android Screen: H.264 requested'});
-  listener({type:'session-status',state:'starting-webrtc',sessionId:1,message:'Android Screen: H.264 requested'});
+  listener({type:'session-status',state:'starting',sessionId:1,message:'Desktop: H.264 requested'});
+  listener({type:'session-status',state:'starting-webrtc',sessionId:1,message:'Desktop: H.264 requested'});
   listener({type:'offer',sessionId:1,sdp:'fake'});listener({type:'session-status',state:'streaming',sessionId:1});
   await until(()=>video.hidden===false,'streaming');
-  assert.deepEqual(notices,['Android Screen: H.264 requested']);
+  assert.deepEqual(notices,['Desktop: H.264 requested']);
   assert.equal(attached,1);assert.equal(sampling,0,'stats off creates no sampler');
   assert.equal(session.pending(),false);
   listener({type:'connection-status',state:'poor'});
@@ -219,43 +219,4 @@ test('the live TV session attaches pointer input, uses the common overlay and re
   await until(()=>video.hidden===false,'streaming without warnings');
   listener({type:'connection-status',state:'poor'});assert.equal(warning.style.display,'none');
   session.suspend();
-});
-
-test('Android capabilities reject out-of-profile quality settings and disclose the explicit compatible route',()=>{
-  const {context}=loadTv({scripts:SCRIPTS}),S=context.WebRtcSession,defaults=context.VibeLightWebRtc.Preferences.defaults;
-  const caps={videoModes:[{width:1920,height:1080,fps:60,codecs:['h264']}],codecs:['h264'],hdr:false,audioChannels:[2],
-    bitrateRangeKbps:{min:500,max:40000},fullRange:false,optimizeGames:false,playHostAudio:false};
-  const current={...UI,rumble:true,fullRange:true,optimizeGames:true,playHostAudio:true};
-  const plan=S.androidPlan(current,caps,defaults);
-  assert.equal(plan.problem,null);assert.equal(plan.values.codec,'H264');assert.equal(plan.values.bitrate,20);
-  assert.equal(plan.values.fullRange,false);assert.equal(plan.values.optimizeGames,false);assert.equal(plan.values.playHostAudio,false);
-  assert.equal(plan.values.rumble,true);assert.equal(current.codec,'HEVC');assert.equal(current.fullRange,true);
-  assert.match(plan.notice,/H\.264/);assert.match(plan.notice,/full range/i);assert.match(plan.notice,/host audio/i);
-  assert.match(S.androidPlan({...current,bitrate:41},caps,defaults).problem,/40 Mbps/);
-  assert.match(S.androidPlan({...current,resolution:'3840:2160'},caps,defaults).problem,/resolution/i);
-  assert.match(S.androidPlan({...current,audio:'51Surround'},caps,defaults).problem,/stereo/i);
-  assert.match(S.androidPlan({...current,hdr:true},caps,defaults).problem,/HDR/);
-  assert.match(S.androidPlan({...current,codec:'AV1'},caps,defaults).problem,/codec/i);
-});
-
-test('only a capable Android host receives the capture bounds flag',()=>{
-  const {context}=loadTv({scripts:SCRIPTS}),rt=context.VibeLightWebRtc;
-  for(const [kind,cap,expected] of [['pc',true,undefined],['android',undefined,undefined],['android',true,true]]){
-    const settings=context.WebRtcSession.settingsFrom(UI,rt.Preferences.defaults,kind,{captureBounds:cap});
-    assert.equal(rt.Preferences.streamRequest('7',settings).video.captureBounds,expected);
-  }
-});
-
-test('one-session Android proposals must satisfy both endpoints without editing the profile',()=>{
-  const {context}=loadTv({scripts:SCRIPTS}),S=context.WebRtcSession,prefs=context.VibeLightWebRtc.Preferences;
-  const current=Object.freeze({...UI,frameRate:'120',audio:'51Surround',hdr:true,bitrate:80});
-  const caps={videoModes:[{width:1920,height:1080,fps:30},{width:1920,height:1080,fps:60}],codecs:['h264'],
-    hdr:false,audioChannels:[2],bitrateRangeKbps:{min:1000,max:40000}};
-  const result=S.androidAlternative(current,caps,prefs);
-  assert.equal(result.frameRate,'60');assert.equal(result.codec,'H264');assert.equal(result.bitrate,40);
-  assert.equal(result.audio,'Stereo');assert.equal(result.hdr,false);
-  assert.equal(S.problemWith(result,prefs),null);
-  assert.equal(S.androidPlan(result,caps,prefs.defaults).problem,null);
-  assert.equal(S.androidAlternative(current,{...caps,videoModes:[]},prefs),null);
-  assert.equal(S.androidAlternative(current,{...caps,codecs:['other']},prefs),null);
 });

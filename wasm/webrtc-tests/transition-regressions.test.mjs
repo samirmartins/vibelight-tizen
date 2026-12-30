@@ -141,10 +141,11 @@ test('gateway restart rejects pending catalog, clears session, and reconnect req
 test('a gateway found by the scan is named by its own greeting, not by its address',async()=>{
   const f=transport(),scanner=new NativeGatewayDiscovery(f.create,f.clock);
   const search=scanner.request('discover',{ip:'192.168.50.9',mask:'255.255.255.252',port:8000,nonce:'0'.repeat(32)},3000);await flush();
-  for(const s of f.sockets)s.url.includes('192.168.50.10:')?s.hello(fingerprint,{deviceKind:'android',name:'Pixel 8'}):s.onerror();
+  for(const s of f.sockets)s.url.includes('192.168.50.10:')?s.hello(fingerprint,{deviceKind:'pc',name:'Test PC'}):s.onerror();
   const found=await search;
-  assert.deepEqual(found.hosts,[{host:'192.168.50.10',port:8000,name:'Pixel 8',deviceKind:'android',fingerprint}]);
+  assert.deepEqual(found.hosts,[{host:'192.168.50.10',port:8000,name:'Test PC',deviceKind:'pc',fingerprint}]);
 });
+
 
 test('integrated discovery cancellation closes all native probes and late callbacks cannot affect the next search',async()=>{
   const f=transport(),scanner=new NativeGatewayDiscovery(f.create,f.clock),states=[];let allowed=true;

@@ -1,5 +1,5 @@
-// The phone-side host of android-host/core (HarnessMain.kt) as a process the TV's tests drive: real sockets, the real protocol.
-// Only available where Java and the harness exist (the android-host/core test image); tests skip themselves elsewhere.
+// The fixture of build-tools/webrtc-fixture (HarnessMain.kt) as a process the TV's tests drive: real sockets, the real protocol.
+// Only available where Java and the harness exist (the build-tools/webrtc-fixture test image); tests skip themselves elsewhere.
 import {spawn} from 'node:child_process';
 
 export const harnessAvailable=!!process.env.VL_HARNESS;

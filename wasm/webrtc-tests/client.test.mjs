@@ -309,7 +309,7 @@ test('a PC check can limit only the time to reach the gateway (WASM 4.0.8: 3 s)'
   assert.equal('reachMs' in plain.calls[0].payload,false,'an ordinary connect has no reach limit');
 });
 
-test('only negotiated Android offers accept capture ranges within the selected mode',async()=>{
+test('only explicitly negotiated offers accept capture ranges within the selected mode',async()=>{
   const ranged=offer.sdp.replace('1920:1920','480:1920').replace('1080:1080','864:1080');
   const attempt=async(sdp,enabled)=>{
     const {result}=media();

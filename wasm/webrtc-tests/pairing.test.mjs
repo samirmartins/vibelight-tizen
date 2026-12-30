@@ -77,10 +77,10 @@ test('missing secure randomness is reported before any pairing request is sent',
   assert.equal(f.states.at(-1).code,'tv-randomness-unavailable');assert.equal(f.network.calls.some(call=>call.type==='send'),false);
 });
 test('what the probe learned about the host (kind and name) rides with the certificate to the comparison',async()=>{
-  const f=fixture();f.network.request=(type,payload)=>{f.network.calls.push({type,payload});return Promise.resolve(type==='probe'?{fingerprint,deviceKind:'android',name:'Pixel 8'}:{});};
+  const f=fixture();f.network.request=(type,payload)=>{f.network.calls.push({type,payload});return Promise.resolve(type==='probe'?{fingerprint,deviceKind:'pc',name:'Test PC'}:{});};
   const candidate=await f.controller.probe('gateway.test');
-  assert.equal(candidate.deviceKind,'android');assert.equal(candidate.name,'Pixel 8');assert.equal(candidate.fingerprint,fingerprint);
-  assert.equal(f.states.at(-1).state,'compare-certificate');assert.equal(f.states.at(-1).deviceKind,'android');assert.equal(f.states.at(-1).name,'Pixel 8');
+  assert.equal(candidate.deviceKind,'pc');assert.equal(candidate.name,'Test PC');assert.equal(candidate.fingerprint,fingerprint);
+  assert.equal(f.states.at(-1).state,'compare-certificate');assert.equal(f.states.at(-1).deviceKind,'pc');assert.equal(f.states.at(-1).name,'Test PC');
   const bare=fixture();const plain=await bare.controller.probe('gateway.test');
   assert.equal(plain.deviceKind,'pc');assert.equal(plain.name,null);
 });

@@ -1,13 +1,13 @@
 // The TV's own code against the PC gateway itself (the C++ program, on Linux, with its built-in test media source), not a
 // stand-in: the greeting, pairing with the gateway's real approval window, the games list and the media offer that the TV
-// checks. Run by android-host/core/gateway-acceptance.sh, which starts the gateway and clicks the approval.
+// checks. Run by build-tools/webrtc-fixture/gateway-acceptance.sh, which starts the gateway and clicks the approval.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadTv} from './helpers/tv-env.mjs';
 import {FakeDocument,pairingPage} from './helpers/fake-dom.mjs';
 
 const port=Number(process.env.VL_GATEWAY_PORT||0);
-const skip=!port&&'needs a running gateway (android-host/core/gateway-acceptance.sh)';
+const skip=!port&&'needs a running gateway (build-tools/webrtc-fixture/gateway-acceptance.sh)';
 const SCRIPTS=['platform/dual-host-store.js','platform/webrtc-pairing.js','platform/webrtc-host.js'];
 const until=async(check,what,ms=15000)=>{const end=Date.now()+ms;while(Date.now()<end){if(check())return;await new Promise(r=>setTimeout(r,20));}assert.fail('timed out waiting for '+what);};
 

@@ -1,11 +1,11 @@
 // A paired WebRTC host seen the way the Library sees any PC (platform/webrtc-host.js): numeric ids that stay the same,
-// a connection, a games list, covers. Against the real phone-side host.
+// a connection, a games list, covers. Against the real fixture.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadTv,MemoryStorage} from './helpers/tv-env.mjs';
 import {harnessAvailable,startHarness} from './helpers/harness.mjs';
 
-const skip=!harnessAvailable&&'needs the android-host/core harness';
+const skip=!harnessAvailable&&'needs the build-tools/webrtc-fixture harness';
 const SCRIPTS=['platform/dual-host-store.js','platform/webrtc-pairing.js','platform/webrtc-host.js'];
 
 async function pairedEnv(host,storage=new MemoryStorage()){
@@ -28,7 +28,7 @@ test('app ids are small positive numbers the Library can hold, different per app
     const list=await first.getAppListWithCacheFlush();
     assert.equal(list.length,2);
     for(const app of list){assert.ok(Number.isInteger(app.id)&&app.id>0&&app.id<=0xffffffff,String(app.id));assert.equal(typeof app.title,'string');}
-    assert.notEqual(list[0].id,list[1].id);assert.deepEqual(Array.from(list.map(a=>a.title)),['Android Screen','A Game']);
+    assert.notEqual(list[0].id,list[1].id);assert.deepEqual(Array.from(list.map(a=>a.title)),['Desktop','A Game']);
     const restarted=make({...e,context:e.context}); // a new object over the same storage
     await restarted.connect();
     assert.deepEqual(Array.from((await restarted.getAppListWithCacheFlush()).map(a=>a.id)),Array.from(list.map(a=>a.id)));
@@ -41,7 +41,7 @@ test('it presents itself as a paired, online PC without a Wake-on-LAN address, o
   const host=await startHarness();
   try{
     const e=await pairedEnv(host),h=make(e);
-    assert.equal(h.external,true);assert.equal(h.paired,true);assert.equal(h.online,false);assert.equal(h.hostname,'Harness Phone');
+    assert.equal(h.external,true);assert.equal(h.paired,true);assert.equal(h.online,false);assert.equal(h.hostname,'Harness PC');
     assert.match(h.serverUid,/^rtc-[0-9a-f]{16}$/);assert.equal(h.macAddress,'');
     assert.equal(await h.connect(),'127.0.0.1');assert.equal(h.online,true);h.close();
   }finally{await host.stop();}

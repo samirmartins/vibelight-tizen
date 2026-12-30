@@ -1,11 +1,11 @@
 // Pairing a TV with a WebRTC host through the TV's own flow (platform/webrtc-pairing.js) over the engine's real
-// PairingController: with a fake engine for the rules, and with the phone-side host for the real conversation.
+// PairingController: with a fake engine for the rules, and with the fixture for the real conversation.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadTv} from './helpers/tv-env.mjs';
 import {harnessAvailable,startHarness} from './helpers/harness.mjs';
 
-const skip=!harnessAvailable&&'needs the android-host/core harness';
+const skip=!harnessAvailable&&'needs the build-tools/webrtc-fixture harness';
 const FP='d'.repeat(64);
 const settle=()=>new Promise(r=>setImmediate(r));
 
@@ -37,7 +37,7 @@ function fakeRuntime({probe,confirm}){
   }
   return {PairingController:{PairingController:Pairing},NativeWebSocket:{NativeWebSocketNetwork:class{}},TrustStore:{TrustStore:class{}}};
 }
-const candidate={host:'192.0.2.10',port:8000,fingerprint:FP,deviceKind:'android',name:'Pixel 8'};
+const candidate={host:'192.0.2.10',port:8000,fingerprint:FP,deviceKind:'pc',name:'Test PC'};
 
 test('a host that cannot be reached is reported by the engine\'s own code and nothing is stored',async()=>{
   const e=env(),ui=recorder();
@@ -59,7 +59,7 @@ test('cancelling at the comparison ends the attempt before the PC is asked anyth
   const flow=e.WebRtcPairing.create({runtime:fakeRuntime({probe:()=>candidate,confirm:()=>{confirmed=true;}}),store:e.store,trust:e.trust,ui,canPair:()=>true});
   const result=await flow.pair({address:'192.0.2.10',port:8000});
   assert.equal(result.status,'cancelled');assert.equal(confirmed,false);assert.equal(e.store.list().length,0);
-  assert.equal(ui.calls.at(-1),'close');assert.ok(ui.info.fingerprint===FP&&ui.info.name==='Pixel 8'&&ui.info.deviceKind==='android');
+  assert.equal(ui.calls.at(-1),'close');assert.ok(ui.info.fingerprint===FP&&ui.info.name==='Test PC'&&ui.info.deviceKind==='pc');
 });
 
 test('the comparison shows the SHA-256 in groups a person can read aloud, and the card is made only after approval',async()=>{
@@ -69,7 +69,7 @@ test('the comparison shows the SHA-256 in groups a person can read aloud, and th
   assert.equal(result.status,'paired');
   assert.equal(ui.info.groups.length,16);assert.ok(ui.info.groups.every(g=>g.length===4)&&ui.info.groups.join('')===FP);
   assert.deepEqual(ui.calls,['probing','compare','connecting','code','paired','close']);assert.equal(ui.codeInfo.code,'ab12-cd34');
-  const card=e.store.list()[0];assert.equal(card.webrtc.fingerprint,FP);assert.equal(card.hostname,'Pixel 8');assert.equal(card.badge,'Android · WebRTC');
+  const card=e.store.list()[0];assert.equal(card.webrtc.fingerprint,FP);assert.equal(card.hostname,'Test PC');assert.equal(card.badge,'WebRTC');
 });
 
 test('a gateway that answers pairing with an error is shown that error and leaves no card',async()=>{
@@ -87,7 +87,7 @@ test('only one pairing runs at a time; asking again while one is open is refused
   flow.cancel();assert.equal((await first).status,'cancelled');
 });
 
-// ---- the real conversation with the phone-side host ---------------------------------------------------------------
+// ---- the real conversation with the fixture ---------------------------------------------------------------
 test('pairs for real: probe, compare, code, approval, and the credential is in the engine\'s trust store',{skip},async()=>{
   const host=await startHarness();
   try{
@@ -99,7 +99,7 @@ test('pairs for real: probe, compare, code, approval, and the credential is in t
     assert.deepEqual(ui.calls,['probing','compare','connecting','code','paired','close']);
     assert.match(ui.codeInfo.code,/^[0-9a-f]{4}-[0-9a-f]{4}$/);assert.equal(ui.codeInfo.code,(await host.waitFor('PROMPT ')).slice(7));
     const card=e.store.list()[0];
-    assert.equal(card.hostname,'Harness Phone');assert.equal(card.deviceKind,'android');assert.equal(card.badge,'Android · WebRTC');
+    assert.equal(card.hostname,'Harness PC');assert.equal(card.deviceKind,'pc');assert.equal(card.badge,'WebRTC');
     const trusted=e.trust.load(card.webrtc.fingerprint);assert.ok(trusted&&/^[0-9a-f]{64}$/.test(trusted.token)&&/^[0-9a-f]{32}$/.test(trusted.deviceId));
     assert.equal(trusted.host,'127.0.0.1');
     assert.ok(!e.context.localStorage.getItem(e.store.STORAGE_KEY).includes(trusted.token),'the host list holds no secret');
@@ -107,7 +107,7 @@ test('pairs for real: probe, compare, code, approval, and the credential is in t
   }finally{await host.stop();}
 });
 
-test('the owner declines on the phone: the TV says so, nothing is kept, no socket is left',{skip},async()=>{
+test('the owner declines on the gateway: the TV says so, nothing is kept, no socket is left',{skip},async()=>{
   const host=await startHarness();
   try{
     await host.send('open-pairing');await host.send('auto decline');
@@ -119,7 +119,7 @@ test('the owner declines on the phone: the TV says so, nothing is kept, no socke
   }finally{await host.stop();}
 });
 
-test('pairing closed on the phone: the TV is told it is unavailable',{skip},async()=>{
+test('pairing closed on the gateway: the TV is told it is unavailable',{skip},async()=>{
   const host=await startHarness();
   try{
     const e=env(),ui=recorder(),flow=e.WebRtcPairing.create({runtime:e.rt,store:e.store,trust:e.trust,ui,canPair:()=>true});
@@ -128,7 +128,7 @@ test('pairing closed on the phone: the TV is told it is unavailable',{skip},asyn
   }finally{await host.stop();}
 });
 
-test('cancelling on the TV while the code is shown leaves the phone with nothing to approve',{skip},async()=>{
+test('cancelling on the TV while the code is shown leaves the gateway with nothing to approve',{skip},async()=>{
   const host=await startHarness();
   try{
     await host.send('open-pairing');
@@ -171,8 +171,6 @@ test('explicit association requires an approved PC gateway with the previously o
   };
   assert.equal((await pair({...candidate,fingerprint:'b'.repeat(64),deviceKind:'pc'})).code,'certificate-mismatch');
   assert.equal(confirmed,0,'the address changed identity before pairing; never link');
-  assert.equal((await pair(candidate)).status,'paired');
-  assert.equal(e.store.list().length,2,'an approved Android fingerprint still uses its own card');
   const pc={...candidate,fingerprint:FP,deviceKind:'pc',name:'PC'};
   assert.equal((await pair(pc)).status,'paired');
   assert.equal(e.store.list().length,1);

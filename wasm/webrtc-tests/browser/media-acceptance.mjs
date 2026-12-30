@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 
 const here=path.dirname(fileURLToPath(import.meta.url)),wasm=path.resolve(here,'../..');
 const gatewayPort=Number(process.env.VL_GATEWAY_PORT||0),chromePort=Number(process.env.VL_CHROME_PORT||0);
-const skip=(!gatewayPort||!chromePort)&&'needs a gateway and a Chromium with remote debugging (android-host/core/gateway-acceptance.sh)';
+const skip=(!gatewayPort||!chromePort)&&'needs a gateway and a Chromium with remote debugging (build-tools/webrtc-fixture/gateway-acceptance.sh)';
 
 function serve(){
   const files={'/':['media-page.html','text/html'],'/page.js':['media-page.js','text/javascript'],'/bundle.js':['../../platform/webrtc/webrtc-runtime.bundle.js','text/javascript']};
