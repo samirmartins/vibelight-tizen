@@ -110,6 +110,31 @@ checks.push((async () => {
   assert.equal(f.node('game-grid').children[59],f.card(60));
 })());
 
+checks.push((async () => {
+  for (const layout of ['grid-classic', 'dashboard-tiles', 'carousel', 'showcase-rail']) {
+    const f = fixture(120), lib = f.c.ConsoleLibrary;
+    f.c.VibeLightThemes = {layoutMode: () => layout};
+    await f.open();
+    const horizontal = layout === 'carousel' || layout === 'showcase-rail';
+    const initialCalls = f.calls.length;
+    f.writes.length = f.mutations.classes = f.mutations.tabs = 0;
+    for (let i = 0; i < 500; i++) {
+      const direction = i % 100 < 50 ? 1 : -1;
+      const previous = lib.selectedId();
+      if (horizontal) lib.move(direction, 0);
+      else lib.move(0, direction);
+      assert.equal(lib.selectedId(), previous + direction * (horizontal ? 1 : 2), layout);
+    }
+    assert.deepStrictEqual(f.mutations, {classes:1000, tabs:1000}, layout);
+    assert.equal(f.calls.length, initialCalls, layout);
+    assert.equal(f.writes.length, 0, layout);
+    const saves = [...f.timers.values()].filter(t => t.ms === 200);
+    assert.equal(saves.length, 1, layout);
+    saves[0].fn();
+    assert.deepStrictEqual(f.writes.map(w => w.key), ['moonlight.console.v1.focus'], layout);
+  }
+})());
+
 Promise.all(checks).then(() => {
   console.log('library_navigation_cost_test: selection, settings reads and targeted updates PASS');
 }).catch(error => { console.error(error); process.exitCode = 1; });

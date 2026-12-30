@@ -150,7 +150,7 @@ const seed = {version: 1, hosts: {'pc-a': {host: {bitrate: 20}, games: {7: {code
   f.suspend(); await f.open();
   assert.strictEqual(f.node('profileLabel').textContent, 'Profile ●');
   // The button is in the controller order immediately before Favorite.
-  const library = fs.readFileSync('wasm/platform/console-library.js', 'utf8');
+  const library = fs.readFileSync('wasm/platform/library-focus.js', 'utf8');
   assert(/'libraryProfile','libraryFavorite'/.test(library));
   assert(html.includes('id="libraryProfile"'));
   // Scripts and stylesheet are loaded once, in dependency order.
