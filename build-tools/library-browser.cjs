@@ -207,6 +207,34 @@ async function test() {
         assert.deepEqual(scan,[],language+' scan card needs one readable label at '+width);
       }
     }
+    const collisions = await page.evaluate(async () => {
+      const pc = {serverUid:'sample',hostname:'Example PC',address:'pc.invalid',online:true,paired:false};
+      addHostToGrid(pc,false);
+      const card = document.getElementById('host-container-sample');
+      const hint = card.querySelector('.host-wake-hint');
+      const name = card.querySelector('.host-text');
+      const icon = card.querySelector('.host-center-icon');
+      const badge = card.querySelector('.host-transport-tag');
+      const issues = [];
+      for (const width of [190,285]) {
+        card.style.flex = '0 0 '+width+'px';
+        for (const language of ['pt-BR','es','en']) {
+          MenuI18n.choose(language);
+          for (const [online,paired] of [[true,false],[false,true],[true,true]]) {
+            Object.assign(pc,{online,paired});
+            updateHostStatusIndicator(pc);
+            await Promise.resolve();
+            const bounds = card.getBoundingClientRect(), status = hint.getBoundingClientRect();
+            if (status.bottom > name.getBoundingClientRect().top ||
+                (icon.offsetHeight && icon.getBoundingClientRect().bottom > status.top) ||
+                badge.getBoundingClientRect().bottom > bounds.bottom+1 || hint.scrollWidth > hint.clientWidth)
+              issues.push([width,language,hint.textContent]);
+          }
+        }
+      }
+      return issues;
+    });
+    assert.deepEqual(collisions,[],'the device icon, status, name and transport must occupy separate rows');
     assert.deepEqual(errors,[]);
   } finally {await browser.close();}
 }

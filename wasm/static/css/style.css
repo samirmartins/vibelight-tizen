@@ -476,9 +476,21 @@ body {
     color: #fff;
     background: url('../res/ic_add_to_queue_white_48px.svg') center no-repeat rgba(62, 68, 84, 1);
 }
+/* Let the translated status and transport labels determine the space left for the icon. */
+#host-grid .host-container {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
+    background-color: #3e4454;
+}
+.host-container::before {
+    content: '';
+    grid-area: 1 / 1;
+    background: url('../res/ic_tv_white_48px.svg') center no-repeat;
+}
 .host-container > .mdl-card__title {
+    grid-area: 3 / 1;
+    min-width: 0;
     color: #fff;
-    background: url('../res/ic_tv_white_48px.svg') center no-repeat rgba(62, 68, 84, 1);
 }
 #addHostContainer .host-title, #scanHostsContainer .host-title {
     text-transform: uppercase;
@@ -537,10 +549,10 @@ body {
     box-shadow: 0 1px 4px rgba(0, 163, 198, 0.4);
 }
 .host-center-icon {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -60%);
+    grid-area: 1 / 1;
+    align-self: center;
+    justify-self: center;
+    transform: translateY(-10%);
     font-size: 32px;
     color: #fff;
     text-shadow: 0 0 5px rgba(0,0,0,0.8);
