@@ -441,6 +441,55 @@ function isHostActionCard(item) {
   return !!item && (item.id === 'addHostContainer' || item.id === 'scanHostsContainer');
 }
 
+// Each category keeps its own cursor when focus moves between panes.
+function settingsPage(items) {
+  return {
+    view: new ListView(() => items),
+    up() {
+      this.view.prevOption();
+      focusElement(this.view.current());
+    },
+    down() {
+      this.view.nextOption();
+      focusElement(this.view.current());
+    },
+    left() { if (!textEntryFocused()) this.back(); },
+    right() {},
+    accept() { clickElement(this.view.current()); },
+    back() {
+      blurElement(this.view.current());
+      resetSettingsView();
+      Navigation.change(Views.Settings);
+      focusElement(Views.Settings.view.current());
+    },
+    press() {},
+    switch() { focusElement(this.view.current()); },
+    enter() { mark(this.view.current()); },
+    leave() { unmark(this.view.current()); }
+  };
+}
+
+// Material can rebuild the option list. Resolve it on each visit.
+function settingsPopup(menuId, buttonId) {
+  return {
+    isActive: () => isPopupMenuActive(menuId),
+    view: new ListView(() => menuItems(menuId)),
+    up() { this.view.prevOption(); },
+    down() { this.view.nextOption(); },
+    left() {},
+    right() {},
+    accept() {
+      clickElement(this.view.current());
+      closeActiveVisibleMenu();
+    },
+    back() { closePopupMenu(buttonId); },
+    press() {},
+    switch() {},
+    enter() { mark(this.view.current()); },
+    leave() { unmark(this.view.current()); }
+  };
+}
+
 const Views = {
   Hosts: {
     view: new ListView(() => document.getElementById('host-grid').children),
@@ -938,104 +987,14 @@ const Views = {
       unmark(this.view.current());
     },
   },
-  BasicSettings: {
-    view: new ListView(() => [
-      'selectResolution',
-      'selectFramerate',
-      'selectBitrate',
-      'selectCodec', 'hdrModeBtn', 'fullRangeBtn', 'framePacingBtn', 'gameModeBtn'
-    ]),
-    up: function() {
-      this.view.prevOption();
-      focusElement(this.view.current());
-    },
-    down: function() {
-      this.view.nextOption();
-      focusElement(this.view.current());
-    },
-    // Left returns to the categories, like Back.
-    left: function() { if (!textEntryFocused()) this.back(); },
-    right: function() {},
-    accept: function() {
-      clickElement(this.view.current());
-    },
-    back: function() {
-      // Remove focus from the current element before changing the view
-      blurElement(this.view.current());
-      // Reset the current settings view before navigating to the next settings view
-      resetSettingsView();
-      // Navigate to the Settings view
-      Navigation.change(Views.Settings);
-      // Set focus on the category item in Settings view when transitioning from BasicSettings view
-      focusElement(Views.Settings.view.current());
-    },
-    press: function() {},
-    switch: function() {
-      focusElement(this.view.current());
-    },
-    enter: function() {
-      mark(this.view.current());
-    },
-    leave: function() {
-      unmark(this.view.current());
-    },
-  },
-  SelectResolutionMenu: {
-    isActive: () => isPopupMenuActive('videoResolutionMenu'),
-    view: new ListView(() => 
-      menuItems('videoResolutionMenu')),
-    up: function() {
-      this.view.prevOption();
-    },
-    down: function() {
-      this.view.nextOption();
-    },
-    left: function() {},
-    right: function() {},
-    accept: function() {
-      clickElement(this.view.current());
-      closeActiveVisibleMenu();
-    },
-    back: function() {
-      closePopupMenu('selectResolution');
-    },
-    press: function() {},
-    switch: function() {},
-    enter: function() {
-      mark(this.view.current());
-    },
-    leave: function() {
-      unmark(this.view.current());
-    },
-  },
-  SelectFramerateMenu: {
-    isActive: () => isPopupMenuActive('videoFramerateMenu'),
-    view: new ListView(() => 
-      menuItems('videoFramerateMenu')),
-    up: function() {
-      this.view.prevOption();
-    },
-    down: function() {
-      this.view.nextOption();
-    },
-    left: function() {},
-    right: function() {},
-    accept: function() {
-      clickElement(this.view.current());
-      closeActiveVisibleMenu();
-    },
-    back: function() {
-      closePopupMenu('selectFramerate');
-    },
-    press: function() {},
-    switch: function() {},
-    enter: function() {
-      mark(this.view.current());
-    },
-    leave: function() {
-      unmark(this.view.current());
-    },
-  },
+  BasicSettings: settingsPage([
+    'selectResolution',
+    'selectFramerate',
+    'selectBitrate',
+    'selectCodec', 'hdrModeBtn', 'fullRangeBtn', 'framePacingBtn', 'gameModeBtn'
+  ]),
+  SelectResolutionMenu: settingsPopup('videoResolutionMenu', 'selectResolution'),
+  SelectFramerateMenu: settingsPopup('videoFramerateMenu', 'selectFramerate'),
   SelectBitrateMenu: {
     isActive: () => isPopupMenuActive('videoBitrateMenu'),
     view: new ListView(() => 
@@ -1096,314 +1055,37 @@ const Views = {
       unmark(this.view.current());
     },
   },
-  HostSettings: {
-    view: new ListView(() => [
-      'ipAddressFieldModeBtn',
-      'optimizeGamesBtn',
-      'sortAppsListBtn',
-      'wakePlayPolicyBtn',
-      'removeAllHostsBtn',
-      'removeAllProfilesBtn'
-    ]),
-    up: function() {
-      this.view.prevOption();
-      focusElement(this.view.current());
-    },
-    down: function() {
-      this.view.nextOption();
-      focusElement(this.view.current());
-    },
-    // Left returns to the categories, like Back.
-    left: function() { if (!textEntryFocused()) this.back(); },
-    right: function() {},
-    accept: function() {
-      clickElement(this.view.current());
-    },
-    back: function() {
-      // Remove focus from the current element before changing the view
-      blurElement(this.view.current());
-      // Reset the current settings view before navigating to the next settings view
-      resetSettingsView();
-      // Navigate to the Settings view
-      Navigation.change(Views.Settings);
-      // Set focus on the category item in Settings view when transitioning from HostSettings view
-      focusElement(Views.Settings.view.current());
-    },
-    press: function() {},
-    switch: function() {
-      focusElement(this.view.current());
-    },
-    enter: function() {
-      mark(this.view.current());
-    },
-    leave: function() {
-      unmark(this.view.current());
-    },
-  },
-  InputSettings: {
-    view: new ListView(() => [
-      'controllerMappingBtn',
-      'rumbleFeedbackBtn',
-      'mouseEmulationBtn'
-    ]),
-    up: function() {
-      this.view.prevOption();
-      focusElement(this.view.current());
-    },
-    down: function() {
-      this.view.nextOption();
-      focusElement(this.view.current());
-    },
-    // Left returns to the categories, like Back.
-    left: function() { if (!textEntryFocused()) this.back(); },
-    right: function() {},
-    accept: function() {
-      clickElement(this.view.current());
-    },
-    back: function() {
-      // Remove focus from the current element before changing the view
-      blurElement(this.view.current());
-      // Reset the current settings view before navigating to the next settings view
-      resetSettingsView();
-      // Navigate to the Settings view
-      Navigation.change(Views.Settings);
-      // Set focus on the category item in Settings view when transitioning from InputSettings view
-      focusElement(Views.Settings.view.current());
-    },
-    press: function() {},
-    switch: function() {
-      focusElement(this.view.current());
-    },
-    enter: function() {
-      mark(this.view.current());
-    },
-    leave: function() {
-      unmark(this.view.current());
-    },
-  },
-  AudioSettings: {
-    view: new ListView(() => [
-      'selectAudio',
-      'selectAudioJitter',
-      'playHostAudioBtn'
-    ]),
-    up: function() {
-      this.view.prevOption();
-      focusElement(this.view.current());
-    },
-    down: function() {
-      this.view.nextOption();
-      focusElement(this.view.current());
-    },
-    // Left returns to the categories, like Back.
-    left: function() { if (!textEntryFocused()) this.back(); },
-    right: function() {},
-    accept: function() {
-      clickElement(this.view.current());
-    },
-    back: function() {
-      // Remove focus from the current element before changing the view
-      blurElement(this.view.current());
-      // Reset the current settings view before navigating to the next settings view
-      resetSettingsView();
-      // Navigate to the Settings view
-      Navigation.change(Views.Settings);
-      // Set focus on the category item in Settings view when transitioning from AudioSettings view
-      focusElement(Views.Settings.view.current());
-    },
-    press: function() {},
-    switch: function() {
-      focusElement(this.view.current());
-    },
-    enter: function() {
-      mark(this.view.current());
-    },
-    leave: function() {
-      unmark(this.view.current());
-    },
-  },
-  SelectAudioMenu: {
-    isActive: () => isPopupMenuActive('audioConfigMenu'),
-    view: new ListView(() => 
-      menuItems('audioConfigMenu')),
-    up: function() {
-      this.view.prevOption();
-    },
-    down: function() {
-      this.view.nextOption();
-    },
-    left: function() {},
-    right: function() {},
-    accept: function() {
-      clickElement(this.view.current());
-      closeActiveVisibleMenu();
-    },
-    back: function() {
-      closePopupMenu('selectAudio');
-    },
-    press: function() {},
-    switch: function() {},
-    enter: function() {
-      mark(this.view.current());
-    },
-    leave: function() {
-      unmark(this.view.current());
-    },
-  },
-  VideoSettings: {
-    view: new ListView(() => [
-      'selectCodec',
-      'hdrModeBtn',
-      'fullRangeBtn',
-      'gameModeBtn',
-      'framePacingBtn'
-    ]),
-    up: function() {
-      this.view.prevOption();
-      focusElement(this.view.current());
-    },
-    down: function() {
-      this.view.nextOption();
-      focusElement(this.view.current());
-    },
-    // Left returns to the categories, like Back.
-    left: function() { if (!textEntryFocused()) this.back(); },
-    right: function() {},
-    accept: function() {
-      clickElement(this.view.current());
-    },
-    back: function() {
-      // Remove focus from the current element before changing the view
-      blurElement(this.view.current());
-      // Reset the current settings view before navigating to the next settings view
-      resetSettingsView();
-      // Navigate to the Settings view
-      Navigation.change(Views.Settings);
-      // Set focus on the category item in Settings view when transitioning from VideoSettings view
-      focusElement(Views.Settings.view.current());
-    },
-    press: function() {},
-    switch: function() {
-      focusElement(this.view.current());
-    },
-    enter: function() {
-      mark(this.view.current());
-    },
-    leave: function() {
-      unmark(this.view.current());
-    },
-  },
-  SelectCodecMenu: {
-    isActive: () => isPopupMenuActive('videoCodecMenu'),
-    view: new ListView(() => 
-      menuItems('videoCodecMenu')),
-    up: function() {
-      this.view.prevOption();
-    },
-    down: function() {
-      this.view.nextOption();
-    },
-    left: function() {},
-    right: function() {},
-    accept: function() {
-      clickElement(this.view.current());
-      closeActiveVisibleMenu();
-    },
-    back: function() {
-      closePopupMenu('selectCodec');
-    },
-    press: function() {},
-    switch: function() {},
-    enter: function() {
-      mark(this.view.current());
-    },
-    leave: function() {
-      unmark(this.view.current());
-    },
-  },
-  AdvancedSettings: {
-    view: new ListView(() => [
-      'disableWarningsBtn',
-      'diagnosticsReportBtn',
-      'diagnosticsHistoryBtn'
-    ]),
-    up: function() {
-      this.view.prevOption();
-      focusElement(this.view.current());
-    },
-    down: function() {
-      this.view.nextOption();
-      focusElement(this.view.current());
-    },
-    // Left returns to the categories, like Back.
-    left: function() { if (!textEntryFocused()) this.back(); },
-    right: function() {},
-    accept: function() {
-      clickElement(this.view.current());
-    },
-    back: function() {
-      // Remove focus from the current element before changing the view
-      blurElement(this.view.current());
-      // Reset the current settings view before navigating to the next settings view
-      resetSettingsView();
-      // Navigate to the Settings view
-      Navigation.change(Views.Settings);
-      // Set focus on the category item in Settings view when transitioning from AdvancedSettings view
-      focusElement(Views.Settings.view.current());
-    },
-    press: function() {},
-    switch: function() {
-      focusElement(this.view.current());
-    },
-    enter: function() {
-      mark(this.view.current());
-    },
-    leave: function() {
-      unmark(this.view.current());
-    },
-  },
-  AboutSettings: {
-    view: new ListView(() => [
-      'languageSettingsBtn', 'layoutSettingsBtn', 'themeSettingsBtn', 'interfaceSoundsBtn',
-      'systemInfoBtn',
-      'navigationGuideBtn',
-      'restartAppBtn', 'restoreDefaultsBtn'
-    ]),
-    up: function() {
-      this.view.prevOption();
-      focusElement(this.view.current());
-    },
-    down: function() {
-      this.view.nextOption();
-      focusElement(this.view.current());
-    },
-    // Left returns to the categories, like Back.
-    left: function() { if (!textEntryFocused()) this.back(); },
-    right: function() {},
-    accept: function() {
-      clickElement(this.view.current());
-    },
-    back: function() {
-      // Remove focus from the current element before changing the view
-      blurElement(this.view.current());
-      // Reset the current settings view before navigating to the next settings view
-      resetSettingsView();
-      // Navigate to the Settings view
-      Navigation.change(Views.Settings);
-      // Set focus on the category item in Settings view when transitioning from AboutSettings view
-      focusElement(Views.Settings.view.current());
-    },
-    press: function() {},
-    switch: function() {
-      focusElement(this.view.current());
-    },
-    enter: function() {
-      mark(this.view.current());
-    },
-    leave: function() {
-      unmark(this.view.current());
-    },
-  },
+  HostSettings: settingsPage([
+    'ipAddressFieldModeBtn',
+    'optimizeGamesBtn',
+    'sortAppsListBtn',
+    'wakePlayPolicyBtn',
+    'removeAllHostsBtn',
+    'removeAllProfilesBtn'
+  ]),
+  InputSettings: settingsPage([
+    'controllerMappingBtn',
+    'rumbleFeedbackBtn',
+    'mouseEmulationBtn'
+  ]),
+  AudioSettings: settingsPage([
+    'selectAudio',
+    'selectAudioJitter',
+    'playHostAudioBtn'
+  ]),
+  SelectAudioMenu: settingsPopup('audioConfigMenu', 'selectAudio'),
+  SelectCodecMenu: settingsPopup('videoCodecMenu', 'selectCodec'),
+  AdvancedSettings: settingsPage([
+    'disableWarningsBtn',
+    'diagnosticsReportBtn',
+    'diagnosticsHistoryBtn'
+  ]),
+  AboutSettings: settingsPage([
+    'languageSettingsBtn', 'layoutSettingsBtn', 'themeSettingsBtn', 'interfaceSoundsBtn',
+    'systemInfoBtn',
+    'navigationGuideBtn',
+    'restartAppBtn', 'restoreDefaultsBtn'
+  ]),
   NavigationGuideDialog: {
     view: new ListView(() => [
       'closeNavGuide'

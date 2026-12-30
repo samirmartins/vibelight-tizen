@@ -38,18 +38,72 @@ function fixture() {
   return {c, add, items, wrappers, timers};
 }
 
+// Use the real category handlers with a focusable DOM and independent cursors.
+{
+  const {load, settingsPages} = require('./fixtures/navigation-fixture.cjs');
+  const pages = settingsPages();
+  const f = load({gameModeAvailable: () => true});
+  const categories = Object.keys(pages).map(name => f.el('category-' + name));
+  const app = require('./fixtures/index-app.cjs')({
+    Views: f.views, resetSettingsView() {},
+    document: {
+      getElementById(id) { return {style: {}}; },
+      querySelector: selector => categories.find((_, i) => selector.includes('"' + ids[i] + '"'))
+    }
+  });
+  const ids = [...fs.readFileSync('wasm/index.html', 'utf8').matchAll(/onclick="handleSettingsView\('([^']+)'\)"/g)]
+    .map(match => match[1]);
+  assert.strictEqual(ids.length, categories.length);
+  f.c.document.querySelector = selector => selector === '.settings-categories' ? {children: categories} : null;
+  const calls = [];
+  f.c.resetSettingsView = () => calls.push('reset');
+  f.c.Navigation.change = view => calls.push(view);
+  for (const [i, [name, options]] of Object.entries(pages).entries()) {
+    const page = f.views[name];
+    let opened;
+    app.navigateSettingsView = view => { opened = view; };
+    app.handleSettingsView(ids[i]);
+    assert.strictEqual(opened, page, 'pointer opens ' + name);
+    f.views.Settings.view.index = i;
+    assert.strictEqual(page.view.index, 0);
+    page.enter();
+    assert(f.el(options[0]).classList.contains('hovered'));
+    for (const id of options) {
+      page.switch();
+      assert.strictEqual(f.c.document.activeElement, f.el(id));
+      page.accept();
+      assert.strictEqual(f.log.at(-1), 'click:' + id);
+      page.down();
+    }
+    page.leave();
+    assert(!f.el(options[0]).classList.contains('hovered'));
+    page.down();
+    for (const action of ['left', 'back']) {
+      page[action]();
+      assert.deepStrictEqual(calls.splice(0), ['reset', f.views.Settings]);
+      assert.strictEqual(f.c.document.activeElement, categories[i]);
+    }
+  }
+  for (const name of Object.keys(pages)) assert.strictEqual(f.views[name].view.index, 1);
+}
+
 {
   const f = fixture();
   const menus = [
-    ['videoResolutionMenu', 5, 'SelectResolutionMenu'],
-    ['videoFramerateMenu', 2, 'SelectFramerateMenu'],
-    ['videoBitrateMenu', 3, 'SelectBitrateMenu'],
-    ['audioJitterMenu', 3, 'SelectAudioJitterMenu'],
-    ['audioConfigMenu', 3, 'SelectAudioMenu'],
-    ['videoCodecMenu', 3, 'SelectCodecMenu']
+    ['videoResolutionMenu', 5, 'SelectResolutionMenu', 'selectResolution'],
+    ['videoFramerateMenu', 2, 'SelectFramerateMenu', 'selectFramerate'],
+    ['videoBitrateMenu', 3, 'SelectBitrateMenu', 'selectBitrate'],
+    ['audioJitterMenu', 3, 'SelectAudioJitterMenu', 'selectAudioJitter'],
+    ['audioConfigMenu', 3, 'SelectAudioMenu', 'selectAudio'],
+    ['videoCodecMenu', 3, 'SelectCodecMenu', 'selectCodec']
   ];
   for (const [id, count] of menus) f.add(id, count);
-  for (const [id, count, viewName] of menus) {
+  const actions = [];
+  f.c.isPopupMenuActive = id => id;
+  f.c.clickElement = option => actions.push(option.id);
+  f.c.closeActiveVisibleMenu = () => actions.push('close');
+  f.c.closePopupMenu = id => actions.push(id);
+  for (const [id, count, viewName, button] of menus) {
     const view = f.c.Views[viewName];
     assert(view, viewName);
     const list = view.view.func();
@@ -60,6 +114,10 @@ function fixture() {
     assert.strictEqual(view.view.current(), f.items[id][1], viewName + ' next');
     view.view.prev();
     assert.strictEqual(view.view.current(), f.items[id][0], viewName + ' previous');
+    assert.strictEqual(view.isActive(), id);
+    view.accept();
+    view.back();
+    assert.deepStrictEqual(actions.splice(0), [id + '-0', 'close', button]);
   }
   // A wrapper without a menu is inert rather than throwing through children[3].
   f.wrappers.videoResolutionMenu.closest = () => null;
@@ -76,6 +134,8 @@ function fixture() {
   const pages = require('./fixtures/navigation-fixture.cjs').settingsPages();
   assert.deepStrictEqual(Object.keys(pages), ['BasicSettings', 'AudioSettings', 'InputSettings',
     'HostSettings', 'AdvancedSettings', 'AboutSettings']);
+  assert.deepStrictEqual(Object.keys(f.c.Views).filter(name => /.+Settings$/.test(name)).sort(),
+    Object.keys(pages).sort(), 'every settings view must have a category in the shipped HTML');
   for (const [name, visual] of Object.entries(pages)) {
     assert(visual.length, name + ' has visible rows');
     const view = f.c.Views[name];
