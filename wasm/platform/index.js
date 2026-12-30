@@ -404,7 +404,6 @@ function scheduleHostDiscovery(startup, delay) {
 // Show the Hosts grid
 function showHosts() {
   hostOpenRequest = null;
-  ConsoleLibrary.hide();
   $('#wasmSpinner, #loadingSpinner').hide();
   $('#main-header').children().show();
   $('#main-header').css({'backgroundColor': '#333846', 'boxShadow': 'none'});
@@ -1570,7 +1569,6 @@ function showSettings() {
   $('#settings-list').removeClass('hide-container').css('display', 'flex');
   Navigation.push(Views.Settings);
   showSettingsMode();
-  ConsoleLibrary.hide();
   if (typeof WebRtcBridge !== 'undefined' && WebRtcBridge.applySettingsModeBadges) WebRtcBridge.applySettingsModeBadges(transport);
 }
 
