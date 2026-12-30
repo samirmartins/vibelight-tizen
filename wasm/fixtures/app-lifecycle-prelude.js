@@ -33,7 +33,7 @@ function fixture(options={}) {
  return Object.assign(f,{log});
 }
 function deferred(){let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};}
-// `source` is released launcher text (for a release comparison); without it the real startGame of index.js runs.
+// Each revision runs its full index.js in the same simulated TV environment.
 function realLauncher(f,stage,resume=false,source) {
  const c=f.c,gate=deferred(),calls=[];
  const q=selector=>({off(){return this;},on(){return this;},children(){return this;},show(){return this;},hide(){return this;},
@@ -52,6 +52,6 @@ function realLauncher(f,stage,resume=false,source) {
  f.host.refreshServerInfo=()=>stage==='refresh'?gate.promise:Promise.resolve();
  f.host.getAppById=()=>stage==='app'?gate.promise:Promise.resolve({id:2,title:'Example Game'});
  f.host.resumeApp=f.host.launchApp=()=>{calls.push(resume?'resume':'launch');return stage==='result'?gate.promise:Promise.resolve('xml');};
- if(source===undefined)loadIndexApp.into(c,['startGame']);else vm.runInContext(source,c);
+ loadIndexApp.into(c,['startGame'],source);
  return {gate,calls};
 }

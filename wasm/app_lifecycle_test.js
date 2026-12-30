@@ -148,8 +148,8 @@ function scenarios() {
     assert(r.calls.includes(resume?'resume':'launch'));
     const sent=r.calls.find(x=>x.kind==='startRequest');assert(sent);assert.strictEqual(sent.args.length,26);
     assert.strictEqual(r.calls.filter(x=>x==='audio').length,1);assert.strictEqual(r.calls.filter(x=>x==='scheduler').length,1);
-    const oldIndex=cp.execFileSync('git',['show','df6eb63:wasm/platform/index.js'],{encoding:'utf8'});
-    const baseline=fixture(),old=realLauncher(baseline,'none',resume,oldIndex.slice(oldIndex.indexOf('function startGame('),oldIndex.indexOf('// Stop the running app title')));
+    const oldIndex=cp.execFileSync('git',['cat-file','blob','df6eb63:wasm/platform/index.js'],{encoding:'utf8'});
+    const baseline=fixture(),old=realLauncher(baseline,'none',resume,oldIndex);
     baseline.c.startGame(baseline.host,2,false);await baseline.flush();
     const expectedArgs=old.calls.find(x=>x.kind==='startRequest').args.slice();
     expectedArgs.splice(16,2); // Only the two explicitly retired flip arguments.

@@ -36,20 +36,22 @@ function loadIndexApp(stubs = {}, scripts = [], build = {}) {
 // For a test whose own harness already built a context full of collaborators: run the whole index.js into it, keep
 // everything the harness had set, and take from index.js only the functions the test names in `use`.
 const loaded = new WeakMap();
-loadIndexApp.into = function loadIndexInto(context, use = []) {
-  let all = loaded.get(context);
+loadIndexApp.into = function loadIndexInto(context, use = [], script = source) {
+  const cached = loaded.get(context);
+  if (cached) assert(cached.script === script, 'use a fresh app context for a different revision');
+  let all = cached && cached.all;
   const before = Object.assign({}, context), runtime = loadRuntime();
   if (!all) {
     // The load needs the whole TV runtime; the harness's own values are restored afterwards.
     for (const name of ['tizen', 'webapis', 'screen', 'addEventListener']) context[name] = runtime[name];
     context.window = context;
     vm.runInContext(fs.readFileSync('wasm/platform/bitrate-presets.js','utf8'),context);
-    vm.runInContext(source, context, {filename: 'wasm/platform/index.js'});
+    vm.runInContext(script, context, {filename: 'wasm/platform/index.js'});
     all = Object.assign({}, context);
     for (const name of use) all[name] = vm.runInContext(name, context);
     for (const name of ['tizen', 'webapis', 'screen', 'addEventListener', 'window']) if (!(name in before)) delete context[name];
     Object.assign(context, before);
-    loaded.set(context, all);
+    loaded.set(context, {script, all});
   }
   const fresh = {};
   for (const name of use) {

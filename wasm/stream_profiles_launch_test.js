@@ -5,10 +5,7 @@ const assert = require('assert'), fs = require('fs'), vm = require('vm'), cp = r
 const prelude = fs.readFileSync('wasm/fixtures/app-lifecycle-prelude.js', 'utf8');
 const profilesSource = ['stream-profiles.js', 'stream-profile-menu.js']
   .map(file => fs.readFileSync('wasm/platform/' + file, 'utf8')).join('\n');
-const sliceLauncher = text => text.slice(text.indexOf('function startGame('), text.indexOf('// Stop the running app title'));
-const current = sliceLauncher(fs.readFileSync('wasm/platform/index.js', 'utf8'));
-const released = sliceLauncher(cp.execFileSync('git', ['show', 'v4.0.4:wasm/platform/index.js'], {encoding: 'utf8'}));
-assert(released.startsWith('function startGame(') && current.startsWith('function startGame('));
+const released = cp.execFileSync('git', ['cat-file', 'blob', 'v4.0.4:wasm/platform/index.js'], {encoding: 'utf8'});
 const h = {require, console};
 vm.createContext(h);
 vm.runInContext(prelude + '\nglobalThis.make=fixture;globalThis.launch=realLauncher;', h);
@@ -16,7 +13,7 @@ vm.runInContext(prelude + '\nglobalThis.make=fixture;globalThis.launch=realLaunc
 // Fixture globals: 1080p60, 30 Mbps, H.264, SDR, stereo (see realLauncher).
 async function run(options = {}) {
   const f = h.make(), resume = !!options.resume;
-  const r = h.launch(f, 'none', resume, options.source || current);
+  const r = h.launch(f, 'none', resume, options.source);
   const c = f.c, launches = [], refresh = [], diagnostics = [], notices = [], stages = [];
   c.StreamStartup = {begin() {}, finish() {}, cover() {}, native() {}, active: () => true, failure: () => '',
     stage: text => stages.push(text)};
@@ -24,8 +21,14 @@ async function run(options = {}) {
   c.getDisplayRefreshRateX100 = rate => { refresh.push(rate); return 6000; };
   c.SessionDiagnostics.configure = value => diagnostics.push(value);
   c.snackbarLog = c.snackbarLogLong = text => notices.push(text);
-  const base = f.host.launchApp;
-  f.host.launchApp = f.host.resumeApp = (...args) => { launches.push(args); return base(); };
+  for (const method of ['launchApp', 'resumeApp']) {
+    const base = f.host[method];
+    f.host[method] = (...args) => {
+      assert.strictEqual(method, resume ? 'resumeApp' : 'launchApp');
+      launches.push(args);
+      return base();
+    };
+  }
   if (options.stored !== undefined) c.localStorage.setItem('vibelight.stream-profiles.v1', options.stored);
   let api = null;
   if (options.profiles !== false) {
@@ -39,8 +42,11 @@ async function run(options = {}) {
   const timersBefore = f.timers.size;
   c.startGame(f.host, 2);
   await f.flush();
-  const start = r.calls.find(x => x && x.kind === 'startRequest');
-  assert(start, 'the stream request is sent');
+  const requests = r.calls.filter(x => x && x.kind === 'startRequest');
+  assert.strictEqual(requests.length, 1, 'one stream request per launch');
+  assert.strictEqual(launches.length, 1, 'one host request per launch');
+  assert.strictEqual(r.calls.filter(x => x === (resume ? 'resume' : 'launch')).length, 1);
+  const start = requests[0];
   // Each run has its own VM realm; compare plain copies.
   const plain = value => JSON.parse(JSON.stringify(value === undefined ? null : value, (key, item) => item === undefined ? '<undefined>' : item));
   return {args: plain(start.args), launches: plain(launches), refresh: plain(refresh), diagnostics: plain(diagnostics),
@@ -55,6 +61,7 @@ const A = {width: 2, height: 3, fps: 4, bitrate: 5, audio: 16, codec: 19, hdr: 2
     for (const options of [{profiles: false}, {}, {profiles: {'other-pc': {host: {bitrate: 5}}}},
         {profiles: {'fixture-pc': {games: {9: {bitrate: 5}}}}}, {stored: 'not json'}]) {
       const result = await run({...options, resume});
+      assert.strictEqual(result.launches[0][resume ? 6 : 7], 0x00030002, 'unprofiled stereo host request');
       assert.deepStrictEqual(result.args, baseline.args, 'startRequest matches v4.0.4');
       assert.deepStrictEqual(result.launches, baseline.launches, 'launch/resume request matches v4.0.4');
       assert.deepStrictEqual(result.refresh, baseline.refresh);
