@@ -79,19 +79,51 @@
         function isTrigger(index) {
           return index === 6 || index === 7;
         }
-        function assign(map, source, target) {
-          if (!Number.isInteger(source) || !Number.isInteger(target) || source < 0 || source > 15 || target < 0 || target > 15 || isTrigger(source) !== isTrigger(target)) return false;
+        function validMap(map) {
+          if (!Array.isArray(map) || map.length !== 17 || map[16] !== 16) return false;
+          var seen = /* @__PURE__ */ new Set();
+          for (var i = 0; i < 17; i++) {
+            if (!Object.prototype.hasOwnProperty.call(map, i)) return false;
+            var target = map[i];
+            if (!Number.isInteger(target) || target < 0 || target >= 17 || seen.has(target)) return false;
+            if (isTrigger(i) !== isTrigger(target)) return false;
+            seen.add(target);
+          }
+          return true;
+        }
+        function hasField(record2, key4) {
+          return record2 !== null && typeof record2 === "object" && !Array.isArray(record2) && Object.prototype.propertyIsEnumerable.call(record2, key4);
+        }
+        function validMapping2(config) {
+          if (!hasField(config, "version") || config.version !== 2 || !hasField(config, "profiles")) return false;
+          for (var i = 0; i < families2.length; i++) {
+            if (!hasField(config.profiles, families2[i])) return false;
+            var profile = config.profiles[families2[i]];
+            if (!hasField(profile, "map") || !validMap(profile.map)) return false;
+          }
+          return true;
+        }
+        function assignMapping2(config, family, source, target) {
+          if (!families2.includes(family) || !validMapping2(config) || !Number.isInteger(source) || !Number.isInteger(target) || source < 0 || source > 15 || target < 0 || target > 15 || isTrigger(source) !== isTrigger(target)) return false;
+          var map = config.profiles[family].map;
           var other = map.indexOf(target), previous = map[source];
           map[source] = target;
           map[other] = previous;
+          return true;
+        }
+        function resetMapping(config, family) {
+          if (!families2.includes(family) || !validMapping2(config)) return false;
+          config.profiles[family].map = identity2();
           return true;
         }
         return Object.freeze({
           families: families2,
           detect,
           identity: identity2,
-          isTrigger,
-          assign
+          validMap,
+          validMapping: validMapping2,
+          assignMapping: assignMapping2,
+          resetMapping
         });
       })();
       if (typeof module !== "undefined" && module.exports) module.exports = ControllerRules;
@@ -1888,18 +1920,9 @@
   var families = import_controller_rules.default.families;
   var identity = import_controller_rules.default.identity;
   var mappingDefaults = () => ({ version: 2, profiles: objectFromEntries(families.map((family) => [family, { map: identity() }])) });
-  var trigger = import_controller_rules.default.isTrigger;
-  function validMap(map) {
-    return Array.isArray(map) && map.length === 17 && map[16] === 16 && new Set(map).size === 17 && map.every((target, source) => Number.isInteger(target) && target >= 0 && target < 17 && trigger(source) === trigger(target));
-  }
-  function validMapping(value2) {
-    return (value2 == null ? void 0 : value2.version) === 2 && families.every((family) => {
-      var _a, _b;
-      return validMap((_b = (_a = value2.profiles) == null ? void 0 : _a[family]) == null ? void 0 : _b.map);
-    });
-  }
+  var validMapping = import_controller_rules.default.validMapping;
   function assignMapping(value2, source, target, family = "xbox") {
-    return validMapping(value2) && families.includes(family) && import_controller_rules.default.assign(value2.profiles[family].map, source, target);
+    return import_controller_rules.default.assignMapping(value2, family, source, target);
   }
   function controllerFamily(pad) {
     return import_controller_rules.default.detect(pad == null ? void 0 : pad.id);
@@ -1914,7 +1937,7 @@
         const value2 = JSON.parse(this.storage.getItem("vibelight.webrtc.controller-mapping.v2"));
         if (validMapping(value2)) return value2;
         const old = JSON.parse(this.storage.getItem(key3));
-        if ((old == null ? void 0 : old.version) === 1 && typeof old.enabled === "boolean" && validMap(old.map)) {
+        if ((old == null ? void 0 : old.version) === 1 && typeof old.enabled === "boolean" && import_controller_rules.default.validMap(old.map)) {
           const value3 = mappingDefaults();
           if (old.enabled) for (const family of families) value3.profiles[family].map = [...old.map];
           return value3;
@@ -1928,9 +1951,7 @@
       this.storage.setItem("vibelight.webrtc.controller-mapping.v2", JSON.stringify(value2));
     }
     reset(value2, family) {
-      if (!validMapping(value2) || !families.includes(family)) return false;
-      value2.profiles[family].map = identity();
-      return true;
+      return import_controller_rules.default.resetMapping(value2, family);
     }
     session() {
       const value2 = this.load();
@@ -1991,8 +2012,8 @@
     if (!actuator) return null;
     const effects = actuator.effects ? Array.from(actuator.effects) : null;
     const dual = typeof actuator.pulse === "function" || typeof actuator.playEffect === "function" && (!effects || effects.includes("dual-rumble"));
-    const trigger2 = typeof actuator.playEffect === "function" && !!(effects == null ? void 0 : effects.includes("trigger-rumble"));
-    return dual || trigger2 ? { actuator, dual, trigger: trigger2 } : null;
+    const trigger = typeof actuator.playEffect === "function" && !!(effects == null ? void 0 : effects.includes("trigger-rumble"));
+    return dual || trigger ? { actuator, dual, trigger } : null;
   }
   var RumbleExecutor = class {
     constructor(clock = globalThis, now = () => performance.now()) {

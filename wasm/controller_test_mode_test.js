@@ -66,6 +66,22 @@ function checkProfile(editor,family,swapped,deadzone) {
   assert.strictEqual(tuning.enabled,deadzone>0,family+' analog setting');
   assert.strictEqual(tuning.deadzone,deadzone,family+' deadzone');
 }
+// A damaged draft must not report a swap or reset just the analog settings.
+{
+  const editor=fixture(),draft=editor.c.ControllerMapping.get();
+  editor.c.ControllerMapping.get=()=>draft;
+  editor.c.ControllerTuning.reset=()=>assert.fail('partial analog reset');
+  editor.open();
+  editor.node('cm-key-1').onclick();
+  editor.node('cm-change').onclick();
+  delete draft.profiles.nintendo.map[4];
+  const status=editor.node('cm-status').textContent;
+  editor.node('cm-target-0').onclick();
+  assert.strictEqual(editor.node('cm-status').textContent,status);
+  editor.node('cm-choice-cancel').onclick();
+  editor.node('cm-reset').onclick();
+  assert.strictEqual(draft.profiles.xbox.map[1],1);
+}
 // Reproduce a quota failure on either of the old writes, or on the entire new record.
 for(const failure of ['first','second']) {
   const data=new Map(),storage={getItem:key=>data.get(key)??null,setItem(key,value){

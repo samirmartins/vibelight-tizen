@@ -7,12 +7,9 @@ export const buttonNames=Object.freeze(['Cross / A','Circle / B','Square / X','T
 export const families=rules.families;
 const identity=rules.identity;
 export const mappingDefaults=()=>({version:2,profiles:objectFromEntries(families.map(family=>[family,{map:identity()}]))});
-const trigger=rules.isTrigger;
-function validMap(map){return Array.isArray(map)&&map.length===17&&map[16]===16&&new Set(map).size===17&&
-  map.every((target,source)=>Number.isInteger(target)&&target>=0&&target<17&&trigger(source)===trigger(target));}
-export function validMapping(value){return value?.version===2&&families.every(family=>validMap(value.profiles?.[family]?.map));}
+export const validMapping=rules.validMapping;
 export function assignMapping(value,source,target,family='xbox'){
-  return validMapping(value)&&families.includes(family)&&rules.assign(value.profiles[family].map,source,target);
+  return rules.assignMapping(value,family,source,target);
 }
 export function controllerFamily(pad){
   return rules.detect(pad?.id);
@@ -23,13 +20,13 @@ export class ControllerMapping {
     const value=JSON.parse(this.storage.getItem('vibelight.webrtc.controller-mapping.v2'));
     if(validMapping(value))return value;
     const old=JSON.parse(this.storage.getItem(key));
-    if(old?.version===1&&typeof old.enabled==='boolean'&&validMap(old.map)){
+    if(old?.version===1&&typeof old.enabled==='boolean'&&rules.validMap(old.map)){
       const value=mappingDefaults();if(old.enabled)for(const family of families)value.profiles[family].map=[...old.map];return value;
     }
   }catch(_){}return mappingDefaults();}
   save(value){if(!this.canEdit()||!validMapping(value))throw new Error('Mapping may only be saved in menus');
     this.storage.setItem('vibelight.webrtc.controller-mapping.v2',JSON.stringify(value));}
-  reset(value,family){if(!validMapping(value)||!families.includes(family))return false;value.profiles[family].map=identity();return true;}
+  reset(value,family){return rules.resetMapping(value,family);}
   session(){const value=this.load();
     if(families.every(family=>value.profiles[family].map.every((target,source)=>target===source)))return null;
     return Object.freeze(objectFromEntries(families.map(family=>[family,Object.freeze([...value.profiles[family].map])])));

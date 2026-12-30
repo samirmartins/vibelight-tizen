@@ -321,7 +321,7 @@ var ControllerMappingMenu = (function() {
       button.id = 'cm-target-' + i; button.className = 'cm-target' + (profile().map[selected] === i ? ' cm-selected' : '');
       button.textContent = targetText(i);
       button.onclick = function(index) { return function() {
-        ControllerMapping.assign(draft, family, selected, index);
+        if (!ControllerMapping.assign(draft, family, selected, index)) return;
         choosing = false; render(); focus('cm-change');
         setStatus('Assignment swapped. Save to keep this layout.');
       }; }(i);
@@ -420,7 +420,8 @@ var ControllerMappingMenu = (function() {
     el('cm-swap-sticks').onclick = function() { var t = tuning.profiles[family]; t.swapSticks = !t.swapSticks; renderTuning(); };
     el('cm-trigger-threshold').onclick = function() { var t = tuning.profiles[family]; t.triggerThreshold = cycle(ControllerTuning.THRESHOLDS, t.triggerThreshold); renderTuning(); };
     el('cm-reset').onclick = function() {
-      ControllerMapping.reset(draft, family); ControllerTuning.reset(tuning, family);
+      if (!ControllerMapping.reset(draft, family)) return;
+      ControllerTuning.reset(tuning, family);
       render(); setStatus('Original button assignments and analog defaults restored. Save to keep them.');
     };
     el('cm-cancel').onclick = close;

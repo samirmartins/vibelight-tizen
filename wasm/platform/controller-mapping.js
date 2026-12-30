@@ -3,31 +3,13 @@
 var ControllerMapping = (function() {
   var families = ControllerRules.families;
   var identity = ControllerRules.identity;
+  var validMap = ControllerRules.validMap;
   var session = null;
 
   function defaults() {
     var profiles = {};
     families.forEach(function(family) { profiles[family] = {map: identity()}; });
     return {version:2, profiles:profiles};
-  }
-  function validMap(map) {
-    if (!Array.isArray(map) || map.length !== 17 || map[16] !== 16) return false;
-    var seen = new Set();
-    for (var i=0; i<17; i++) {
-      var target = map[i];
-      if (!Number.isInteger(target) || target < 0 || target >= 17 || seen.has(target)) return false;
-      if (ControllerRules.isTrigger(i) !== ControllerRules.isTrigger(target)) return false;
-      seen.add(target);
-    }
-    return true;
-  }
-  function valid(config) {
-    if (!config || config.version !== 2 || !config.profiles || typeof config.profiles !== 'object') return false;
-    for (var i=0; i<families.length; i++) {
-      var profile = config.profiles[families[i]];
-      if (!profile || !validMap(profile.map)) return false;
-    }
-    return true;
   }
   function copy(config) {
     var profiles = {};
@@ -45,16 +27,6 @@ var ControllerMapping = (function() {
     return config;
   }
   function get() { return ControllerProfiles.getMapping(); }
-  function assign(config, family, source, target) {
-    var item = profile(config, family);
-    return !!item && ControllerRules.assign(item.map, source, target);
-  }
-  function reset(config, family) {
-    var item = profile(config, family);
-    if (!item) return false;
-    item.map = identity();
-    return true;
-  }
   function plan(config, family) {
     var item = profile(config, family);
     if (!item) return null;
@@ -115,8 +87,9 @@ var ControllerMapping = (function() {
     };
   }
   return {
-    defaults:defaults, valid:valid, validMap:validMap, get:get,
-    profile:profile, copy:copy, migrate:migrate, assign:assign, reset:reset,
+    defaults:defaults, valid:ControllerRules.validMapping, validMap:validMap, get:get,
+    profile:profile, copy:copy, migrate:migrate,
+    assign:ControllerRules.assignMapping, reset:ControllerRules.resetMapping,
     prepareSession:prepareSession, sessionBuilder:sessionBuilder
   };
 })();

@@ -28,17 +28,55 @@ var ControllerRules = (function() {
     return index === 6 || index === 7;
   }
 
-  function assign(map, source, target) {
-    if (!Number.isInteger(source) || !Number.isInteger(target) ||
+  function validMap(map) {
+    if (!Array.isArray(map) || map.length !== 17 || map[16] !== 16) return false;
+    var seen = new Set();
+    // Array.every skips holes. Each physical button must have its own entry.
+    for (var i = 0; i < 17; i++) {
+      if (!Object.prototype.hasOwnProperty.call(map, i)) return false;
+      var target = map[i];
+      if (!Number.isInteger(target) || target < 0 || target >= 17 || seen.has(target)) return false;
+      if (isTrigger(i) !== isTrigger(target)) return false;
+      seen.add(target);
+    }
+    return true;
+  }
+
+  // Inherited fields disappear when the layout is serialized for storage.
+  function hasField(record, key) {
+    return record !== null && typeof record === 'object' && !Array.isArray(record) &&
+      Object.prototype.propertyIsEnumerable.call(record, key);
+  }
+
+  function validMapping(config) {
+    if (!hasField(config, 'version') || config.version !== 2 || !hasField(config, 'profiles')) return false;
+    for (var i = 0; i < families.length; i++) {
+      if (!hasField(config.profiles, families[i])) return false;
+      var profile = config.profiles[families[i]];
+      if (!hasField(profile, 'map') || !validMap(profile.map)) return false;
+    }
+    return true;
+  }
+
+  function assignMapping(config, family, source, target) {
+    if (!families.includes(family) || !validMapping(config) ||
+        !Number.isInteger(source) || !Number.isInteger(target) ||
         source < 0 || source > 15 || target < 0 || target > 15 ||
         isTrigger(source) !== isTrigger(target)) return false;
+    var map = config.profiles[family].map;
     var other = map.indexOf(target), previous = map[source];
     map[source] = target;
     map[other] = previous;
     return true;
   }
 
+  function resetMapping(config, family) {
+    if (!families.includes(family) || !validMapping(config)) return false;
+    config.profiles[family].map = identity();
+    return true;
+  }
+
   return Object.freeze({families: families, detect: detect, identity: identity,
-    isTrigger: isTrigger, assign: assign});
+    validMap: validMap, validMapping: validMapping, assignMapping: assignMapping, resetMapping: resetMapping});
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = ControllerRules;
