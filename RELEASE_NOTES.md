@@ -2,13 +2,20 @@
 
 ## What's new
 
-- Identify WASM and WebRTC sessions from the Library badge. WASM remains the default for PC. The PC WebRTC gateway is source-only for this preview.
-- Review video buffering in the local WebRTC diagnosis.
+- Faster and more responsive navigation across all four library layouts.
+- Improved cover caching and loading for large game libraries.
+- Search games by name, browse alphabetically and hide unwanted titles.
+- Redesigned action bar with controller-specific shortcuts and game profile access.
+- Improved PC discovery, pairing, library restoration and interface stability.
 
 ## Downloads
 
-- `VibeLight-v5.0.2-samirmartins.wgt` — update the Normal TV app for PC streaming over WASM or WebRTC.
+- `VibeLight-v5.0.2-samirmartins.wgt` — Samsung Smart TVs running Tizen 5.5 or later.
+
+WASM remains the default. WebRTC support is experimental.
 
 ## Installation
 
-Follow the [installation guide](INSTALLATION.md). Update the Normal app in place to retain your pairings and preferences.
+**Recommended:** Install VibeLight directly from the [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) catalog by searching for **VibeLight Tizen by samirmartins**.
+
+Alternatively, download the WGT below and follow the [installation guide](https://github.com/samirmartins/vibelight-tizen/blob/master/INSTALLATION.md).
