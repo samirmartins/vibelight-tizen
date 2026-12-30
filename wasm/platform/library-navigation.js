@@ -13,6 +13,8 @@ var LibraryNavigation = (function() {
       (typeof Navigation.isRunning !== 'function' || Navigation.isRunning());
   }
   function cancelRepeat() {
+    if (direction && typeof ConsoleLibrary !== 'undefined' && ConsoleLibrary.directionEnded)
+      ConsoleLibrary.directionEnded();
     ++epoch;
     clearTimeout(timer); timer = null; direction = null; owner = null;
   }
@@ -211,6 +213,6 @@ var LibraryNavigation = (function() {
     else if (token === epoch) reset();
     return true;
   }
-  return {handle: handle, reset: reset, suspend: suspend, resume: resume,
+  return {holdingDirection: function() { return !!direction; }, handle: handle, reset: reset, suspend: suspend, resume: resume,
     isSuspended: isSuspended, disconnect: disconnect, viewChanged: viewChanged};
 })();

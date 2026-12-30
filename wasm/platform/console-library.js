@@ -339,9 +339,9 @@ var ConsoleLibrary = (function() {
   var cachedColumns = null;
   var lastHeroArtSrc = '';
   var heroArtTimer = 0, heroArtToken = 0;
-  // Longer than any direction repeat (gamepad 100 ms): a held direction never swaps the big cover.
-  var HERO_ART_REST_MS = 300;
-  function cancelHeroArt() { clearTimeout(heroArtTimer); heroArtTimer = 0; heroArtToken++; }
+  // Longer than the 90 ms repeat. A held first step also waits for release.
+  var HERO_ART_REST_MS = 120, waitingForRelease = false;
+  function cancelHeroArt() { clearTimeout(heroArtTimer); heroArtTimer = 0; waitingForRelease = false; heroArtToken++; }
   if (typeof window !== 'undefined' && window && typeof window.addEventListener === 'function') {
     window.addEventListener('resize', function() { cachedColumns = null; scheduleCovers(); });
   }
@@ -632,7 +632,20 @@ var ConsoleLibrary = (function() {
       if (heroArt && !heroArt.hidden) heroArt.hidden = true;
       return;
     }
-    heroArtTimer = setTimeout(restHeroArt, HERO_ART_REST_MS);
+    heroArtTimer = setTimeout(function() {
+      heroArtTimer = 0;
+      if (typeof LibraryNavigation !== 'undefined' && LibraryNavigation.holdingDirection()) {
+        waitingForRelease = true;
+        return;
+      }
+      restHeroArt();
+    }, HERO_ART_REST_MS);
+  }
+  function directionEnded() {
+    if (!waitingForRelease) return;
+    waitingForRelease = false;
+    // A reversal in this poll cancels the old selection before any decode starts.
+    if (active && !isInGame && !document.hidden) heroArtTimer = setTimeout(restHeroArt, 0);
   }
   function setTextIfChanged(node, text) {
     if (node && node.textContent === text) return;
@@ -1511,7 +1524,7 @@ var ConsoleLibrary = (function() {
     invalidateCovers: invalidateCovers,
     pause: pause, resume: resume,
     open: open, ready: ready, hide: hide, suspend: suspend, visible: function() { return active; },
-    input: input, openProfile: openProfile,
+    input: input, directionEnded: directionEnded, openProfile: openProfile,
     profileChanged: function() { summarySettings = null; if (active && !isInGame) updateSelection(); },
     move: move, pageStep: pageStep, select: select, selectedId: function() { return selected; },
     onThemeLayoutChange: onThemeLayoutChange, flushHeroArt: syncHeroArtNow,

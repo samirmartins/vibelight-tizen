@@ -489,6 +489,20 @@ const heroTiming = (async () => {
   const watch = h => { const writes = [], set = h.nodes.libraryHeroArt.setAttribute;
     h.nodes.libraryHeroArt.setAttribute = (k, v) => { if (k === 'src') writes.push(v); set(k, v); }; return writes; };
 
+  const tap = loadLibraryHarness('midnight', 4, 3), tapWrites = watch(tap);
+  tap.lib.move(1, 0);
+  await wait(180);
+  assert.strictEqual(tapWrites.length, 1, 'one isolated tap updates the large cover promptly');
+  const pad = loadLibraryHarness('midnight', 4, 3), padWrites = watch(pad);
+  pad.sandbox.Navigation.right = () => pad.lib.move(1, 0);
+  const press = pressed => pad.libNav.handle({changes:[{type:'button',index:15,pressed}]});
+  press(true);
+  await wait(180);
+  assert.strictEqual(padWrites.length, 0, 'no intermediate art during the initial repeat delay');
+  press(false);
+  await wait(180);
+  assert.strictEqual(padWrites.length, 1, 'release reveals the final selection');
+
   const held = loadLibraryHarness('midnight', 4, 3), heldWrites = watch(held);
   for (const dx of [1, -1, 1, -1, 1]) { held.lib.move(dx, 0); await wait(110); }
   assert.deepStrictEqual(heldWrites, [], 'no big-cover swap while the direction repeats');
