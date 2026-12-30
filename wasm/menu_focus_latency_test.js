@@ -25,4 +25,4 @@ row.scrollIntoView = options => {scroll=options;};
 views.Hosts.view.scrollToCardRow(0,5);
 assert.equal(scroll.block,'nearest');
 assert.equal(scroll.behavior,'auto');
-console.log('PC and settings commands do not schedule delayed focus PASS');
+console.log('menu_focus_latency_test: PC and settings commands do not schedule delayed focus PASS');
