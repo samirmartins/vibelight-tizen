@@ -170,15 +170,21 @@ async function test() {
         await ConsoleLibrary.open(api);
         showSettings();
         handleSettingsView('aboutSettings');
-        byId('restoreDefaultsBtn').focus();
+        const restore = byId('restoreDefaultsBtn');
+        restore.focus();
+        const row = getComputedStyle(restore.closest('.setting-option'));
+        const button = getComputedStyle(restore);
+        const singleFocus = document.activeElement === restore && parseFloat(row.outlineWidth) >= 2 &&
+          button.outlineStyle === 'none' && button.boxShadow === 'none';
         const leaks = ['libraryPlay','libraryRefresh','libraryHints','libraryTitle','game-grid']
           .filter(id=>byId(id).getClientRects().length);
         const hidden = getComputedStyle(byId('console-panel')).display === 'none';
         byId('goBackBtn').click();
         const restored = ConsoleLibrary.visible() && byId('libraryHints').getClientRects().length > 0;
-        return {hidden,leaks,restored};
+        return {hidden,leaks,restored,singleFocus};
       },{theme,layout});
-      assert.deepEqual(settings,{hidden:true,leaks:[],restored:true},theme+' isolates Settings from the library');
+      assert(settings.singleFocus,theme+' highlights only the focused restore row');
+      assert.deepEqual(settings,{hidden:true,leaks:[],restored:true,singleFocus:true},theme+' isolates Settings from the library');
     }
     for (const width of [1280,1920]) {
       await page.setViewportSize({width,height:width*9/16});
