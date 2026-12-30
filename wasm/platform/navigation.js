@@ -164,6 +164,18 @@ function focusElement(target) {
   }
 }
 
+// Some TV dialog implementations attach their controls after the view opens.
+function focusDialogControl(view) {
+  const target = resolveElement(view.view.current());
+  if (!document.hidden && target && target.getClientRects && target.getClientRects().length) {
+    if (document.activeElement !== target) focusElement(target);
+    return;
+  }
+  setTimeout(() => {
+    if (!document.hidden && Navigation.isCurrent(view)) focusElement(view.view.current());
+  }, 100);
+}
+
 // Safely remove focus from an element
 function blurElement(target) {
   const element = resolveElement(target);
@@ -652,11 +664,10 @@ const Views = {
         this.view.reset();
       }
       mark(this.view.current());
-      setTimeout(() => { if (Navigation.isCurrent(this)) focusElement(this.view.current()); }, 100);
+      focusDialogControl(this);
     },
     leave: function() {
       unmark(this.view.current());
-      setTimeout(() => { if (!Navigation.isCurrent(this)) blurElement(this.view.current()); }, 100);
     },
   },
   PairingDialog: {
@@ -684,11 +695,10 @@ const Views = {
     enter: function() {
       this.view.reset();
       mark(this.view.current());
-      setTimeout(() => { if (Navigation.isCurrent(this)) focusElement(this.view.current()); }, 100);
+      focusDialogControl(this);
     },
     leave: function() {
       unmark(this.view.current());
-      setTimeout(() => { if (!Navigation.isCurrent(this)) blurElement(this.view.current()); }, 100);
     },
   },
   UtilityDialog: {
@@ -739,11 +749,10 @@ const Views = {
     },
     enter: function() {
       mark(this.view.current());
-      setTimeout(() => { if (Navigation.isCurrent(this)) focusElement(this.view.current()); }, 100);
+      focusDialogControl(this);
     },
     leave: function() {
       unmark(this.view.current());
-      setTimeout(() => { if (!Navigation.isCurrent(this)) blurElement(this.view.current()); }, 100);
     },
   },
   // The WebRTC pairing dialog: its buttons change with the step (compare, code, error), so the list is read from the page.
@@ -778,7 +787,7 @@ const Views = {
     enter: function(opening) {
       if (opening) this.view.reset();
       mark(this.view.current());
-      setTimeout(() => { if (Navigation.isCurrent(this)) focusElement(this.view.current()); }, 100);
+      focusDialogControl(this);
     },
     leave: function() {
       unmark(this.view.current());
@@ -813,11 +822,10 @@ const Views = {
       // Confirmations that delete or discard something always open on Cancel.
       this.view.index = 1;
       mark(this.view.current());
-      setTimeout(() => { if (Navigation.isCurrent(this)) focusElement(this.view.current()); }, 100);
+      focusDialogControl(this);
     },
     leave: function() {
       unmark(this.view.current());
-      setTimeout(() => { if (!Navigation.isCurrent(this)) blurElement(this.view.current()); }, 100);
     },
   },
   HostDetailsDialog: {
@@ -845,11 +853,10 @@ const Views = {
     },
     enter: function() {
       mark(this.view.current());
-      setTimeout(() => { if (Navigation.isCurrent(this)) focusElement(this.view.current()); }, 100);
+      focusDialogControl(this);
     },
     leave: function() {
       unmark(this.view.current());
-      setTimeout(() => { if (!Navigation.isCurrent(this)) blurElement(this.view.current()); }, 100);
     },
   },
   Settings: {
@@ -1426,11 +1433,10 @@ const Views = {
     },
     enter: function() {
       mark(this.view.current());
-      setTimeout(() => { if (Navigation.isCurrent(this)) focusElement(this.view.current()); }, 100);
+      focusDialogControl(this);
     },
     leave: function() {
       unmark(this.view.current());
-      setTimeout(() => { if (!Navigation.isCurrent(this)) blurElement(this.view.current()); }, 100);
     },
   },
   RestoreDefaultsDialog: {
@@ -1462,11 +1468,10 @@ const Views = {
       // Confirmations that delete or discard something always open on Cancel.
       this.view.index = 1;
       mark(this.view.current());
-      setTimeout(() => { if (Navigation.isCurrent(this)) focusElement(this.view.current()); }, 100);
+      focusDialogControl(this);
     },
     leave: function() {
       unmark(this.view.current());
-      setTimeout(() => { if (!Navigation.isCurrent(this)) blurElement(this.view.current()); }, 100);
     },
   },
   Apps: {
@@ -1525,11 +1530,10 @@ const Views = {
       // Confirmations that delete or discard something always open on Cancel.
       this.view.index = 1;
       mark(this.view.current());
-      setTimeout(() => { if (Navigation.isCurrent(this)) focusElement(this.view.current()); }, 100);
+      focusDialogControl(this);
     },
     leave: function() {
       unmark(this.view.current());
-      setTimeout(() => { if (!Navigation.isCurrent(this)) blurElement(this.view.current()); }, 100);
     },
   },
   WarningDialog: {
@@ -1557,11 +1561,10 @@ const Views = {
     },
     enter: function() {
       mark(this.view.current());
-      setTimeout(() => { if (Navigation.isCurrent(this)) focusElement(this.view.current()); }, 100);
+      focusDialogControl(this);
     },
     leave: function() {
       unmark(this.view.current());
-      setTimeout(() => { if (!Navigation.isCurrent(this)) blurElement(this.view.current()); }, 100);
     },
   },
   RestartMoonlightDialog: {
@@ -1591,11 +1594,10 @@ const Views = {
     },
     enter: function() {
       mark(this.view.current());
-      setTimeout(() => { if (Navigation.isCurrent(this)) focusElement(this.view.current()); }, 100);
+      focusDialogControl(this);
     },
     leave: function() {
       unmark(this.view.current());
-      setTimeout(() => { if (!Navigation.isCurrent(this)) blurElement(this.view.current()); }, 100);
     },
   },
   ExitMoonlightDialog: {
@@ -1625,11 +1627,10 @@ const Views = {
     },
     enter: function() {
       mark(this.view.current());
-      setTimeout(() => { if (Navigation.isCurrent(this)) focusElement(this.view.current()); }, 100);
+      focusDialogControl(this);
     },
     leave: function() {
       unmark(this.view.current());
-      setTimeout(() => { if (!Navigation.isCurrent(this)) blurElement(this.view.current()); }, 100);
     },
   },
 };
