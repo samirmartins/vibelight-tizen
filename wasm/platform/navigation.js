@@ -1697,11 +1697,11 @@ const Navigation = (function() {
       get().enter(true);
     }
 
-    function change(view) {
+    function change(view, options) {
       if (get() !== view && typeof LibraryNavigation !== 'undefined') LibraryNavigation.viewChanged();
       get().leave();
       viewStack[viewStack.length - 1] = view;
-      get().enter();
+      if (!options || !options.focusByCaller) get().enter();
     }
 
     function pop() {

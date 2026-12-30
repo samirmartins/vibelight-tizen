@@ -1,0 +1,80 @@
+'use strict';
+// Run with Playwright and Chrome. Count operations on the real menu, independent of machine speed.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {chromium} = require('playwright');
+const root = path.resolve(__dirname, '../wasm');
+
+async function test() {
+  const browser = await chromium.launch({executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome'});
+  try {
+    const page = await browser.newPage({viewport: {width: 1920, height: 1080}});
+    const errors = [];
+    page.on('pageerror', err => errors.push(err.message));
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.hostname !== 'library.test') return route.abort();
+      if (url.pathname === '/') {
+        const html = fs.readFileSync(path.join(root,'index.html'),'utf8')
+          .replace(/<script[^>]+src="(?:platform\.js|platform\/common\.js|\$WEBAPIS[^"]+)"[^>]*><\/script>/g,'')
+          .replace('</body>','<script>window.onload=null;</script></body>');
+        return route.fulfill({contentType:'text/html', body:html});
+      }
+      const file = path.join(root, url.pathname);
+      return file.startsWith(root + '/') && fs.existsSync(file) ? route.fulfill({path:file}) : route.abort();
+    });
+    await page.addInitScript(() => {
+      window.tizen = {application:{getAppInfo:()=>({version:'5.0.2'})},systeminfo:{getCapability:()=>'9.0'},tvinputdevice:{registerKey(){}}};
+      window.webapis = {productinfo:{getModel:()=>'Test',getRealModel:()=>'Test',getModelCode:()=>'Test',isUdPanelSupported:()=>true,is8KPanelSupported:()=>false},avinfo:{isHdrTvSupport:()=>false}};
+      window.Module = {stopStream(){},setDiagnostics(){}};
+    });
+    await page.goto('http://library.test/');
+    await page.evaluate(async () => {
+      window.startDisplayRefreshEstimator = window.stopDisplayRefreshEstimator = () => {};
+      Controller.startWatching = Controller.stopWatching = () => {};
+      window.sendMessage = () => Promise.resolve('test');
+      hosts = {}; myUniqueid = 'test';
+      window.saveHosts = window.storeData = () => {};
+      attachListeners(); restoreUiAfterWasmLoad();
+      const games = Array.from({length:500}, (_,i)=>({id:i+1, title:'Game '+(i+1)}));
+      api = {serverUid:'test', hostname:'Test', address:'pc.invalid', paired:true, online:true,
+        currentGame:0, _pollCompletionCallbacks:[], _memCachedApplist:games, pollServer(cb){cb(this);},
+        connect:async ()=>'pc.invalid', refreshServerInfo:async()=>{}, getAppListWithCacheFlush:async()=>games,
+        getBoxArt:async()=>'static/res/placeholder_error.svg'};
+      hosts = {test:api};
+      Navigation.start();
+      await ConsoleLibrary.open(api);
+      Navigation.change(Views.Apps);
+      Navigation.switch();
+      await document.fonts.ready;
+    });
+    for (const layout of ['dashboard-tiles','grid-classic','showcase-rail','carousel']) {
+      const counts = await page.evaluate(async mode => {
+        VibeLightThemes.chooseLayout(mode);
+        ConsoleLibrary.select(1); ConsoleLibrary.focusCards();
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+        const focus = HTMLElement.prototype.focus, scroll = Element.prototype.scrollIntoView;
+        let calls=0, scrolls=0;
+        HTMLElement.prototype.focus = function(...args){calls++;return focus.apply(this,args);};
+        Element.prototype.scrollIntoView = function(...args){scrolls++;return scroll.apply(this,args);};
+        try {
+          for(let i=0;i<60;i++){Navigation.right(); Navigation.left();}
+          const moves = [calls,scrolls];
+          calls=scrolls=0;
+          Navigation.up();
+          const toBar=calls;
+          calls=scrolls=0;
+          Navigation.down();
+          return {moves,toBar,back:calls,selected:document.activeElement.id};
+        } finally {
+          HTMLElement.prototype.focus=focus; Element.prototype.scrollIntoView=scroll;
+        }
+      },layout);
+      console.log(layout,counts);
+      assert.deepEqual(counts,{moves:[120,0],toBar:1,back:1,selected:'game-container-1'});
+    }
+    assert.deepEqual(errors,[]);
+  } finally {await browser.close();}
+}
+test().catch(error=>{console.error(error);process.exitCode=1;});
