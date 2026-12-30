@@ -21,3 +21,9 @@ check((f, lib) => {
   lib.profileChanged();
   assert.equal(reads, 2);
 });
+check((f, lib) => {
+  let writes = 0;
+  Object.defineProperty(f.node('libraryWake'), 'hidden', {set(){writes++;}});
+  lib.select(2);
+  assert.equal(writes, 0);
+});

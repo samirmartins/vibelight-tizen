@@ -652,7 +652,7 @@ var ConsoleLibrary = (function() {
       s.codec || 'Auto', s.hdr ? 'HDR' : 'SDR'].join(' · '));
     setTextIfChanged(el('libraryAudio'), (s.bitrate ? s.bitrate + ' Mbps' : 'Auto') + ' · Audio ' + audio);
   }
-  function updateSelection(deferArt) {
+  function updateSelection(deferArt, selectionOnly) {
     var app = picked(), r = record();
     var titleEl = el('libraryTitle');
     titleEl.setAttribute('data-i18n-skip', String(!!app));
@@ -664,14 +664,9 @@ var ConsoleLibrary = (function() {
     setTextIfChanged(playEl, label);
     actionHint();
     profileSummary(app);
-    setTextIfChanged(el('libraryRefresh'), phone() ? 'Refresh phone apps' : 'Refresh PC and library');
     // Availability is advisory. Play never wakes a PC or waits for a probe.
     var playDisabled = !app;
     if (playEl.disabled !== playDisabled) playEl.disabled = playDisabled;
-    var wakeEl = el('libraryWake');
-    var focusedControl = document.activeElement;
-    wakeEl.hidden = !!(phone() || host.online);
-    if (wakeEl.disabled !== !!wakeScope) wakeEl.disabled = !!wakeScope;
     var favEl = el('libraryFavorite');
     var favDisabled = !app || busy;
     if (favEl.disabled !== favDisabled) favEl.disabled = favDisabled;
@@ -682,6 +677,15 @@ var ConsoleLibrary = (function() {
     if (profEl.disabled !== favDisabled) profEl.disabled = favDisabled;
     setTextIfChanged(profEl, app && typeof StreamProfiles !== 'undefined' &&
       StreamProfiles.hasGame(String(host.serverUid), app.id) ? 'Profile ●' : 'Profile');
+    if (!selectionOnly) updateDeviceControls();
+    updateCardFocus(deferArt);
+  }
+  function updateDeviceControls() {
+    setTextIfChanged(el('libraryRefresh'), phone() ? 'Refresh phone apps' : 'Refresh PC and library');
+    var wakeEl = el('libraryWake');
+    var focusedControl = document.activeElement;
+    wakeEl.hidden = !!(phone() || host.online);
+    if (wakeEl.disabled !== !!wakeScope) wakeEl.disabled = !!wakeScope;
     if (el('libraryRefresh').disabled) el('libraryRefresh').disabled = false;
     var quitDisplay = !phone() && host.online && Number(host.currentGame) > 0 ? '' : 'none';
     if (el('quitRunningAppBtn').style.display !== quitDisplay) el('quitRunningAppBtn').style.display = quitDisplay;
@@ -690,6 +694,8 @@ var ConsoleLibrary = (function() {
       if (index !== -1) navIndex = index;
       else if (focusedControl === wakeEl || focusedControl.id === 'quitRunningAppBtn') focusNav(0, 'libraryPlay');
     }
+  }
+  function updateCardFocus(deferArt) {
     var card = el('game-container-' + selected);
     if (card && card.parentNode !== el('game-grid')) card = null;
     if (selectedCard !== card) {
@@ -703,7 +709,7 @@ var ConsoleLibrary = (function() {
   }
   function select(appId, deferArt) {
     if (!active || isInGame || !id(appId) || id(appId) === selected) return;
-    selected = id(appId); record().focus = selected; queueFocus(); updateSelection(!!deferArt);
+    selected = id(appId); record().focus = selected; queueFocus(); updateSelection(!!deferArt, true);
     // A loaded card needs no cover work on focus alone. Scrolling triggers its own coalesced update.
     if (!selectedCard || !selectedCard._mlCoverTitle) scheduleCovers();
   }
