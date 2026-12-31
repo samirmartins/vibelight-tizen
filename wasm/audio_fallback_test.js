@@ -19,8 +19,17 @@ async function start(rate, packetMs, limitMs = 100, Worklet) {
   let node;
   const ctx = {
     sampleRate: rate, state: 'running', destination: {maxChannelCount: channels},
-    createScriptProcessor(size) {
-      node = {bufferSize: size, connect() {}, disconnect() {}};
+    createScriptProcessor(size, inputs, outputs) {
+      assert.equal(inputs, 0);
+      assert.equal(outputs, channels);
+      node = {
+        bufferSize: size, connect() {}, disconnect() {},
+        // ScriptProcessorNode fixes channelCount to its input count at creation.
+        get channelCount() { return inputs; },
+        set channelCount(value) {
+          if (value !== inputs) throw new DOMException('Fixed input count', 'NotSupportedError');
+        }
+      };
       return node;
     }
   };
@@ -45,7 +54,7 @@ async function checkHandoff(rate, adaptiveTarget, expected) {
   assert.equal(control[6], 960, 'worklet starts with its original two packets');
   control[6] = adaptiveTarget;
   active.onprocessorerror();
-  assert.equal(control[3], 2);
+  assert.equal(control[3], 2, 'fallback starts after a worklet error with fixed input channels');
   assert.equal(control[6], expected);
   assert.equal(control[13], 960, 'native initial target is immutable');
   assert.equal(control[14], 2400, 'selected ceiling is immutable');

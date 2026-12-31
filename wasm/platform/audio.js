@@ -461,8 +461,8 @@ function _audActivateFallback(ctx, token) {
       return false;
     }
     var blockSize = 1024;
+    // ScriptProcessor fixes channelCount to the input count. Set outputs at creation.
     var node = create.call(ctx, blockSize, 0, _audChannels);
-    node.channelCount = _audChannels;
     node.channelCountMode = 'explicit';
     node.channelInterpretation = 'speakers';
     _audFallbackReadFrame = Atomics.load(_audControl, _AUD_CTL_READ) >>> 0;
