@@ -15,7 +15,7 @@ async function start(rate, packetMs, limitMs = 100, Worklet) {
   control[2] = 7;
   control[6] = control[13] = 2 * packet;
   control[14] = limitMs * sourceRate / 1000;
-  new Int16Array(memory, 128).fill(8192);
+  const pcm = new Int16Array(memory, 128).fill(8192);
   let node;
   const ctx = {
     sampleRate: rate, state: 'running', destination: {maxChannelCount: channels},
@@ -42,7 +42,7 @@ async function start(rate, packetMs, limitMs = 100, Worklet) {
   const data = Array.from({length: channels}, () => new Float32Array(1024));
   const event = {outputBuffer: {length: data[0].length, sampleRate: rate,
     numberOfChannels: channels, getChannelData: ch => data[ch]}};
-  return {control, audio, node, capacity, packet, sourceRate, data,
+  return {control, audio, node, capacity, packet, sourceRate, data, pcm,
     render: () => node.onaudioprocess(event)};
 }
 
@@ -69,16 +69,48 @@ async function checkHandoff(rate, adaptiveTarget, expected) {
     connect() {}
     disconnect() {}
   }
-  const {control} = await start(rate, 10, 50, Worklet);
+  const {control, render, capacity, pcm, data, audio} = await start(rate, 10, 50, Worklet);
   assert.equal(control[3], 1);
   assert.equal(control[6], 960, 'worklet starts with its original two packets');
   control[6] = adaptiveTarget;
+  control[0] = -4096;
+  control[1] = control[0] + 14400;
+  control[9] = 48000;
+  control[11] = 1;
+  audio.publishPipelinePosition(1000);
+  control[10] = 2500;
+  pcm.fill(-8192, (capacity - 4096) * 2);
   active.onprocessorerror();
   assert.equal(control[3], 2, 'fallback starts after a worklet error with fixed input channels');
   assert.equal(control[6], expected);
   assert.equal(control[13], 960, 'native initial target is immutable');
   assert.equal(control[14], 2400, 'selected ceiling is immutable');
   assert.equal(control[17], 0, 'handoff released the consumer gate');
+  render();
+  const skipped = control[0] + 4096 - (control[9] - 48000);
+  assert(skipped > 0 && 14400 - skipped >= expected + 2, 'retain the adaptive prefill across wrap');
+  assert(data.every(ch => ch.every(v => v === 0.25)), 'no stale audio after handoff');
+  assert.equal(control[4], 0);
+  audio.publishPipelinePosition(1200);
+  assert.equal(control[10], 0, 'recalibrate the servo after skipping old audio');
+}
+
+async function checkStartup(limitMs, depthMs, keepMs) {
+  const {control, pcm, render, data} = await start(48000, 10, limitMs);
+  const skipped = (depthMs - keepMs) * 48;
+  pcm.fill(-8192, 0, skipped * 2);
+  control[1] = depthMs * 48;
+  render();
+  assert.equal(control[0] - control[9], skipped, 'never count skipped frames as rendered');
+  assert(data.every(ch => ch.every(v => v === 0.25)), 'start on fresh PCM');
+  control[1] = control[0] + 14400;
+  render();
+  assert.equal(control[0] - control[9], skipped, 'no trimming in steady playback');
+  for (let i = 0; i < 20 && control[11]; ++i) render();
+  assert.equal(control[4], 1);
+  control[1] = control[0] + 14400;
+  render();
+  assert.equal(control[0] - control[9], skipped, 'no repeated trimming after a dropout');
 }
 
 async function stream(rate, packetMs, phase, jitterMs, seconds) {
@@ -109,6 +141,9 @@ async function stream(rate, packetMs, phase, jitterMs, seconds) {
 }
 
 (async () => {
+  await checkStartup(100, 300, 40);
+  await checkStartup(100, 100, 100);
+  await checkStartup(500, 300, 300);
   for (const rate of [16000, 22050, 24000, 32000, 44100, 48000]) {
     for (const ms of [5, 10]) for (const limit of [50, 100]) {
       for (let i = 0; i < 12; ++i) await checkPacketGaps(rate, ms, limit, i / 12);

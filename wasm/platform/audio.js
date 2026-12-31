@@ -60,6 +60,7 @@ var _audFallbackEpoch = 0;
 var _audFallbackStarted = false;
 var _audFallbackStableFrames = 0;
 var _audFallbackTargetFloor = 0;
+var _audFallbackStartupFrames = 0;
 var _audFallbackStatsCountdown = 0;
 var _audFallbackOutputData = [];
 
@@ -352,6 +353,7 @@ function _audRenderFallback(event) {
   if (epoch !== (Atomics.load(_audControl, _AUD_CTL_RESET_ACK) >>> 0)) {
     _audFallbackEpoch = epoch;
     _audFallbackReadFrame = Atomics.load(_audControl, _AUD_CTL_RESET_AT) >>> 0;
+    _audFallbackStartupFrames = 0;
     _audFallbackPhase = 0.0;
     _audFallbackStarted = false;
     _audFallbackStableFrames = 0;
@@ -365,6 +367,17 @@ function _audRenderFallback(event) {
   var writeFrame = Atomics.load(_audControl, _AUD_CTL_WRITE) >>> 0;
   var depth = (writeFrame - _audFallbackReadFrame) >>> 0;
   var target = Atomics.load(_audControl, _AUD_CTL_TARGET) >>> 0;
+  // A delayed backend switch can leave old PCM queued before the first pull.
+  // Skip it once, never during playback or rebuffering after an underrun.
+  if (_audFallbackStartupFrames) {
+    var keep = Math.max(_audFallbackStartupFrames, target + 2);
+    _audFallbackStartupFrames = 0;
+    if (depth > keep && depth > (Atomics.load(_audControl, _AUD_CTL_MAX_TARGET) >>> 0)) {
+      _audFallbackReadFrame = (writeFrame - keep) >>> 0;
+      depth = keep;
+      _audResetDrift();
+    }
+  }
   _audNoteFallbackDepth(depth);
   if (!_audFallbackStarted) {
     if (depth < target + 2) {
@@ -485,9 +498,11 @@ function _audActivateFallback(ctx, token) {
     // of headroom for the phase difference between arrivals and callbacks.
     // AudDecInit sets the initial target to two packets in source frames.
     var blockFrames = (node.bufferSize || blockSize) * _audSourceRate / (ctx.sampleRate || _audSourceRate);
-    var packetFrames = (Atomics.load(_audControl, _AUD_CTL_INITIAL_TARGET) >>> 0) / 2;
+    var packetFrames = Math.max(1, Atomics.load(_audControl, _AUD_CTL_INITIAL_TARGET) >>> 1);
     var maximum = Atomics.load(_audControl, _AUD_CTL_MAX_TARGET) >>> 0;
     _audFallbackTargetFloor = Math.min(maximum, Math.ceil(blockFrames + packetFrames));
+    // Keep a complete block plus packet headroom even at low output rates.
+    _audFallbackStartupFrames = Math.ceil(blockFrames / packetFrames + 1) * packetFrames;
     if ((Atomics.load(_audControl, _AUD_CTL_TARGET) >>> 0) < _audFallbackTargetFloor) {
       Atomics.store(_audControl, _AUD_CTL_TARGET, _audFallbackTargetFloor);
     }
