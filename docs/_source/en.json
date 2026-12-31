@@ -182,7 +182,7 @@
           "id": "streaming-modes",
           "title": "Installation package",
           "text": [
-            "Install **VibeLight Tizen by samirmartins** directly from the Apps2Samsung catalog or download `VibeLight-v5.0.2-samirmartins.wgt`.",
+            "Install **VibeLight Tizen by samirmartins** directly from the Apps2Samsung catalog or download `VibeLight-v{{published}}-samirmartins.wgt`.",
             "To stream your games, use VibeShine (recommended) or Sunshine on your PC."
           ]
         }
@@ -506,6 +506,7 @@
           "title": "Ultra-low video latency",
           "text": [
             "The **Ultra-low video latency** option enables the TV decoder’s low-latency mode. It remains off by default.",
+            "This option is unavailable on Tizen 5.5.",
             "On some TVs, especially with Tizen 9.0 or newer, it may cause a black screen or freezing. If that happens, keep it turned off.",
             "This setting is independent of the **Game Mode** available in your TV’s own settings."
           ],

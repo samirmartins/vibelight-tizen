@@ -182,7 +182,7 @@
           "id": "streaming-modes",
           "title": "Paquete de instalación",
           "text": [
-            "Instala **VibeLight Tizen by samirmartins** directamente desde el catálogo de Apps2Samsung o descarga el archivo `VibeLight-v5.0.2-samirmartins.wgt`.",
+            "Instala **VibeLight Tizen by samirmartins** directamente desde el catálogo de Apps2Samsung o descarga el archivo `VibeLight-v{{published}}-samirmartins.wgt`.",
             "Para transmitir tus juegos, usa VibeShine (recomendado) o Sunshine en tu PC."
           ]
         }
@@ -506,6 +506,7 @@
           "title": "Latencia ultrabaja de vídeo",
           "text": [
             "La opción **Latencia de vídeo ultrabaja** activa el modo de baja latencia del decodificador del TV. Permanece desactivada por defecto.",
+            "Esta opción no está disponible en Tizen 5.5.",
             "En algunos televisores, especialmente con Tizen 9.0 o superior, puede provocar pantalla negra o congelaciones. En ese caso, mantenla desactivada.",
             "Este ajuste es independiente del **Modo Juego** disponible en los ajustes del propio televisor."
           ],
