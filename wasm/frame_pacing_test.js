@@ -65,7 +65,11 @@ void connectionSawFrame(uint32_t n){lastSeenFrame=n;}void connectionReceivedComp
   assert(html.includes('<label>Frame pacing</label>'));
   assert(!html.includes('Frame pacing (experimental)'));
   assert.strictEqual((index.match(/const framePacing = /g) || []).length, 1);
-  assert.strictEqual((index.match(/framePacing, optimizeGames, rumbleFeedback, mouseEmulation,/g) || []).length, 1);
+  const toNative = loadIndexApp().nativeStreamArguments;
+  for (const framePacing of [0, 1]) {
+    const args = toNative({framePacing, optimizeGames: 1 - framePacing, rumbleFeedback: 2, mouseEmulation: 3});
+    assert.deepStrictEqual(Array.from(args.slice(12, 16)), [framePacing, 1 - framePacing, 2, 3]);
+  }
   const picture = settingsPages().BasicSettings;
   assert.deepStrictEqual(Array.from(loadNavigation().views.BasicSettings.view.func()), picture);
   const pacing = picture.indexOf('framePacingBtn');
