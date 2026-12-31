@@ -18,7 +18,7 @@ test('the gateway greets with its fingerprint, its kind and its name',{skip},asy
   assert.ok(hello.name&&hello.name.length>0,'a PC card can be named before any credential exists');
 });
 
-test('pair with the gateway through its real approval window, list its games and check its media offer',{skip,timeout:90000},async()=>{
+test('pair, list games and recover the media session after stop and disconnect',{skip,timeout:90000},async t=>{
   const {context}=loadTv({scripts:SCRIPTS}),rt=context.VibeLightWebRtc;
   const trust=new rt.TrustStore.TrustStore(context.localStorage),shown=[];
   const ui={probing(){},compare(info,go){shown.push(info);go();},connecting(){},code(c){shown.push(c);},paired(){},failed(code){shown.push('failed:'+code);},close(){}};
@@ -30,6 +30,7 @@ test('pair with the gateway through its real approval window, list its games and
   assert.ok(trust.load(card.webrtc.fingerprint));
 
   const host=context.WebRtcHost.create({runtime:rt,trust,store:context.DualHostStore,storage:context.localStorage,entry:card});
+  t.after(()=>host.close());
   await host.connect();
   const apps=await host.getAppListWithCacheFlush();
   assert.deepEqual(Array.from(apps.map(a=>a.title)),['Test Media']);
@@ -39,6 +40,14 @@ test('pair with the gateway through its real approval window, list its games and
   // The offer the TV would receive, judged by the TV's own verifier.
   const gateway=host.gateway(),messages=[];
   gateway.subscribe(m=>messages.push(m));
+  const catalog=await gateway.listApps();
+  assert.equal(catalog.sourceId,'test-source');
+  assert.deepEqual(JSON.parse(JSON.stringify(catalog.apps)),[
+    {id:'test',title:'Test Media',artworkAvailable:false,running:false}
+  ]);
+  await gateway.send({version:1,type:'get-app-artwork',appId:'test'});
+  await until(()=>messages.some(m=>m.type==='app-artwork'),'legacy artwork response');
+  assert.equal(messages.find(m=>m.type==='app-artwork').available,false);
   const settings={...rt.Preferences.defaults,width:1920,height:1080,fps:60,codec:'h264',bitrateKbps:20000,audioChannels:2,hdr:false};
   await gateway.start(host.appIdFor(apps[0].id),settings);
   await until(()=>messages.some(m=>m.type==='offer'),'the gateway\'s offer');
@@ -47,7 +56,31 @@ test('pair with the gateway through its real approval window, list its games and
   assert.doesNotThrow(()=>rt.MediaNegotiation.verifyMediaSdp(offer.sdp,settings,{offer:true}),'the TV accepts the gateway\'s media offer');
   await gateway.disconnectStream();
   await until(()=>messages.some(m=>m.type==='session-status'&&m.state==='idle'),'the end of the session');
+  // A late answer from the old offer must not cancel the replacement session.
+  messages.length=0;
+  await gateway.start('test',settings);
+  await until(()=>messages.some(m=>m.type==='offer'),'replacement offer');
+  const replacement=messages.find(m=>m.type==='offer');
+  assert.notEqual(replacement.sessionId,offer.sessionId);
+  await gateway.send({version:1,type:'answer',sessionId:offer.sessionId,sdp:'stale'});
+  await gateway.send({version:1,type:'candidate',sessionId:offer.sessionId,candidate:'stale',mid:'0'});
+  await gateway.listApps(); // Ordered response after the two stale messages.
+  assert.ok(!messages.some(m=>m.type==='error'||m.state==='error'));
+
+  // Drop the socket during negotiation. The next authenticated client can take
+  // ownership only after the old connection's media thread and lease are gone.
   host.close();
+  await host.connect();
+  const next=host.gateway(),events=[];
+  next.subscribe(m=>events.push(m));
+  await next.start('test',settings);
+  await until(()=>events.some(m=>m.type==='offer'),'offer after reconnect');
+  assert.notEqual(events.find(m=>m.type==='offer').sessionId,replacement.sessionId);
+  await Promise.all([next.disconnectStream(),next.disconnectStream()]);
+  await until(()=>events.filter(m=>m.type==='session-status'&&m.state==='idle').length===2,
+    'both stop requests acknowledged');
+  assert.equal(events.filter(m=>m.state==='stopping').length,1);
+  assert.equal(next.gatewayStatus.sessionActive,false);
 });
 
 test('the gateway refuses a TV that was never paired',{skip},async()=>{
