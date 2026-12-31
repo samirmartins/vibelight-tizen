@@ -6,7 +6,8 @@ import fs from 'node:fs';
 const read=path=>fs.readFileSync(new URL(path,import.meta.url),'utf8');
 const rows=new Map(read('../platform/menu-translations.js').split('\n').map(line=>line.trim().replace(/,$/,''))
   .filter(line=>line.startsWith('["')&&line.endsWith('"]')).map(line=>JSON.parse(line)).map(row=>[row[0],row]));
-const gateway=['main.cpp','gateway/ApplicationCatalog.cpp','gateway/SessionMessages.cpp']
+const gateway=['main.cpp','gateway/ApplicationCatalog.cpp','gateway/SessionMessages.cpp',
+  'gateway/PeerSignaling.cpp']
   .map(file=>read('../../webrtc-gateway/src/'+file)).join('\n');
 
 // Sentences the gateway writes into a message itself, plus the ones it throws on the way to starting or ending a session.
