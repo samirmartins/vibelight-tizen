@@ -72,30 +72,6 @@ static constexpr int kSpsFixupStage = 1;
 // belongs to the depacketizer, independently of decoder acceptance status.
 static constexpr uint32_t kIdrRequestIntervalMs = 500;
 
-// ─── Presentation stall detection ────────────────────────────────────────────
-//
-// The failure this catches has a specific signature: the platform keeps
-// accepting packets, so nothing upstream reports a problem, while the picture
-// and the reported playback position both stop advancing. Everything looks
-// healthy from the submission side and the screen is frozen.
-//
-// The detector only arms once the platform has proved that it reports position
-// at all and that the position was advancing, because those two facts are what
-// make a lack of movement meaningful rather than merely unobserved.
-//
-// The threshold cannot be a fixed number, because the reporting interval is not
-// documented and is not ours to choose. A platform that reports once a second
-// leaves the position legitimately unchanged for a second at a time, and a fixed
-// 750 ms threshold would then declare a stall on every reporting interval and
-// flush the pipeline forever: the protection would become the fault. So the
-// threshold calibrates itself against the largest gap actually observed while
-// presentation was known to be advancing, and only a gap several times longer
-// than anything healthy counts.
-static constexpr uint32_t kStallFloorMs = 1500;
-static constexpr uint32_t kStallHealthyGapMultiple = 4;
-static constexpr uint32_t kStallMinAppendsWithoutProgress = 30;
-static constexpr uint32_t kStallRecoveryCooldownMs = 3000;
-
 // ─── Timeline anchoring ──────────────────────────────────────────────────────
 //
 // The generated timeline is an accumulator: each frame's timestamp is the
@@ -923,15 +899,7 @@ static std::thread s_recoveryThread;
 static std::mutex s_recoveryMutex;
 static std::condition_variable s_recoveryCv;
 
-// Detector state, touched only by the decoder thread.
-static int64_t s_lastSeenPositionUs = MoonlightInstance::kNoPipelinePosition;
-static uint32_t s_lastPositionChangeMs = 0;
-static uint32_t s_appendsSinceProgress = 0;
-static bool s_positionEverAdvanced = false;
-static uint32_t s_lastRecoveryMs = 0;
-// Largest interval between two position changes seen while the position was
-// advancing. This is the platform telling us how often it intends to report.
-static uint32_t s_maxHealthyGapMs = 0;
+static mlvideo::PresentationStallDetector s_presentationStall;
 
 // Recovers a frozen pipeline, off the submission path.
 //
@@ -991,57 +959,7 @@ void MoonlightInstance::PerformPresentationRecovery() {
 void MoonlightInstance::NotePresentationProgress(
   bool collectStats, int64_t positionUs, uint32_t nowMs
 ) {
-  if (positionUs == kNoPipelinePosition) {
-    // The platform does not report position on this model, so a stall is not
-    // observable and the detector stays disarmed for the whole session.
-    return;
-  }
-
-  if (positionUs != s_lastSeenPositionUs) {
-    if (s_lastSeenPositionUs != kNoPipelinePosition && positionUs > s_lastSeenPositionUs) {
-      // This gap was healthy by definition: it ended in the position advancing.
-      const uint32_t gapMs = nowMs - s_lastPositionChangeMs;
-      if (s_positionEverAdvanced && gapMs > s_maxHealthyGapMs) {
-        s_maxHealthyGapMs = gapMs;
-      }
-      s_positionEverAdvanced = true;
-    }
-    s_lastSeenPositionUs = positionUs;
-    s_lastPositionChangeMs = nowMs;
-    s_appendsSinceProgress = 0;
-    return;
-  }
-
-  s_appendsSinceProgress++;
-
-  if (!s_positionEverAdvanced) {
-    // Still warming up: the position has never moved, so there is no baseline
-    // that says it should be moving now.
-    return;
-  }
-  if (s_appendsSinceProgress < kStallMinAppendsWithoutProgress) {
-    return;
-  }
-
-  // Until a healthy gap has been measured, there is nothing to compare against
-  // and the floor alone would be a guess about the platform's reporting rate.
-  if (s_maxHealthyGapMs == 0) {
-    return;
-  }
-
-  uint32_t thresholdMs = s_maxHealthyGapMs * kStallHealthyGapMultiple;
-  if (thresholdMs < kStallFloorMs) {
-    thresholdMs = kStallFloorMs;
-  }
-  if (nowMs - s_lastPositionChangeMs < thresholdMs) {
-    return;
-  }
-  if (nowMs - s_lastRecoveryMs < kStallRecoveryCooldownMs) {
-    return;
-  }
-
-  s_lastRecoveryMs = nowMs;
-  s_appendsSinceProgress = 0;
+  if (!s_presentationStall.Note(positionUs, nowMs)) return;
   if (collectStats) {
     m_ActiveWndVideoStats.presentationRecoveries++;
   }
@@ -1054,12 +972,7 @@ static void StartRecoveryThread() {
   if (s_recoveryThread.joinable()) {
     return;
   }
-  s_lastSeenPositionUs = MoonlightInstance::kNoPipelinePosition;
-  s_lastPositionChangeMs = LiGetMillis();
-  s_appendsSinceProgress = 0;
-  s_positionEverAdvanced = false;
-  s_lastRecoveryMs = 0;
-  s_maxHealthyGapMs = 0;
+  s_presentationStall = {};
   s_recoveryRequested.store(false, std::memory_order_relaxed);
   s_recoveryThreadRunning.store(true, std::memory_order_release);
   s_recoveryThread = std::thread(RecoveryLoop);
