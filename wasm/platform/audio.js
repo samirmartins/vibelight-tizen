@@ -59,6 +59,7 @@ var _audFallbackPhase = 0.0;
 var _audFallbackEpoch = 0;
 var _audFallbackStarted = false;
 var _audFallbackStableFrames = 0;
+var _audFallbackTargetFloor = 0;
 var _audFallbackStatsCountdown = 0;
 var _audFallbackOutputData = [];
 
@@ -430,7 +431,8 @@ function _audRenderFallback(event) {
   if (_audFallbackStableFrames >= outputRate * 60) {
     _audFallbackStableFrames = 0;
     var currentTarget = Atomics.load(_audControl, _AUD_CTL_TARGET) >>> 0;
-    var initialTarget = Atomics.load(_audControl, _AUD_CTL_INITIAL_TARGET) >>> 0;
+    var initialTarget = Math.max(_audFallbackTargetFloor,
+      Atomics.load(_audControl, _AUD_CTL_INITIAL_TARGET) >>> 0);
     if (currentTarget > initialTarget) {
       var reduce = Math.max(1, Math.round(_audSourceRate * 0.0025));
       Atomics.store(_audControl, _AUD_CTL_TARGET,
@@ -458,7 +460,8 @@ function _audActivateFallback(ctx, token) {
       _audStats.backend = 'unavailable';
       return false;
     }
-    var node = create.call(ctx, 1024, 0, _audChannels);
+    var blockSize = 1024;
+    var node = create.call(ctx, blockSize, 0, _audChannels);
     node.channelCount = _audChannels;
     node.channelCountMode = 'explicit';
     node.channelInterpretation = 'speakers';
@@ -475,6 +478,16 @@ function _audActivateFallback(ctx, token) {
       _audProcessFallback(event);
     };
     node.connect(ctx.destination);
+    // Depth is sampled before pulling a whole block. Leave one Opus packet
+    // of headroom for the phase difference between arrivals and callbacks.
+    // AudDecInit sets the initial target to two packets in source frames.
+    var blockFrames = (node.bufferSize || blockSize) * _audSourceRate / (ctx.sampleRate || _audSourceRate);
+    var packetFrames = (Atomics.load(_audControl, _AUD_CTL_INITIAL_TARGET) >>> 0) / 2;
+    var maximum = Atomics.load(_audControl, _AUD_CTL_MAX_TARGET) >>> 0;
+    _audFallbackTargetFloor = Math.min(maximum, Math.ceil(blockFrames + packetFrames));
+    if ((Atomics.load(_audControl, _AUD_CTL_TARGET) >>> 0) < _audFallbackTargetFloor) {
+      Atomics.store(_audControl, _AUD_CTL_TARGET, _audFallbackTargetFloor);
+    }
     _audScriptNode = node;
     Atomics.store(_audControl, _AUD_CTL_MODE, _AUD_MODE_FALLBACK);
     _audStats.backend = 'ScriptProcessor';
