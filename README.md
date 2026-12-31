@@ -27,13 +27,13 @@ Install VibeLight on a Samsung TV with **Tizen 5.5+** and connect your PC and TV
 2. **Alternatively**, [download the latest WGT](https://github.com/samirmartins/vibelight-tizen/releases/latest) and follow the [installation guide](INSTALLATION.md).
 3. **Connect your PC:** Install [VibeShine](https://github.com/Nonary/VibeShine) (recommended) or [Sunshine](https://app.lizardbyte.dev/Sunshine/) and pair your TV.
 
-For the lowest latency, turn off the TV's [picture processing](TV-PICTURE-SETTINGS.md) or enable Game Mode on your TV.
+For the lowest latency, turn off the TV's [picture processing](TV-PICTURE-SETTINGS.md) or enable Game Mode on your TV. If audio is delayed, select Standard sound mode and disable Adaptive Sound and Auto Volume while streaming.
 
-## What's new in v5.0.2
+## What's new in v5.0.3
 
-Faster navigation, smarter cover caching, game search, alphabetical browsing, hidden games and a redesigned action bar with controller-specific shortcuts.
+Improved controller responsiveness, audio stability and video freeze recovery, along with more reliable controller settings and better compatibility across Tizen versions.
 
-[Full changelog](CHANGELOG.md#v502) · [Download VibeLight-v5.0.2-samirmartins.wgt](https://github.com/samirmartins/vibelight-tizen/releases/latest)
+[Full changelog](CHANGELOG.md#v503) · [Download VibeLight-v5.0.3-samirmartins.wgt](https://github.com/samirmartins/vibelight-tizen/releases/download/v5.0.3/VibeLight-v5.0.3-samirmartins.wgt)
 
 ## Documentation
 
@@ -45,8 +45,8 @@ Illustrated setup, controller mapping and searchable answers. Settings →
 General & about → Guide and help opens a QR code for your phone and an offline
 controls reference on the TV.
 
-**Latest release: [v5.0.2](https://github.com/samirmartins/vibelight-tizen/releases/tag/v5.0.2)** ·
-[Changelog](CHANGELOG.md#v502) · [Release notes](RELEASE_NOTES.md).
+**Latest release: [v5.0.3](https://github.com/samirmartins/vibelight-tizen/releases/tag/v5.0.3)** ·
+[Changelog](CHANGELOG.md#v503) · [Release notes](RELEASE_NOTES.md).
 
 ## Interface
 
@@ -69,8 +69,8 @@ Simulated PCs and session data · [Image credits and licenses](docs/images/ATTRI
 - Defaults: H.264, 1080p, 60 FPS, 30 Mbps; frame pacing ON, rumble ON, mouse mode OFF.
   The adaptive audio buffer has a default 100 ms ceiling, not fixed 100 ms latency.
 - Experimental 120 FPS on TVs that support it.
-- Ultra-low video latency may be unstable on some TVs/system versions (a compatibility
-  warning is shown on Tizen 9.0+). It remains OFF by default.
+- Ultra-low video latency is disabled by default and unavailable on Tizen 5.5.
+  It may cause instability on some TVs, particularly on Tizen 9.0 and later.
 - **WebRTC (experimental):** optional PC streaming through a separate gateway.
 
 ## Development and feedback

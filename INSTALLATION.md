@@ -6,7 +6,7 @@ This is the Markdown installation reference. The illustrated guide is online in
 [English](https://vibelight.samirmartins.com.br/?lang=en#install),
 [Português (Brasil)](https://vibelight.samirmartins.com.br/pt-br/?lang=pt-br#install)
 and [Español](https://vibelight.samirmartins.com.br/es/?lang=es#install).
-It covers [v5.0.2](https://github.com/samirmartins/vibelight-tizen/releases/tag/v5.0.2).
+It covers [v5.0.3](https://github.com/samirmartins/vibelight-tizen/releases/tag/v5.0.3).
 
 ## Apps2Samsung (recommended)
 
@@ -17,11 +17,11 @@ It covers [v5.0.2](https://github.com/samirmartins/vibelight-tizen/releases/tag/
 
 Alternatively, [download the latest WGT](https://github.com/samirmartins/vibelight-tizen/releases/latest) and install it manually through Apps2Samsung.
 
-**Current installation package:** `VibeLight-v5.0.2-samirmartins.wgt`
+**Current installation package:** `VibeLight-v5.0.3-samirmartins.wgt`
 
-For the lowest latency, disable [picture processing](TV-PICTURE-SETTINGS.md) or enable Game Mode on your TV.
+For the lowest latency, disable [picture processing](TV-PICTURE-SETTINGS.md) or enable Game Mode on your TV. If audio is delayed, select Standard sound mode and disable Adaptive Sound and Auto Volume while streaming.
 
-The in-app **Ultra-low video latency** setting controls the video decoder and defaults to **OFF**. It may cause instability on some TVs, particularly on Tizen 9.0+.
+The in-app **Ultra-low video latency** setting controls the video decoder and defaults to **OFF**. It is unavailable on Tizen 5.5 and may cause instability on some TVs, particularly on Tizen 9.0+.
 
 ### Updates
 

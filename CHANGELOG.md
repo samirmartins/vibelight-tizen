@@ -7,6 +7,53 @@ the history of [brightcraft/moonlight-tizen](https://github.com/brightcraft/moon
 kept here so the trail back is not lost. The version numbering restarts at v2.0.0 for
 that reason: the two lines are separate and should never be read as one.
 
+## v5.0.3
+
+### Gameplay and performance
+
+- Added adaptive gamepad polling during WASM streaming, with up to four additional input samples between stable animation frames.
+- Introduced automatic polling backoff when TV timers cannot keep up.
+- Improved video freeze detection by excluding playback stalls and submission gaps from clock calibration.
+- Improved recovery from repeated video freezes.
+
+### Audio
+
+- Fixed audio channel selection when starting or resuming a stream, including stereo, 5.1 and 7.1 configurations.
+- Fixed ScriptProcessor initialization on TVs with stricter Web Audio implementations.
+- Improved fallback audio buffering to accommodate complete output blocks and incoming audio packets.
+- Prevented stale audio playback during delayed fallback initialization.
+- Fixed audio resampling behavior during packet delivery gaps.
+- Improved adaptive buffer recovery after sustained stable playback.
+- Preserved AudioWorklet as the preferred audio engine.
+
+### Interface and compatibility
+
+- Simplified the pairing PIN dialog and improved focus handling.
+- Improved settings navigation and preference management.
+- Fixed controller mapping and analog tuning persistence.
+- Added consistent controller profile validation across WASM and WebRTC.
+- Unified streaming profile resolution across the library, WASM and WebRTC.
+- Enforced ultra-low video latency restrictions on Tizen 5.5.
+- Fixed startup failures on TVs without access to the optional HDR capability API.
+
+### Diagnostics
+
+- Improved detection of audio underruns and overruns during stream startup.
+- Improved accounting of rejected video frames.
+- Updated the troubleshooting guide with recommendations for TV audio processing and synchronization.
+
+### WebRTC and PC Gateway
+
+- Reorganized gateway session management, media streaming and connection handling.
+- Improved test coverage for renegotiation, disconnection and recovery.
+
+### Development and testing
+
+- Added the Blue Ridge streaming benchmark for repeatable performance comparisons.
+- Expanded automated regression coverage for audio, video recovery, controller input and streaming profiles.
+
+`VibeLight-v5.0.3-samirmartins.wgt`
+
 ## v5.0.2
 
 ### New features

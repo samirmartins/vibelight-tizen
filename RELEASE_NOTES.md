@@ -1,16 +1,16 @@
-# VibeLight Tizen v5.0.2
+# VibeLight Tizen v5.0.3
 
 ## What's new
 
-- Faster and more responsive navigation across all four library layouts.
-- Improved cover caching and loading for large game libraries.
-- Search games by name, browse alphabetically and hide unwanted titles.
-- Redesigned action bar with controller-specific shortcuts and game profile access.
-- Improved PC discovery, pairing, library restoration and interface stability.
+- Improved controller responsiveness during gameplay with adaptive input polling.
+- Improved audio stability and compatibility, especially on TVs using the fallback audio engine.
+- Improved recovery from video freezes during streaming.
+- More reliable controller mapping, analog stick settings and streaming profiles.
+- Improved compatibility with older Tizen versions and TVs with limited HDR support.
 
 ## Downloads
 
-- `VibeLight-v5.0.2-samirmartins.wgt` — Samsung Smart TVs running Tizen 5.5 or later.
+- `VibeLight-v5.0.3-samirmartins.wgt` — Samsung Smart TVs running Tizen 5.5 or later.
 
 WASM remains the default. WebRTC support is experimental.
 

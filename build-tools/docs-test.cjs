@@ -47,37 +47,55 @@ for(const code of codes){
  assert(html.includes(code+'-library.jpg') && !html.includes('tv-stage'),code+' hero shows static default Split+Prism library image');
  assert(html.includes('hreflang="en"') && html.includes('hreflang="pt-BR"') && html.includes('hreflang="es"'));
 }
-// Release documents follow the single published version declared for the site
-// (build-docs.cjs). The app may already be a newer, unpublished candidate, and
-// the CMake project version always follows res/config.xml.
+// The website and build guide track the published release. The README, installation
+// guide and latest changelog section follow the version in the release notes.
 const read=file=>fs.readFileSync(path.join(root,file),'utf8');
 const semver=value=>{assert(/^[0-9]+\.[0-9]+\.[0-9]+$/.test(value),'version '+value);return value.split('.').map(Number);};
 const notOlder=(a,b)=>{const x=semver(a),y=semver(b);for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]>y[i];return true;};
+const widgetName=version=>'VibeLight-v'+version+'-samirmartins.wgt';
+function checkWidget(file,text,version){
+ const names=text.match(/VibeLight-v[\d.]+-samirmartins\.wgt/g)||[];
+ assert(names.length && names.every(name=>name===widgetName(version)),file+' should identify '+widgetName(version));
+}
 function checkRelease(published,docs){
- const tag='https://github.com/samirmartins/vibelight-tizen/releases/tag/v'+published,anchor='v'+published.replace(/\./g,'');
+ const tag=version=>'https://github.com/samirmartins/vibelight-tizen/releases/tag/v'+version;
+ const anchor=version=>'v'+version.replace(/\./g,'');
  const app=(docs['res/config.xml'].match(/<widget [^>]*\bversion="([0-9.]+)"/)||[])[1];
  const cmake=(docs['CMakeLists.txt'].match(/^project\(MoonlightWasm VERSION ([0-9.]+)\)$/m)||[])[1];
  assert.equal(cmake,app,'CMakeLists.txt project version follows res/config.xml');
  assert(notOlder(app,published),'app version '+app+' is the published release or a newer candidate');
+ const notes=docs['RELEASE_NOTES.md'];
+ const version=[published,app].find(v=>notes.startsWith('# VibeLight Tizen v'+v+'\n'));
+ assert(version,'RELEASE_NOTES.md describes the published release or the current preview');
+ const latest=docs['CHANGELOG.md'].split(/^## /m)[1]||'';
+ assert(latest.startsWith('v'+version+'\n'),'CHANGELOG.md opens with the version in RELEASE_NOTES.md');
+ checkWidget('CHANGELOG.md',latest,version);
+ checkWidget('RELEASE_NOTES.md',notes,version);
  const readme=docs['README.md'];
+ assert(readme.includes("## What's new in v"+version+'\n'),'README.md announces v'+version);
  assert.equal((readme.match(/Latest release: \[v/g)||[]).length,1,'one latest-release line in README.md');
- assert(readme.includes('**Latest release: ['+'v'+published+']('+tag+')**'),'README.md names the published release');
- assert(readme.includes('(CHANGELOG.md#'+anchor+')'),'README.md links the published changelog section');
- assert(docs['INSTALLATION.md'].includes('It covers [v'+published+']('+tag+').'),'INSTALLATION.md covers the published release');
+ assert(readme.includes('**Latest release: [v'+version+']('+tag(version)+')**'),'README.md links the release in RELEASE_NOTES.md');
+ assert(readme.includes('(CHANGELOG.md#'+anchor(version)+')'),'README.md links the current changelog section');
+ checkWidget('README.md',readme,version);
+ assert(docs['INSTALLATION.md'].includes('It covers [v'+version+']('+tag(version)+').'),'INSTALLATION.md links the release in RELEASE_NOTES.md');
+ checkWidget('INSTALLATION.md',docs['INSTALLATION.md'],version);
  const tools=docs['build-tools/README.md'];
- assert(tools.includes('(../CHANGELOG.md#'+anchor+')')&&tools.includes('describe v'+published+'.'),'build-tools/README.md describes the published release');
- assert([published,app].some(version=>docs['RELEASE_NOTES.md'].split('\n')[0]==='# VibeLight Tizen v'+version),
-  'RELEASE_NOTES.md describes the published release or the current preview');
+ assert(tools.includes('(../CHANGELOG.md#'+anchor(published)+')')&&tools.includes('describe v'+published+'.'),'build-tools/README.md describes the published release');
  assert(!/\*\*ForceGM:\*\*/.test(docs['RELEASE_NOTES.md']),'RELEASE_NOTES.md does not advertise ForceGM download');
  assert(!/\*\*ForceGM:\*\*/.test(docs['INSTALLATION.md']),'INSTALLATION.md does not advertise ForceGM download');
  assert(!/\*\*ForceGM\*\*/.test(docs['README.md']),'README.md does not advertise ForceGM download');
  assert(new RegExp('^## v'+published.replace(/\./g,'\\.')+'$','m').test(docs['CHANGELOG.md']),'CHANGELOG.md section for the published release');
+ return version;
 }
 const releaseFiles=['res/config.xml','CMakeLists.txt','README.md','INSTALLATION.md','build-tools/README.md','RELEASE_NOTES.md','CHANGELOG.md'];
 const release=Object.fromEntries(releaseFiles.map(file=>[file,read(file)]));
-checkRelease(metadata.published,release);
+const releaseVersion=checkRelease(metadata.published,release);
 // Negative controls: a stale page or a CMake version that lags behind are rejected.
-assert.throws(()=>checkRelease(metadata.published,{...release,'INSTALLATION.md':release['INSTALLATION.md'].replaceAll('v'+metadata.published,'v0.0.1')}),/INSTALLATION/);
+for(const file of ['README.md','INSTALLATION.md','RELEASE_NOTES.md','CHANGELOG.md']){
+ const stale=release[file].replace(widgetName(releaseVersion),widgetName('0.0.1'));
+ assert.throws(()=>checkRelease(metadata.published,{...release,[file]:stale}),/should identify/);
+}
+assert.throws(()=>checkRelease(metadata.published,{...release,'INSTALLATION.md':release['INSTALLATION.md'].replace('/tag/v'+releaseVersion,'/tag/v0.0.1')}),/INSTALLATION/);
 assert.throws(()=>checkRelease(metadata.published,{...release,'CMakeLists.txt':release['CMakeLists.txt'].replace(/(project\(MoonlightWasm VERSION )[0-9.]+/,'$10.0.1')}),/CMakeLists/);
 assert.throws(()=>checkRelease('999.0.0',release),/app version/);
 
@@ -124,14 +142,13 @@ const guideCss=read('docs/assets/guide.css');
 assert(guideCss.includes('--bg:#111319') && guideCss.includes('--surface:#1c212c'), 'guide.css uses Prism background and surface tokens');
 assert(!guideCss.includes('#9af2d4') && !guideCss.includes('#0c1119'), 'legacy mint/slate palette removed from guide.css');
 assert(read('build-tools/build-docs.cjs').includes('content="#111319"'), 'build-docs.cjs emits Prism theme-color');
-console.log('docs-test: three-language parity, accent-aware answer search, excerpts, stable routes, locale links, release version '+metadata.published+' across documents and '+links.checked+' Markdown links PASS');
-
-for(const file of ['README.md','INSTALLATION.md','CHANGELOG.md','RELEASE_NOTES.md',
-    'docs/_source/en.json','docs/_source/pt-br.json','docs/_source/es.json']){
-  const text=read(file);
-  if (!file.startsWith('docs/')) {
-    assert(!/VibeLight-Android-|WebRTC on Android|Host APK/i.test(text),file+' advertises a retired package');
-    assert(text.includes('WebRTC'),file+' should describe WebRTC for PC');
-  }
-  assert(text.includes('VibeLight-v5.0.2-samirmartins.wgt'),file+' should identify the Normal widget');
+for(const file of ['README.md','INSTALLATION.md','CHANGELOG.md','RELEASE_NOTES.md']){
+  const text=release[file];
+  assert(!/VibeLight-Android-|WebRTC on Android|Host APK/i.test(text),file+' advertises a retired package');
+  assert(text.includes('WebRTC'),file+' should describe WebRTC for PC');
 }
+for(const code of codes){
+ const file='docs/_source/'+code+'.json';
+ checkWidget(file,read(file).replaceAll('{{published}}',metadata.published),metadata.published);
+}
+console.log('docs-test: site and build guide '+metadata.published+', release and installation documents '+releaseVersion+', three-language parity, search and '+links.checked+' Markdown links PASS');
