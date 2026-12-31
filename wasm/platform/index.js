@@ -28,7 +28,12 @@ try {
 } catch (e) {
   console.error('Operation failed; private details omitted.');
 }
-var isHdrCapable = webapis.avinfo.isHdrTvSupport(); // Check if the device supports HDR
+// System info only. Some TV runtimes omit avinfo or reject the query.
+var isHdrCapable = null;
+try {
+  if (webapis.avinfo && typeof webapis.avinfo.isHdrTvSupport === 'function')
+    isHdrCapable = webapis.avinfo.isHdrTvSupport();
+} catch (e) { console.warn('HDR capability unavailable'); }
 var hosts = {}; // Hosts is an associative array of NvHTTP objects, keyed by server UID
 var activePolls = {}; // Hosts currently being polled. An associated array of polling IDs, keyed by server UID
 var pairingCert; // Loads the generated certificate
@@ -2846,7 +2851,7 @@ function loadSystemInfo() {
     console.log('%c[index.js, loadSystemInfo]', 'color: green;', 'TV Model Name: ' + (modelName ? modelName : 'Unknown'));
     console.log('%c[index.js, loadSystemInfo]', 'color: green;', 'TV Model Group: ' + (modelGroup ? modelGroup : 'Unknown'));
     console.log('%c[index.js, loadSystemInfo]', 'color: green;', '4K Panel: ' + (is4kPanel ? 'Yes' : 'No'));
-    console.log('%c[index.js, loadSystemInfo]', 'color: green;', 'HDR Capable: ' + (isHdrCapable ? 'Yes' : 'No'));
+    console.log('%c[index.js, loadSystemInfo]', 'color: green;', 'HDR Capable: ' + (isHdrCapable == null ? 'Unknown' : isHdrCapable ? 'Yes' : 'No'));
     // Insert the system information into the placeholder
     systemInfoPlaceholder.innerText =
       'App Version: ' + appInfo.name + ' v' + buildVer + '\n' +

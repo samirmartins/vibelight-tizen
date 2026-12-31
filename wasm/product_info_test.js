@@ -12,4 +12,14 @@ const broken=load(()=>{const e=new Error('WebAPIException');e.name='WebAPIExcept
 assert.strictEqual(broken.modelGroup,'','a failing model code must not stop the app from loading');
 assert.strictEqual(broken.modelName,'name');assert.strictEqual(broken.is4kPanel,true);
 assert.strictEqual(load(()=>'15_HAWKP').modelGroup,'15_HAWKP','a TV that answers keeps its model code');
-console.log('product_info_test: a failing model code does not block loading PASS');
+const loadIndexApp=require('./fixtures/index-app.cjs');
+const productinfo=loadIndexApp().webapis.productinfo;
+for (const [avinfo,expected] of [
+  [undefined,null], [{},null], [{isHdrTvSupport(){throw Error('unavailable');}},null],
+  [{isHdrTvSupport:()=>false},false], [{isHdrTvSupport:()=>true},true]
+]) {
+  const app=loadIndexApp({webapis:{productinfo,avinfo}});
+  assert.strictEqual(app.isHdrCapable,expected);
+  assert.strictEqual(app.onload,app.onWindowLoad,'startup must still be registered');
+}
+console.log('product_info_test: optional model and HDR information cannot block startup PASS');
