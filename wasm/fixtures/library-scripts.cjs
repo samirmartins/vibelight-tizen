@@ -3,7 +3,7 @@
 // publisher (library-navigation) is loaded separately by navigation tests.
 const fs = require('fs'), vm = require('vm');
 const html = fs.readFileSync('wasm/index.html', 'utf8');
-const files = [...html.matchAll(/src="(platform\/(?:library-[\w-]+|console-library)\.js)"/g)]
+const files = [...html.matchAll(/src="(platform\/(?:stream-configuration|library-[\w-]+|console-library)\.js)"/g)]
   .map(match => match[1]).filter(file => file !== 'platform/library-navigation.js');
 const scripts = files.map(file => ({file, source:fs.readFileSync('wasm/' + file, 'utf8')}));
 exports.source = scripts.map(script => script.source).join('\n');

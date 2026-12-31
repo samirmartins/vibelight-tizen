@@ -57,6 +57,11 @@ async function run(options = {}) {
       for (const [id, profile] of Object.entries(entry.games || {})) assert(api.setGame(uid, Number(id), profile));
     }
   }
+  if (options.settings) c.currentStreamSettings = () => options.settings;
+  if (options.display !== undefined) {
+    vm.runInContext(fs.readFileSync('wasm/platform/high-refresh.js', 'utf8'), c);
+    c.window._mlDisplayRefreshX100 = options.display;
+  }
   const timersBefore = f.timers.size;
   c.startGame(f.host, 2);
   await f.flush();
@@ -84,6 +89,21 @@ const A = {width: 2, height: 3, fps: 4, bitrate: 5, audio: 16, codec: 19, hdr: 2
     assert.strictEqual(after.args.length, 26);
     for (const name of ['args', 'launches', 'diagnostics', 'refresh', 'stages'])
       assert.deepStrictEqual(after[name], before[name], name + ' ' + audio + ' resume=' + resume);
+  }
+  // A stale global combination must obey the same H.264 constraint as a profile.
+  for (const resume of [false, true]) {
+    const settings = Object.freeze({resolution:'1920:1080', frameRate:'120', codec:'H264', hdr:true,
+      bitrate:32.5, audio:'71Surround'});
+    const result = await run({resume, settings, display:6000});
+    const host = result.launches[0].slice(resume ? 0 : 1);
+    assert.strictEqual(host[0], '1920x1080x60');
+    assert.strictEqual(host[4], 0, 'H.264 host request is SDR');
+    assert.strictEqual(result.args[A.hdr], 0);
+    assert.strictEqual(result.args[A.fps], '60');
+    assert.strictEqual(result.args[A.bitrate], '32500');
+    assert.strictEqual(result.diagnostics[0].config.hdr, false);
+    assert.strictEqual(result.diagnostics[0].config.bitrate, 32.5);
+    assert.strictEqual(result.diagnostics[0].config.audio, '71Surround');
   }
   // A stale checked switch must not bypass the platform restriction.
   for (const resume of [false, true]) for (const platform of ['5.5', '6.0', '9.0']) {

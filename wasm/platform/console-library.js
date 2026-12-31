@@ -317,6 +317,10 @@ var ConsoleLibrary = (function() {
     var play = el('libraryPlay');
     setTextIfChanged(el('keyAction'), focus.section || !selected ? 'Select' : play.textContent);
   }
+  function summaryResolution(value) {
+    var size = String(value).split(':');
+    return value === '3840:2160' ? '4K' : size[1] ? size[1] + 'p' : 'Auto';
+  }
   var summarySettings;
   function profileSummary(app) {
     var summary = el('librarySummary');
@@ -325,14 +329,16 @@ var ConsoleLibrary = (function() {
     if (summary.hidden !== hidden) summary.hidden = hidden;
     if (summary.hidden) return;
     if (!summarySettings) summarySettings = currentStreamSettings();
-    var current = summarySettings;
-    var profile = typeof effectiveStreamProfile === 'function' && effectiveStreamProfile(host, app.id, current);
-    var s = Object.assign({}, current, profile && profile.values);
-    var size = String(s.resolution).split(':');
-    var resolution = s.resolution === '3840:2160' ? '4K' : size[1] ? size[1] + 'p' : 'Auto';
+    var external = host.external === true && typeof host.play === 'function';
+    var stream = resolveStreamSettings(host, app.id, summarySettings, external ? 'webrtc' : 'wasm');
+    var s = stream.values, requested = stream.requested;
+    var resolution = summaryResolution(s.resolution);
+    if (requested.resolution !== s.resolution) resolution = summaryResolution(requested.resolution) + '→' + resolution;
+    var fps = s.frameRate ? s.frameRate + ' FPS' : 'Auto';
+    if (stream.notes.indexOf('display-rate-limit') !== -1) fps = requested.frameRate + '→' + fps;
+    var hdr = s.hdr ? 'HDR' : requested.hdr ? 'HDR→SDR' : 'SDR';
     var audio = {Stereo:'Stereo', '51Surround':'5.1', '71Surround':'7.1'}[s.audio] || 'Auto';
-    setTextIfChanged(el('libraryVideo'), [resolution, s.frameRate ? s.frameRate + ' FPS' : 'Auto',
-      s.codec || 'Auto', s.hdr ? 'HDR' : 'SDR'].join(' · '));
+    setTextIfChanged(el('libraryVideo'), [resolution, fps, s.codec || 'Auto', hdr].join(' · '));
     setTextIfChanged(el('libraryAudio'), (s.bitrate ? s.bitrate + ' Mbps' : 'Auto') + ' · Audio ' + audio);
   }
   function updateSelection(deferArt, selectionOnly) {

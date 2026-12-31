@@ -26,6 +26,10 @@ export function loadTv({scripts=[],globals={},storage=new MemoryStorage()}={}){
   context.window=context;
   vm.createContext(context);
   vm.runInContext(read('platform/webrtc/webrtc-runtime.bundle.js'),context,{filename:'webrtc-runtime.bundle.js'});
+  if (scripts.includes('platform/webrtc-bridge.js')) {
+    const settings = 'platform/stream-configuration.js';
+    vm.runInContext(read(settings), context, {filename:settings});
+  }
   for(const script of scripts)vm.runInContext(read(script),context,{filename:script});
   return {context,storage};
 }

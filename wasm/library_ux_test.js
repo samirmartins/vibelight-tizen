@@ -129,6 +129,40 @@ async function deviceLabels() {
   assert.equal(f.node('libraryHost').textContent, 'PC');
 }
 
+async function effectiveSummary() {
+  const f = fixture(), c = f.c, vm = require('vm'), fs = require('fs');
+  vm.runInContext(fs.readFileSync('wasm/platform/high-refresh.js', 'utf8'), c);
+  c._mlDisplayRefreshX100 = 6000;
+  const settings = Object.freeze({resolution:'1920:1080', frameRate:'120', bitrate:45, codec:'HEVC', hdr:true, audio:'Stereo'});
+  c.currentStreamSettings = () => settings;
+  await f.open();
+  assert.equal(f.node('libraryVideo').textContent, '1080p · 120→60 FPS · HEVC · HDR');
+  assert(!c.localStorage.getItem('vibelight.high-refresh.pending'));
+  c._mlDisplayRefreshX100 = 12000;
+  c.ConsoleLibrary.profileChanged();
+  assert.equal(f.node('libraryVideo').textContent, '1080p · 120 FPS · HEVC · HDR');
+  assert(!c.localStorage.getItem('vibelight.high-refresh.pending'), 'preview never arms the launch guard');
+  vm.runInContext(fs.readFileSync('wasm/platform/stream-profiles.js', 'utf8'), c);
+  c.maxSupportedWidth = 1920;
+  assert(c.StreamProfiles.setHost(f.host.serverUid, {bitrate:50, resolution:'3840:2160', audio:'71Surround'}));
+  assert(c.StreamProfiles.setGame(f.host.serverUid, 1, {bitrate:25, codec:'H264'}));
+  c._mlDisplayRefreshX100 = 6000;
+  c.ConsoleLibrary.profileChanged();
+  assert.equal(f.node('libraryVideo').textContent, '4K→1080p · 120→60 FPS · H264 · HDR→SDR');
+  assert.equal(f.node('libraryAudio').textContent, '25 Mbps · Audio 7.1');
+  const plan = c.resolveStreamSettings(f.host, 1, settings, 'wasm');
+  assert.deepStrictEqual({...plan.origins}, {resolution:'host',frameRate:'global',bitrate:'game',
+    codec:'game',hdr:'global',audio:'host'});
+  assert.deepStrictEqual(Array.from(plan.notes), ['resolution-over-panel-limit','hdr-needs-hevc-or-av1','display-rate-limit']);
+  assert.equal(plan.requested.bitrate, 25);
+  assert.equal(plan.values.resolution, settings.resolution);
+  assert.equal(plan.values.frameRate, '60');
+  f.host.external = true;
+  f.host.play = () => {};
+  c.ConsoleLibrary.profileChanged();
+  assert(!f.node('libraryVideo').textContent.includes('→60'), 'WebRTC rejects 120 instead of starting at 60');
+}
+
 async function summary() {
   const f = fixture();
   f.c.currentStreamSettings = () => ({resolution:'3840:2160',frameRate:'60',bitrate:80,codec:'HEVC',audio:'51Surround',hdr:true});
@@ -151,6 +185,6 @@ async function summary() {
   assert.equal(f.node('keyPageNext').textContent,'R2');
 }
 
-Promise.all([pending(), favorites(), browse(), deviceLabels(), summary()]).then(() => {
+Promise.all([pending(), favorites(), browse(), deviceLabels(), summary(), effectiveSummary()]).then(() => {
   console.log('library_ux_test: launch cancellation, favorites, browsing, PC labels and profiles PASS');
 }).catch(error => { console.error(error); process.exitCode = 1; });

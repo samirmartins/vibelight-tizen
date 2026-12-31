@@ -25,6 +25,7 @@ function loadIndexApp(stubs = {}, scripts = [], build = {}) {
   Object.assign(context, stubs);
   vm.createContext(context);
   vm.runInContext(fs.readFileSync('wasm/platform/bitrate-presets.js','utf8'),context);
+  vm.runInContext(fs.readFileSync('wasm/platform/stream-configuration.js','utf8'),context);
   for (const script of scripts) vm.runInContext(fs.readFileSync(script, 'utf8'), context, {filename: script});
   let text = source;
   if (build.type !== undefined) text = text.replace("'__BUILD_TYPE__'", JSON.stringify(build.type));
@@ -46,6 +47,7 @@ loadIndexApp.into = function loadIndexInto(context, use = [], script = source) {
     for (const name of ['tizen', 'webapis', 'screen', 'addEventListener']) context[name] = runtime[name];
     context.window = context;
     vm.runInContext(fs.readFileSync('wasm/platform/bitrate-presets.js','utf8'),context);
+    vm.runInContext(fs.readFileSync('wasm/platform/stream-configuration.js','utf8'),context);
     vm.runInContext(script, context, {filename: 'wasm/platform/index.js'});
     all = Object.assign({}, context);
     for (const name of use) all[name] = vm.runInContext(name, context);

@@ -158,7 +158,8 @@ var StreamProfiles = (function() {
       values.hdr = false;
       notes.push('hdr-needs-hevc-or-av1');
     }
-    return {source: resolved.source, fields: fields, values: values, notes: notes};
+    return {source: resolved.source, fields: fields, values: values, notes: notes,
+      requested: resolved.values, origins: resolved.fields};
   }
   return {
     FIELDS: FIELDS, RESOLUTIONS: RESOLUTIONS, FRAME_RATES: FRAME_RATES, CODECS: CODECS, AUDIO: AUDIO,

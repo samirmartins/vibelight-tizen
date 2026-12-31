@@ -2101,42 +2101,22 @@ function startGame(host, appID, audioPrepared) {
     }
     return ready.then(function(accepted) {
       if (!accepted || !launchCurrent()) return;
-      // Retrieve all stream configuration options from the Settings view
-      var settings = currentStreamSettings();
-      var streamWidth = settings.resolution.split(':')[0];
-      var streamHeight = settings.resolution.split(':')[1];
-      var frameRate = settings.frameRate;
+      var stream = resolveStreamSettings(host, appID, currentStreamSettings(), 'wasm');
+      var settings = stream.values, size = settings.resolution.split(':');
+      var streamWidth = size[0], streamHeight = size[1], frameRate = settings.frameRate;
       var bitrate = settings.bitrate * 1000;
-      var audioConfig = settings.audio;
-      var videoCodec = settings.codec;
-      var hdrMode = settings.hdr ? 1 : 0;
-      // A PC or game profile replaces only its own fields; without one these
-      // values stay exactly the Settings values.
-      var streamProfile = effectiveStreamProfile(host, appID, settings);
-      var profileSuffix = '';
-      if (streamProfile) {
-        streamWidth = streamProfile.values.resolution.split(':')[0];
-        streamHeight = streamProfile.values.resolution.split(':')[1];
-        frameRate = streamProfile.values.frameRate;
-        bitrate = streamProfile.values.bitrate * 1000;
-        videoCodec = streamProfile.values.codec;
-        hdrMode = streamProfile.values.hdr ? 1 : 0;
-        audioConfig = streamProfile.values.audio;
-        profileSuffix = streamProfileSuffix(streamProfile);
-      }
+      var audioConfig = settings.audio, videoCodec = settings.codec, hdrMode = settings.hdr ? 1 : 0;
+      var profileSuffix = stream.profile ? streamProfileSuffix(stream.profile) : '';
+      if (!stream.profile && stream.notes.indexOf('hdr-needs-hevc-or-av1') !== -1)
+        snackbarLog('HDR has been disabled due to unsupported H.264 codec.');
       // Limelight encodes the speaker mask in the high word and the channel count in the low word.
       var surroundAudioInfo = 0x00030002;
       if (audioConfig === '51Surround') surroundAudioInfo = 0x003f0006;
       else if (audioConfig === '71Surround') surroundAudioInfo = 0x063f0008;
       else audioConfig = 'Stereo';
-      // Experimental 120 FPS reaches the stream only on a panel measured near 120 Hz; anywhere else
-      // it becomes 60 and the user is told. A 120 FPS start is guarded until it connects.
-      if (typeof HighRefresh !== 'undefined') {
-        var wantedRate = String(frameRate);
-        frameRate = HighRefresh.effective(frameRate, typeof window !== 'undefined' ? window._mlDisplayRefreshX100 : 0);
-        if (frameRate !== wantedRate) snackbarLogLong('120 FPS needs a display that reports 120 Hz. Starting at 60 FPS.');
-        if (frameRate === HighRefresh.RATE) HighRefresh.arm(localStorage);
-      }
+      if (stream.notes.indexOf('display-rate-limit') !== -1)
+        snackbarLogLong('120 FPS needs a display that reports 120 Hz. Starting at 60 FPS.');
+      if (typeof HighRefresh !== 'undefined' && frameRate === HighRefresh.RATE) HighRefresh.arm(localStorage);
       var rikey = generateRemoteInputKey();
       var rikeyid = generateRemoteInputKeyId();
       var gamepadMask = getConnectedGamepadMask();
@@ -2163,7 +2143,7 @@ function startGame(host, appID, audioPrepared) {
       if(typeof StreamStartup !== 'undefined') StreamStartup.stage('Starting ' + appToStart.title + '...' + profileSuffix);
       else $('#loadingSpinnerMessage').text('Starting ' + appToStart.title + '...' + profileSuffix);
       showStreamMode();
-      SessionDiagnostics.configure({game:appToStart.title,config:{pacing:!!framePacing,hdr:!!hdrMode,gameMode:!!gameMode,bitrate:bitrate/1000,audio:audioConfig,audioLimitMs:audioJitterMs}});
+      SessionDiagnostics.configure({game:appToStart.title,config:{pacing:!!framePacing,hdr:!!hdrMode,gameMode:!!gameMode,bitrate:settings.bitrate,audio:audioConfig,audioLimitMs:audioJitterMs}});
       launchStep = 'host';
 
       return launchScope.request(function() {
@@ -2256,15 +2236,6 @@ function openStreamProfileEditor(scope, host, app, opener) {
   };
   if (scope === 'game') request.appId = app.id;
   return StreamProfileMenu.open(request);
-}
-
-// Stream values for this PC and game, or null when no profile applies.
-function effectiveStreamProfile(host, appID, settings) {
-  if (typeof StreamProfiles === 'undefined') return null;
-  try {
-    var result = StreamProfiles.effective(host.serverUid, appID, settings, {maxWidth: maxSupportedWidth});
-    return result.source === 'none' ? null : result;
-  } catch (e) { return null; }
 }
 
 // " · Game profile: 720p · 25 Mbps" after the start message; the origin is the most specific layer.

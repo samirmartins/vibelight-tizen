@@ -813,8 +813,7 @@ var WebRtcBridge = (function() {
     var current = typeof currentWebRtcSettings === 'function' ? currentWebRtcSettings() :
       (typeof currentStreamSettings === 'function' ? currentStreamSettings() : null);
     if (!current) return null;
-    var profile = typeof effectiveStreamProfile === 'function' ? effectiveStreamProfile(host, numericId, current) : null;
-    return Object.assign({}, current, profile && profile.values);
+    return resolveStreamSettings(host, numericId, current, 'webrtc').values;
   }
 
   function playOn(host, numericId) {

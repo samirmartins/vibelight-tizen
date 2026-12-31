@@ -8,6 +8,7 @@ const SCRIPTS = [
   'platform/dual-pairing.js',
   'platform/webrtc-pairing.js',
   'platform/webrtc-host.js',
+  'platform/stream-profiles.js',
   'platform/webrtc-session.js',
   'platform/transport-router.js',
   'platform/webrtc-bridge.js'
@@ -90,7 +91,7 @@ test('WebRtcBridge covers probeForAddHost, decorateHostCard, onWasmHostRemoved, 
       Navigation: { push() {}, pop() {}, stop() { stoppedNav++; }, switch() {}, change() {}, isCurrent: () => true },
       Views: { Hosts: { view: { index: 0 } }, Apps: {}, DualPairingDialog: {} },
       currentStreamSettings: () => ({ resolution: '1920:1080', frameRate: '60', codec: 'H264', bitrate: '20', audio: 'Stereo', hdr: false }),
-      effectiveStreamProfile: () => ({ values: {} })
+      maxSupportedWidth: 1920
     }
   });
 
@@ -113,20 +114,20 @@ test('WebRtcBridge covers probeForAddHost, decorateHostCard, onWasmHostRemoved, 
       }
     }
   };
-  const found = await bridge.probeForAddHost('192.168.1.20', 8000);
+  const found = await bridge.probeForAddHost('192.0.2.20', 8000);
   assert.equal(found.deviceKind, 'pc');
   assert.equal(found.name, 'Pixel');
   probeOk = false;
-  assert.equal(await bridge.probeForAddHost('192.168.1.20', 8000), null);
+  assert.equal(await bridge.probeForAddHost('192.0.2.20', 8000), null);
   assert.equal(await bridge.probeForAddHost('', 8000), null);
   context.VibeLightWebRtc = origRt;
 
   // decorateHostCard + onWasmHostRemoved
   const fp = 'b'.repeat(64);
-  context.DualHostStore.upsertWasm({ serverUid: 'uid-1', hostname: 'GamingPC', address: '192.168.1.5', paired: true });
-  context.DualHostStore.upsertWebRtc({ fingerprint: fp, hostname: 'GamingPC', address: '192.168.1.5', port: 8000, deviceKind: 'pc', paired: true });
+  context.DualHostStore.upsertWasm({ serverUid: 'uid-1', hostname: 'GamingPC', address: '192.0.2.5', paired: true });
+  context.DualHostStore.upsertWebRtc({ fingerprint: fp, hostname: 'GamingPC', address: '192.0.2.5', port: 8000, deviceKind: 'pc', paired: true });
   const card = dom.document.createElement('div');
-  bridge.decorateHostCard(card, { serverUid: 'uid-1', hostname: 'GamingPC', address: '192.168.1.5' });
+  bridge.decorateHostCard(card, { serverUid: 'uid-1', hostname: 'GamingPC', address: '192.0.2.5' });
   bridge.onWasmHostRemoved({ serverUid: 'uid-1' });
   assert.ok(bridge.count() >= 0);
 
@@ -155,7 +156,7 @@ test('WebRtcBridge covers probeForAddHost, decorateHostCard, onWasmHostRemoved, 
       cancel() {}
     };
   };
-  const pairRes = await bridge.pairWebRtc({ address: '192.168.1.25', port: 8000, name: 'Pixel' });
+  const pairRes = await bridge.pairWebRtc({ address: '192.0.2.25', port: 8000, name: 'Pixel' });
   assert.equal(pairRes.status, 'paired');
   context.WebRtcPairing.create = origCreatePairing;
 
@@ -163,12 +164,15 @@ test('WebRtcBridge covers probeForAddHost, decorateHostCard, onWasmHostRemoved, 
   let capturedHost = null;
   // ConsoleLibrary.open owns showAppsMode in the running application.
   context.showApps = host => { capturedHost = host; context.showAppsMode(); return Promise.resolve(); };
-  let sessionOpts = null;
+  let sessionOpts = null, launched;
   const origSessionCreate = context.WebRtcSession.create;
   context.WebRtcSession.create = opts => {
     sessionOpts = opts;
     return {
-      start: async () => ({ status: 'started' }),
+      start: async (host, appId, settings) => {
+        launched = {host, appId, settings};
+        return {status:'started'};
+      },
       active: () => true,
       stop: () => { if (opts.onEnded) opts.onEnded(); }
     };
@@ -178,12 +182,12 @@ test('WebRtcBridge covers probeForAddHost, decorateHostCard, onWasmHostRemoved, 
   context.WebRtcHost.create = () => ({
     dualId: 'dual-rtc',
     hostname: 'PC',
-    address: '192.168.1.30',
+    address: '192.0.2.30',
     appIdFor: id => (id === 10 ? 'app.game' : null),
     gateway: () => ({ ready: gwReady })
   });
 
-  const rtcCard = { id: 'dual-rtc', hostname: 'PC', webrtc: { fingerprint: 'c'.repeat(64), address: '192.168.1.30', port: 8000 } };
+  const rtcCard = { id: 'dual-rtc', hostname: 'PC', webrtc: { fingerprint: 'c'.repeat(64), address: '192.0.2.30', port: 8000 } };
   assert.equal(await bridge.openWebRtcLibrary(rtcCard), true);
   // Second open hits hostsByFingerprint cache
   assert.equal(await bridge.openWebRtcLibrary(rtcCard), true);
@@ -207,9 +211,23 @@ test('WebRtcBridge covers probeForAddHost, decorateHostCard, onWasmHostRemoved, 
   assert.equal(rNotReady.status, 'failed');
 
   // 4) gateway ready -> enterStreamScreen + sessionFor + onError + stopWebRtcStream -> leaveStreamScreen
+  capturedHost.serverUid = 'fixture-rtc';
+  const globalSettings = Object.freeze({...context.currentStreamSettings(), rumble:false, mouseByStart:true});
+  context.currentWebRtcSettings = () => globalSettings;
+  assert(context.StreamProfiles.setHost('fixture-rtc', {resolution:'3840:2160', audio:'51Surround', bitrate:35}));
+  assert(context.StreamProfiles.setGame('fixture-rtc', 10, {bitrate:42.5, frameRate:'30', hdr:true}));
   gwReady = true;
   const rStarted = await capturedHost.play(10);
   assert.equal(rStarted.status, 'started');
+  assert.equal(launched.host, capturedHost);
+  assert.equal(launched.appId, 'app.game');
+  assert.deepEqual({...launched.settings}, {...globalSettings, frameRate:'30', audio:'51Surround', bitrate:42.5});
+  const wire = context.WebRtcSession.settingsFrom(launched.settings, {});
+  assert.equal(wire.bitrateKbps, 42500);
+  assert.equal(wire.audioChannels, 6);
+  assert.equal(wire.hdr, false);
+  assert.equal(wire.width, 1920);
+  assert.equal(wire.fps, 30);
   assert.equal(context.isInGame, true);
   assert.equal(bridge.streamActive(), true);
   assert.notEqual(dom.byId.get('webrtcVideo').style.display, 'none', 'stream entry must not set inline display:none on the actual video sibling');
