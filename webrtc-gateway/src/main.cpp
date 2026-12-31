@@ -1,3 +1,4 @@
+#include "gateway/SessionMessages.h"
 #include "gateway/GatewaySession.h"
 #include "H264AnnexBReader.h"
 #include "OpusFileReader.h"
@@ -130,8 +131,6 @@ constexpr double VideoFrameRate = 60.0;
 constexpr std::uint32_t VideoRtpClockRate = gateway::WebRtcVideoRtpClockRate;
 constexpr auto VideoSamplePath = "samples/test-720p60.h264";
 constexpr auto AudioSamplePath = "samples/test-tone-48k-stereo.opus";
-// Artwork is capped at 8 MiB before Base64 and JSON framing expand it for WebSocket transport.
-constexpr std::size_t MaxGatewayWebSocketMessageSize = 12 * 1024 * 1024;
 volatile std::sig_atomic_t ConsoleShutdownRequested = 0;
 
 int runningSunshineApplicationId(const gateway::moonlight::SunshineServerInfo& serverInfo)
@@ -278,7 +277,7 @@ ProgramOptions parseProgramOptions(int argc, char** argv)
 
 using gateway::Session;
 using gateway::PendingCandidate;
-using Logger = std::function<void(const std::string&)>;
+using Logger = gateway::SessionMessages::Logger;
 
 class SignalingServer {
 public:
@@ -294,8 +293,7 @@ public:
                                     ? gateway::moonlight::MoonlightDataDirectoryMode::Service
                                     : gateway::moonlight::MoonlightDataDirectoryMode::Console))
                         : nullptr)
-        , logger_(std::move(logger))
-        , diagnostics_(options.diagnostics)
+        , messages_(std::move(logger), options.diagnostics)
         , authorization_(options.clientTokenFile.empty() ? std::nullopt :
             std::make_optional(gateway::ClientAuthorization::fromFile(options.clientTokenFile)))
         , tvPairing_(options.tvTrustFile.empty() ? nullptr : std::make_unique<gateway::TvPairing>(options.tvTrustFile))
@@ -312,7 +310,7 @@ public:
         }
         moonlightOptions_.allowUnavailableHostDisplayForHdr =
             options.hostMode == ProgramHostMode::Service;
-        log("Moonlight WebRTC Gateway");
+        messages_.log("Moonlight WebRTC Gateway");
         server_.onClient([this](std::shared_ptr<rtc::WebSocket> socket) {
             acceptClient(std::move(socket));
         });
@@ -324,20 +322,20 @@ public:
             std::ostringstream message;
             message << "Loaded H.264 sample: " << videoSource_->accessUnits().size()
                     << " access units";
-            log(message.str());
+            messages_.log(message.str());
             message.str("");
             message.clear();
             message << "Loaded Opus sample: " << audioSource_->packets().size()
                     << " encoded packets";
-            log(message.str());
+            messages_.log(message.str());
         } else {
             if (!moonlightOptions_.host) {
                 moonlightOptions_.host = identity_->configuredSunshineHost();
             }
-            log("Moonlight source selected");
+            messages_.log("Moonlight source selected");
         }
-        log(lanWebSocket_?"Authenticated LAN WebSocket signaling server started":"Authenticated TLS signaling server started");
-        gateway::platform::setStreamNetworkPriorityLogger([this](const std::string& message) { log(message); });
+        messages_.log(lanWebSocket_?"Authenticated LAN WebSocket signaling server started":"Authenticated TLS signaling server started");
+        gateway::platform::setStreamNetworkPriorityLogger([this](const std::string& message) { messages_.log(message); });
     }
 
     ~SignalingServer()
@@ -380,14 +378,7 @@ private:
     static rtc::WebSocketServer::Configuration makeServerConfiguration(const ProgramOptions& options)
     {
         return gateway::signalingConfiguration(options.gatewayPort.value_or(8000),options.lanWebSocket,
-            options.tlsCertificate,options.tlsKey,options.tlsPassword,MaxGatewayWebSocketMessageSize);
-    }
-
-    void log(const std::string& message)
-    {
-        if (!diagnostics_) return;
-        const std::lock_guard lock(logMutex_);
-        logger_(message);
+            options.tlsCertificate,options.tlsKey,options.tlsPassword,gateway::MaxGatewayWebSocketMessageSize);
     }
 
     // Windows ignores the DSCP a socket asks for, so once the connection has chosen its media peer that peer is
@@ -427,7 +418,7 @@ private:
                         }
                     }
                 }
-                log("Network priority: the selected media peer is not an address literal; not marked");
+                messages_.log("Network priority: the selected media peer is not an address literal; not marked");
                 {
                     const std::lock_guard lock(session->streamMutex);
                     session->mediaFactsPending = true;
@@ -440,7 +431,7 @@ private:
                 priority.setOutcomeHandler({});
             }
         } catch (const std::exception& error) {
-            log(std::string("Network priority: not applied: ") + error.what());
+            messages_.log(std::string("Network priority: not applied: ") + error.what());
         }
     }
 
@@ -467,22 +458,22 @@ private:
 
         session->socket->onOpen([this, weakSession] {
             if (const auto currentSession = weakSession.lock()) {
-                log("WebSocket client connected");
+                messages_.log("WebSocket client connected");
                 Json hello=lanWebSocket_?gateway::protocol::makeAuthenticationRequired(tvApproval_->fingerprint(),computerName())
                     :Json{{"version", 1}, {"type", "authentication-required"}};
-                sendJson(currentSession,hello);
+                messages_.sendJson(currentSession,hello);
             }
         });
 
         session->socket->onClosed([this, weakSession] {
             if (const auto currentSession = weakSession.lock()) {
-                log("WebSocket client disconnected");
+                messages_.log("WebSocket client disconnected");
                 closeSession(currentSession);
             }
         });
 
         session->socket->onError([this](const std::string& error) {
-            log("WebSocket error: " + error);
+            messages_.log("WebSocket error: " + error);
         });
 
         session->socket->onMessage(
@@ -521,7 +512,7 @@ private:
     bool acquireSession(const std::shared_ptr<Session>& session)
     {
         if (!session->authorized.load() || !lease_.acquire(session->clientId)) {
-            sendJson(session, gateway::protocol::makeError(
+            messages_.sendJson(session, gateway::protocol::makeError(
                 "start-session", "gateway-busy", "Another client owns the active session"));
             return false;
         }
@@ -549,7 +540,7 @@ private:
             [this, weakSession, sessionId](rtc::PeerConnection::State state) {
                 std::ostringstream message;
                 message << "PeerConnection state: " << state;
-                log(message.str());
+                messages_.log(message.str());
 
                 if (const auto currentSession = weakSession.lock();
                     currentSession && currentSession->isCurrent(sessionId)) {
@@ -575,7 +566,7 @@ private:
         peerConnection->onIceStateChange([this](rtc::PeerConnection::IceState state) {
             std::ostringstream message;
             message << "ICE state: " << state;
-            log(message.str());
+            messages_.log(message.str());
         });
 
         peerConnection->onLocalDescription(
@@ -591,8 +582,8 @@ private:
                         || (gateway::offersH264Fallback(settings)
                             && !gateway::hasValidSamsungGameModeImageAttribute(
                                 sdp, settings, gateway::H264FallbackPayloadType))) {
-                        log("Samsung Game Mode SDP imageattr validation failed");
-                        sendSessionStatus(currentSession,
+                        messages_.log("Samsung Game Mode SDP imageattr validation failed");
+                        messages_.sendSessionStatus(currentSession,
                                           "error",
                                           "Invalid Samsung Game Mode SDP imageattr");
                         currentSession->requestStreamingStop();
@@ -600,8 +591,8 @@ private:
                     }
                     if (!gateway::hasExpectedVideoCodec(
                             sdp, settings.codec, VideoPayloadType)) {
-                        log("WebRTC SDP video codec validation failed");
-                        sendSessionStatus(currentSession,
+                        messages_.log("WebRTC SDP video codec validation failed");
+                        messages_.sendSessionStatus(currentSession,
                                           "error",
                                           "WebRTC SDP does not contain the requested video codec");
                         currentSession->requestStreamingStop();
@@ -609,28 +600,28 @@ private:
                     }
                     if (!gateway::hasExpectedHevcFormatParameters(
                             sdp, settings, VideoPayloadType)) {
-                        log("WebRTC SDP HEVC Main10 fmtp validation failed");
-                        sendSessionStatus(currentSession,
+                        messages_.log("WebRTC SDP HEVC Main10 fmtp validation failed");
+                        messages_.sendSessionStatus(currentSession,
                                           "error",
                                           "WebRTC SDP does not contain the requested HEVC Main10 profile");
                         currentSession->requestStreamingStop();
                         return;
                     }
                     if (!hasDataChannelApplicationSection(sdp)) {
-                        log("WebRTC data-channel SDP validation failed");
-                        sendSessionStatus(currentSession,
+                        messages_.log("WebRTC data-channel SDP validation failed");
+                        messages_.sendSessionStatus(currentSession,
                                           "error",
                                           "Missing WebRTC data-channel SDP section");
                         currentSession->requestStreamingStop();
                         return;
                     }
 
-                    log("Samsung Game Mode SDP imageattr enabled");
-                    log("WebRTC data-channel application section enabled");
-                    log("Outgoing SDP validated");
-                    sendJson(currentSession,
+                    messages_.log("Samsung Game Mode SDP imageattr enabled");
+                    messages_.log("WebRTC data-channel application section enabled");
+                    messages_.log("Outgoing SDP validated");
+                    messages_.sendJson(currentSession,
                              gateway::protocol::makeOffer(sessionId, sdp));
-                    log("Sent SDP offer");
+                    messages_.log("Sent SDP offer");
                 }
             });
 
@@ -639,15 +630,15 @@ private:
             if (const auto currentSession = weakSession.lock();
                 currentSession && currentSession->isCurrent(sessionId)) {
                 const std::string candidateText = candidate.candidate();
-                sendJson(currentSession,
+                messages_.sendJson(currentSession,
                          gateway::protocol::makeCandidate(
                              sessionId, candidateText, candidate.mid()));
-                log("Sent ICE candidate");
+                messages_.log("Sent ICE candidate");
             }
         });
 
         auto inputBridge = std::make_shared<gateway::moonlight::MoonlightInputBridge>(
-            diagnostics_ ? Logger([this](const std::string& message) { log(message); }) : Logger{},
+            messages_.diagnosticLogger(),
             [this, weakSession, sessionId](const std::string& message) {
                 const auto currentSession = weakSession.lock();
                 if (!currentSession || !currentSession->isCurrent(sessionId)) {
@@ -669,13 +660,13 @@ private:
         controlChannelOptions.reliability.unordered = false;
         session->controlChannel =
             peerConnection->createDataChannel("control", controlChannelOptions);
-        log("Control DataChannel configured: ordered, reliable");
+        messages_.log("Control DataChannel configured: ordered, reliable");
 
         session->controlChannel->onOpen([this] {
-            log("Control DataChannel opened");
+            messages_.log("Control DataChannel opened");
         });
         session->controlChannel->onClosed([this, weakSession, inputBridge, sessionId] {
-            log("Control DataChannel closed");
+            messages_.log("Control DataChannel closed");
             if (const auto currentSession = weakSession.lock();
                 currentSession && currentSession->isCurrent(sessionId)) {
                 inputBridge->onTransportClosed();
@@ -683,7 +674,7 @@ private:
         });
         session->controlChannel->onError(
             [this, weakSession, inputBridge, sessionId](const std::string& error) {
-            log("Control DataChannel error: " + error);
+            messages_.log("Control DataChannel error: " + error);
             if (const auto currentSession = weakSession.lock();
                 currentSession && currentSession->isCurrent(sessionId)) {
                 inputBridge->onTransportClosed();
@@ -698,7 +689,7 @@ private:
             }
             if (!inputBridge->handleControlMessage(
                     std::get<std::string>(std::move(data)))) {
-                log("Rejected malformed gamepad control message");
+                messages_.log("Rejected malformed gamepad control message");
             }
         });
 
@@ -707,13 +698,13 @@ private:
         gamepadChannelOptions.reliability.maxRetransmits = 0;
         session->gamepadChannel =
             peerConnection->createDataChannel("gamepad", gamepadChannelOptions);
-        log("Gamepad DataChannel configured: unordered, maxRetransmits=0");
+        messages_.log("Gamepad DataChannel configured: unordered, maxRetransmits=0");
 
         session->gamepadChannel->onOpen([this] {
-            log("Gamepad DataChannel opened");
+            messages_.log("Gamepad DataChannel opened");
         });
         session->gamepadChannel->onClosed([this, weakSession, inputBridge, sessionId] {
-            log("Gamepad DataChannel closed");
+            messages_.log("Gamepad DataChannel closed");
             if (const auto currentSession = weakSession.lock();
                 currentSession && currentSession->isCurrent(sessionId)) {
                 inputBridge->onTransportClosed();
@@ -721,7 +712,7 @@ private:
         });
         session->gamepadChannel->onError(
             [this, weakSession, inputBridge, sessionId](const std::string& error) {
-            log("Gamepad DataChannel error: " + error);
+            messages_.log("Gamepad DataChannel error: " + error);
             if (const auto currentSession = weakSession.lock();
                 currentSession && currentSession->isCurrent(sessionId)) {
                 inputBridge->onTransportClosed();
@@ -737,7 +728,7 @@ private:
             if (!inputBridge->handleGamepadMessage(
                     std::get<std::string>(std::move(data)))
                 && !currentSession->malformedGamepadMessageReported.exchange(true)) {
-                log("Rejected malformed or stale gamepad state message");
+                messages_.log("Rejected malformed or stale gamepad state message");
             }
         });
 
@@ -746,11 +737,11 @@ private:
             [this, weakSession, sessionId] {
             if (const auto currentSession = weakSession.lock();
                 currentSession && currentSession->isCurrent(sessionId)) {
-                if (diagnostics_) {
+                if (messages_.diagnosticsEnabled()) {
                     const auto requestNumber = currentSession->keyframeRequestCount.fetch_add(
                                                    1, std::memory_order_relaxed)
                         + 1;
-                    log("RTCP PLI/FIR received: keyframe requested (#"
+                    messages_.log("RTCP PLI/FIR received: keyframe requested (#"
                         + std::to_string(requestNumber) + ")");
                 }
 
@@ -782,7 +773,7 @@ private:
                     const std::lock_guard lock(currentSession->streamMutex);
                     currentSession->videoTrackOpen = true;
                 }
-                log("Video track opened");
+                messages_.log("Video track opened");
                 currentSession->streamCondition.notify_all();
             }
         });
@@ -801,7 +792,7 @@ private:
                     const std::lock_guard lock(currentSession->streamMutex);
                     currentSession->audioTrackOpen = true;
                 }
-                log("Audio track opened");
+                messages_.log("Audio track opened");
                 currentSession->streamCondition.notify_all();
             }
         });
@@ -833,14 +824,14 @@ private:
     void streamMoonlightMedia(const std::shared_ptr<Session>& session)
     {
         if (!session->waitForMediaTracks()) {
-            sendSessionStatus(session, "error", "Media negotiation cancelled or timed out");
+            messages_.sendSessionStatus(session, "error", "Media negotiation cancelled or timed out");
             return;
         }
 
         // For the whole Moonlight session, keep the gateway out of Windows background
         // power/timer throttling and above ordinary game priority; restored on exit.
         const auto processPolicy = streamingPolicy_.acquire();
-        sendSessionStatus(session, "connecting-sunshine");
+        messages_.sendSessionStatus(session, "connecting-sunshine");
         auto options = configuredMoonlightOptions();
         options.applicationId = session->applicationId;
         options.settings = session->settings;
@@ -850,7 +841,7 @@ private:
             *session->mediaSender,
             *identity_,
             std::move(options),
-            diagnostics_ ? Logger([this](const std::string& message) { log(message); }) : Logger{},
+            messages_.diagnosticLogger(),
             [weakSession = std::weak_ptr<Session>(session)] {
                 if (const auto currentSession = weakSession.lock()) {
                     currentSession->requestStreamingStop();
@@ -902,7 +893,7 @@ private:
             });
 
         try {
-            sendSessionStatus(session, "starting-moonlight");
+            messages_.sendSessionStatus(session, "starting-moonlight");
             moonlightSession->start();
             session->inputBridge->setMoonlightSessionActive(true);
             {
@@ -910,7 +901,7 @@ private:
                 session->streamingActive = true;
                 session->streamStartedAt = unixNow();
             }
-            sendSessionStatus(session, "streaming");
+            messages_.sendSessionStatus(session, "streaming");
             std::unique_lock lock(session->streamMutex);
             // Every 2 s the PC's encode time per frame goes to the TV's diagnosis (0.1.2).
             constexpr auto hostStatsPeriod = std::chrono::seconds(2);
@@ -930,10 +921,10 @@ private:
                     const auto window = moonlightSession->takeHostProcessing();
                     if (window.frames > 0) {
                         try {
-                            sendJson(session, gateway::protocol::makeHostStats(
+                            messages_.sendJson(session, gateway::protocol::makeHostStats(
                                 window.frames, window.meanMs, window.maxMs));
                         } catch (const std::exception& error) {
-                            log("Host stats delivery failed: " + std::string(error.what()));
+                            messages_.log("Host stats delivery failed: " + std::string(error.what()));
                         }
                     }
                     lock.lock();
@@ -945,9 +936,9 @@ private:
                     const std::string priority = session->networkPriority;
                     lock.unlock();
                     try {
-                        sendJson(session, gateway::protocol::makeMediaFacts(negotiated, priority));
+                        messages_.sendJson(session, gateway::protocol::makeMediaFacts(negotiated, priority));
                     } catch (const std::exception& error) {
-                        log("Media facts delivery failed: " + std::string(error.what()));
+                        messages_.log("Media facts delivery failed: " + std::string(error.what()));
                     }
                     lock.lock();
                     continue;
@@ -956,17 +947,17 @@ private:
                 session->pendingConnectionWarnings.pop_front();
                 lock.unlock();
                 try {
-                    sendJson(session,
+                    messages_.sendJson(session,
                              gateway::protocol::makeConnectionStatus(poor));
                 } catch (const std::exception& error) {
-                    log("Connection warning delivery failed: "
+                    messages_.log("Connection warning delivery failed: "
                         + std::string(error.what()));
                 }
                 lock.lock();
             }
         } catch (const std::exception& error) {
-            log("Moonlight streaming error: " + std::string(error.what()));
-            sendSessionStatus(session, "error", error.what());
+            messages_.log("Moonlight streaming error: " + std::string(error.what()));
+            messages_.sendSessionStatus(session, "error", error.what());
             session->requestStreamingStop();
         }
 
@@ -977,7 +968,7 @@ private:
             session->streamingActive = false;
             session->moonlightSession.reset();
         }
-        log("Moonlight streaming stopped");
+        messages_.log("Moonlight streaming stopped");
     }
 
     void streamTestMedia(Session& session)
@@ -986,8 +977,8 @@ private:
             return;
         }
 
-        log("Video streaming started");
-        log("Audio streaming started");
+        messages_.log("Video streaming started");
+        messages_.log("Audio streaming started");
 
         using Clock = std::chrono::steady_clock;
         const auto streamStart = Clock::now();
@@ -1057,14 +1048,14 @@ private:
                     ++videoFrameIndex;
 
                     if (idrScheduled) {
-                        log("H.264 IDR sent in response to RTCP PLI/FIR");
+                        messages_.log("H.264 IDR sent in response to RTCP PLI/FIR");
                     } else if (keyframeRequested) {
-                        log("RTCP PLI/FIR response unavailable: sample has no H.264 IDR");
+                        messages_.log("RTCP PLI/FIR response unavailable: sample has no H.264 IDR");
                     }
 
                     if (videoFrameIndex == videoSource_->accessUnits().size()) {
                         videoFrameIndex = 0;
-                        log("Video loop restarted");
+                        messages_.log("Video loop restarted");
                     }
                 } else {
                     const auto& packet = audioSource_->packets()[audioPacketIndex];
@@ -1083,11 +1074,11 @@ private:
 
                     if (audioPacketIndex == audioSource_->packets().size()) {
                         audioPacketIndex = 0;
-                        log("Audio loop restarted");
+                        messages_.log("Audio loop restarted");
                     }
                 }
             } catch (const std::exception& error) {
-                log("Media streaming error: " + std::string(error.what()));
+                messages_.log("Media streaming error: " + std::string(error.what()));
                 session.requestStreamingStop();
                 break;
             }
@@ -1097,7 +1088,7 @@ private:
                 std::ostringstream message;
                 message << "Video streaming: " << videoFramesSent << " frames sent, "
                         << videoBytesSent << " bytes";
-                log(message.str());
+                messages_.log(message.str());
 
                 do {
                     nextVideoReport += std::chrono::seconds(1);
@@ -1107,7 +1098,7 @@ private:
                 std::ostringstream message;
                 message << "Audio streaming: " << audioPacketsSent << " packets sent, "
                         << audioBytesSent << " bytes";
-                log(message.str());
+                messages_.log(message.str());
 
                 do {
                     nextAudioReport += std::chrono::seconds(1);
@@ -1115,8 +1106,8 @@ private:
             }
         }
 
-        log("Video streaming stopped");
-        log("Audio streaming stopped");
+        messages_.log("Video streaming stopped");
+        messages_.log("Audio streaming stopped");
     }
 
     gateway::protocol::GatewayStatus gatewayStatus(
@@ -1135,7 +1126,7 @@ private:
         try {
             const auto detected = gateway::moonlight::MoonlightSession::detectSunshine(
                 *identity_, configuredMoonlightOptions().host, [this](const std::string& message) {
-                    log(message);
+                    messages_.log(message);
                 });
             status.sunshineDetected = true;
             status.sunshinePaired = detected.pairedHost.has_value()
@@ -1150,7 +1141,7 @@ private:
                 status.runningAppId = std::to_string(runningAppId);
             }
         } catch (const std::exception& error) {
-            log("Sunshine status unavailable: " + std::string(error.what()));
+            messages_.log("Sunshine status unavailable: " + std::string(error.what()));
         }
         return status;
     }
@@ -1249,7 +1240,7 @@ public:
                 return {false, "not-paired", "Sunshine is reachable but this Gateway is not paired"};
             }
             noteHostMac(!detected.serverInfo.mac.empty());
-            log(std::string("Sunshine host MAC for Wake-on-LAN: ") + (detected.serverInfo.mac.empty() ? "not reported" : "reported"));
+            messages_.log(std::string("Sunshine host MAC for Wake-on-LAN: ") + (detected.serverInfo.mac.empty() ? "not reported" : "reported"));
             gateway::moonlight::SunshineHttpClient client(*identity_, detected.address);
             client.setHttpsPort(detected.serverInfo.httpsPort);
             client.setPinnedServerCertificate(detected.pairedHost->serverCertificatePem);
@@ -1408,7 +1399,7 @@ private:
             }
             return {true, "local-unpaired", "Local Sunshine trust was removed; Sunshine has no remote unpair endpoint"};
         } catch (const std::exception& error) {
-            log("Local Sunshine trust removal failed: " + std::string(error.what()));
+            messages_.log("Local Sunshine trust removal failed: " + std::string(error.what()));
             return {false, "unpair-failed", "Local Sunshine trust was preserved"};
         }
     }
@@ -1421,49 +1412,25 @@ private:
 
     void sendInitialState(const std::shared_ptr<Session>& session)
     {
-        sendJson(session, gateway::protocol::makeGatewayStatus(gatewayStatus(session)));
+        messages_.sendJson(session, gateway::protocol::makeGatewayStatus(gatewayStatus(session)));
         auto capabilities=gateway::protocol::makeCapabilities();
         if(sourceMode_!=MediaSourceMode::Moonlight)capabilities.erase("sessionRecovery");
-        sendJson(session,capabilities);
-        sendJson(session, gateway::protocol::makeSessionStatus("idle"));
+        messages_.sendJson(session,capabilities);
+        messages_.sendJson(session, gateway::protocol::makeSessionStatus("idle"));
     }
 
     void sendApplications(const std::shared_ptr<Session>& session)
     {
         try {
             const auto list = catalog_.load(configuredMoonlightOptions().host);
-            sendJson(session, gateway::protocol::makeApps(list.apps, list.sourceId));
-            log("Sent " + std::to_string(list.apps.size())
+            messages_.sendJson(session, gateway::protocol::makeApps(list.apps, list.sourceId));
+            messages_.log("Sent " + std::to_string(list.apps.size())
                 + " Sunshine applications");
         } catch (const std::exception& error) {
-            sendJson(session,
+            messages_.sendJson(session,
                      gateway::protocol::makeError(
                          "get-apps", "sunshine-unavailable", error.what()));
         }
-    }
-
-    void sendSessionStatus(const std::shared_ptr<Session>& session,
-                           std::string_view state,
-                           std::string_view detail = {})
-    {
-        std::optional<std::uint64_t> sessionId;
-        std::optional<gateway::StreamSettings> settings;
-        {
-            const std::lock_guard lock(session->streamMutex);
-            if (session->sessionId != 0) {
-                sessionId = session->sessionId;
-                settings = session->settings;
-            }
-        }
-        sendJson(session,
-                 gateway::protocol::makeSessionStatus(
-                     state,
-                     sessionId,
-                     settings,
-                     detail.empty()
-                         ? std::nullopt
-                         : std::optional<std::string>(detail)));
-        log("Session status: " + std::string(state));
     }
 
     void sendHostSessionStatus(const std::shared_ptr<Session>& session,
@@ -1472,7 +1439,7 @@ private:
                                std::optional<std::string> targetAppId = std::nullopt,
                                std::string_view detail = {})
     {
-        sendJson(session,
+        messages_.sendJson(session,
                  gateway::protocol::makeHostSessionStatus(
                      state,
                      std::move(runningAppId),
@@ -1487,11 +1454,11 @@ private:
         const gateway::protocol::StartSessionRequest& request,bool resumeOnly=false)
     {
         if(resumeOnly&&sourceMode_!=MediaSourceMode::Moonlight){
-            sendJson(session,gateway::protocol::makeError("resume-session","unsupported-test-source","Resume requires a running Moonlight application"));return;
+            messages_.sendJson(session,gateway::protocol::makeError("resume-session","unsupported-test-source","Resume requires a running Moonlight application"));return;
         }
         if (sourceMode_ == MediaSourceMode::Test
             && (request.settings.codec != gateway::VideoCodec::H264 || request.settings.audioChannels != 2)) {
-            sendJson(session,
+            messages_.sendJson(session,
                      gateway::protocol::makeError(
                          "start-session",
                          "unsupported-test-source",
@@ -1501,7 +1468,7 @@ private:
         {
             const std::lock_guard lock(session->streamMutex);
             if (session->hostOperationActive) {
-                sendJson(session,
+                messages_.sendJson(session,
                          gateway::protocol::makeError(
                              "start-session",
                              "host-operation-active",
@@ -1509,7 +1476,7 @@ private:
                 return;
             }
             if (session->sessionId != 0 || session->peerConnection) {
-                sendJson(session,
+                messages_.sendJson(session,
                          gateway::protocol::makeError(
                              "start-session",
                              "session-active",
@@ -1529,7 +1496,7 @@ private:
             if (sourceMode_ == MediaSourceMode::Moonlight) {
                 settings = gateway::moonlight::settingsForHostCodecs(settings, list.serverCodecModeSupport);
                 if (settings.codec != request.settings.codec)
-                    log("Sunshine does not advertise HEVC; starting in H.264");
+                    messages_.log("Sunshine does not advertise HEVC; starting in H.264");
             }
             const auto application = std::ranges::find_if(
                 applications, [&request](const auto& candidate) {
@@ -1555,14 +1522,14 @@ private:
             }
         } catch (const std::exception& error) {
             lease_.release(session->clientId);
-            sendJson(session,
+            messages_.sendJson(session,
                      gateway::protocol::makeError(
                          "start-session", "invalid-application", error.what()));
             return;
         }
 
         const auto sessionId = nextSessionId_.fetch_add(1, std::memory_order_relaxed);
-        log("Validated session settings: app=" + applicationTitle + ", video="
+        messages_.log("Validated session settings: app=" + applicationTitle + ", video="
             + std::to_string(settings.width) + "x"
             + std::to_string(settings.height) + "@"
             + std::to_string(settings.fps) + ", codec="
@@ -1572,13 +1539,13 @@ private:
             + ", audio=stereo 48000 Hz");
         session->beginStream(sessionId, settings, numericApplicationId, applicationTitle, resumeOnly);
 
-        sendSessionStatus(session, "starting");
-        sendSessionStatus(session, "starting-webrtc");
+        messages_.sendSessionStatus(session, "starting");
+        messages_.sendSessionStatus(session, "starting-webrtc");
         try {
             createPeerConnection(session, sessionId, settings);
         } catch (const std::exception& error) {
-            log("Session startup failed: " + std::string(error.what()));
-            sendSessionStatus(session, "error", error.what());
+            messages_.log("Session startup failed: " + std::string(error.what()));
+            messages_.sendSessionStatus(session, "error", error.what());
             stopActiveSession(session, true);
         }
     }
@@ -1588,21 +1555,21 @@ private:
     {
         const std::lock_guard teardownLock(session->teardownMutex);
         const auto sessionId = session->releaseStream([&] {
-            if (notifyClient) sendSessionStatus(session, "stopping");
+            if (notifyClient) messages_.sendSessionStatus(session, "stopping");
         });
         if (!sessionId) {
-            if (notifyClient) sendJson(session, gateway::protocol::makeSessionStatus("idle"));
+            if (notifyClient) messages_.sendJson(session, gateway::protocol::makeSessionStatus("idle"));
             return;
         }
 
-        log("Session " + std::to_string(sessionId) + " stopped; Gateway remains idle");
+        messages_.log("Session " + std::to_string(sessionId) + " stopped; Gateway remains idle");
         {
             const std::lock_guard lock(session->streamMutex);
             if (!session->hostOperationActive) lease_.release(session->clientId);
         }
         if (notifyClient) {
-            sendJson(session, gateway::protocol::makeSessionStatus("idle"));
-            sendJson(session,
+            messages_.sendJson(session, gateway::protocol::makeSessionStatus("idle"));
+            messages_.sendJson(session,
                      gateway::protocol::makeGatewayStatus(gatewayStatus(session)));
         }
     }
@@ -1613,7 +1580,7 @@ private:
         if (!acquireSession(session)) return false;
         const std::lock_guard lock(session->streamMutex);
         if (session->hostOperationActive) {
-            sendJson(session,
+            messages_.sendJson(session,
                      gateway::protocol::makeError(
                          requestType,
                          "host-operation-active",
@@ -1650,7 +1617,7 @@ private:
     void reconcileApplications(const std::shared_ptr<Session>& session)
     {
         sendApplications(session);
-        sendJson(session, gateway::protocol::makeGatewayStatus(gatewayStatus(session)));
+        messages_.sendJson(session, gateway::protocol::makeGatewayStatus(gatewayStatus(session)));
     }
 
     void stopOrSwitchHostSession(
@@ -1659,7 +1626,7 @@ private:
     {
         const std::string requestType = switchTarget ? "switch-session" : "stop-host-session";
         if (sourceMode_ != MediaSourceMode::Moonlight) {
-            sendJson(session,
+            messages_.sendJson(session,
                      gateway::protocol::makeError(
                          requestType,
                          "unsupported-test-source",
@@ -1673,7 +1640,7 @@ private:
         try {
             const auto detected = gateway::moonlight::MoonlightSession::detectSunshine(
                 *identity_, configuredMoonlightOptions().host, [this](const std::string& message) {
-                    log(message);
+                    messages_.log(message);
                 });
             if (!detected.pairedHost || detected.serverInfo.pairStatus != 1) {
                 throw std::runtime_error("Moonlight WebRTC Gateway is not paired with Sunshine");
@@ -1749,7 +1716,7 @@ private:
                 finishHostOperation(session);
             }
         } catch (const std::exception& error) {
-            log("Sunshine host session operation failed: " + std::string(error.what()));
+            messages_.log("Sunshine host session operation failed: " + std::string(error.what()));
             reconcileApplications(session);
             sendHostSessionStatus(session, "failed", std::nullopt, std::nullopt, error.what());
             finishHostOperation(session);
@@ -1763,7 +1730,7 @@ private:
         try{
             Json reply={{"version",1},{"type","pairing-error"},{"nonce",nonce},{"code",code}};
             if(!requestId.empty())reply["requestId"]=requestId;
-            sendJson(session,reply);
+            messages_.sendJson(session,reply);
         }catch(...){/* A failed transport cannot deliver an error, but must still close. */}
         session->socket->close();
     }
@@ -1804,7 +1771,7 @@ private:
             [this, weakSession, pendingMessage] {
                 const auto current = weakSession.lock();
                 if (!current || !current->socket->isOpen()) throw std::runtime_error("Pairing cancelled");
-                sendJson(current, pendingMessage);
+                messages_.sendJson(current, pendingMessage);
             },
             [this, weakSession, request = *request](bool allowed) {
                 const auto current = weakSession.lock();
@@ -1817,7 +1784,7 @@ private:
                     if(credential){
                         if(tvLabels_)try{tvLabels_->paired(credential->deviceId,unixNow());}catch(...){}
                         try{
-                            sendJson(current, {{"version", 1}, {"type", "pairing-approved"},
+                            messages_.sendJson(current, {{"version", 1}, {"type", "pairing-approved"},
                                 {"requestId", request.id}, {"nonce", request.nonce},
                                 {"deviceId", credential->deviceId}, {"token", credential->token}});
                             return;
@@ -1872,7 +1839,7 @@ private:
                            std::get_if<gateway::protocol::GetAppArtworkRequest>(
                                &message.payload)) {
                 catalog_.sendArtwork(configuredMoonlightOptions().host, *artwork,
-                    [this, &session](const Json& reply) { sendJson(session, reply); });
+                    [this, &session](const Json& reply) { messages_.sendJson(session, reply); });
             } else if (const auto* start =
                            std::get_if<gateway::protocol::StartSessionRequest>(
                                &message.payload)) {
@@ -1905,13 +1872,13 @@ private:
                                 candidate->mid);
             }
         } catch (const gateway::protocol::ProtocolError& error) {
-            log("Gateway protocol error: " + std::string(error.what()));
-            sendJson(session,
+            messages_.log("Gateway protocol error: " + std::string(error.what()));
+            messages_.sendJson(session,
                      gateway::protocol::makeError(
                          "unknown", error.code(), error.what()));
         } catch (const std::exception& error) {
-            log("Gateway control error: " + std::string(error.what()));
-            sendJson(session,
+            messages_.log("Gateway control error: " + std::string(error.what()));
+            messages_.sendJson(session,
                      gateway::protocol::makeError(
                          "unknown", "internal-error", error.what()));
         }
@@ -1922,7 +1889,7 @@ private:
                       const std::string& sdp)
     {
         if (!session->isCurrent(sessionId)) {
-            log("Ignored SDP answer for inactive session " + std::to_string(sessionId));
+            messages_.log("Ignored SDP answer for inactive session " + std::to_string(sessionId));
             return;
         }
         const auto peerConnection = session->peerConnection;
@@ -1930,21 +1897,21 @@ private:
             return;
         }
 
-        log("Received SDP answer");
+        messages_.log("Received SDP answer");
         const bool videoCodecAnswered = gateway::hasExpectedVideoCodec(sdp, session->settings.codec, VideoPayloadType)
             || (gateway::offersH264Fallback(session->settings)
                 && gateway::hasExpectedVideoCodec(sdp, gateway::VideoCodec::H264, gateway::H264FallbackPayloadType));
         if (!videoCodecAnswered
             || !gateway::hasExpectedAudioLayout(sdp, session->settings, AudioPayloadType)) {
-            sendSessionStatus(session, "error", "TV did not accept the selected video/audio format");
+            messages_.sendSessionStatus(session, "error", "TV did not accept the selected video/audio format");
             session->requestStreamingStop();
             return;
         }
         // H.264 below 4K: High on 96 when the TV took it, else the Constrained Baseline fallback on 97.
         const auto videoPayloadType = gateway::negotiatedVideoPayloadType(sdp, session->settings);
         if (!videoPayloadType) {
-            log("Tizen rejected the requested video SDP profile");
-            sendSessionStatus(session,
+            messages_.log("Tizen rejected the requested video SDP profile");
+            messages_.sendSessionStatus(session,
                               "error",
                               session->settings.codec == gateway::VideoCodec::H264
                                   ? "Tizen did not negotiate the H.264 profile" : "Tizen did not negotiate HEVC Main10");
@@ -1953,34 +1920,34 @@ private:
         }
         if (*videoPayloadType != VideoPayloadType) {
             session->videoRtpConfiguration->payloadType = static_cast<std::uint8_t>(*videoPayloadType);
-            log("Tizen refused H.264 High; sending Constrained Baseline on payload type "
+            messages_.log("Tizen refused H.264 High; sending Constrained Baseline on payload type "
                 + std::to_string(*videoPayloadType));
         }
         if (session->settings.hdr) {
             if (session->settings.codec == gateway::VideoCodec::HEVC) {
             if (const auto levelId = gateway::hevcLevelId(sdp, VideoPayloadType)) {
-                log("Tizen HEVC Main10 answer level-id=" + std::to_string(*levelId));
+                messages_.log("Tizen HEVC Main10 answer level-id=" + std::to_string(*levelId));
                 const int offeredLevel = session->settings.width == 3840 ? 153 : 123;
                 if (*levelId < offeredLevel) {
-                    log("Tizen lowered the HEVC level-id from "
+                    messages_.log("Tizen lowered the HEVC level-id from "
                         + std::to_string(offeredLevel) + " to "
                         + std::to_string(*levelId)
                         + "; continuing with physical decoder validation");
                 }
             } else {
-                log("Tizen HEVC Main10 answer level-id: unavailable");
+                messages_.log("Tizen HEVC Main10 answer level-id: unavailable");
             }
             }
             const auto colorSpaceId = gateway::videoExtensionId(
                 sdp, gateway::WebRtcColorSpaceExtensionUri);
             if (colorSpaceId) {
                 gateway::disableRtpColorSpace(session->videoRtpConfiguration);
-                log("WebRTC RTP HDR color-space extension: NEGOTIATED BUT DISABLED for Tizen decoder compatibility, id="
+                messages_.log("WebRTC RTP HDR color-space extension: NEGOTIATED BUT DISABLED for Tizen decoder compatibility, id="
                     + std::to_string(*colorSpaceId)
                     + "; relying on HEVC VUI/SEI metadata");
             } else {
                 gateway::disableRtpColorSpace(session->videoRtpConfiguration);
-                log("WebRTC RTP HDR color-space extension: NOT NEGOTIATED");
+                messages_.log("WebRTC RTP HDR color-space extension: NOT NEGOTIATED");
             }
         } else {
             gateway::disableRtpColorSpace(session->videoRtpConfiguration);
@@ -1990,7 +1957,7 @@ private:
                 const std::lock_guard lock(session->streamMutex);
                 session->playoutDelayNegotiated = true;
             }
-            log("WebRTC RTP playout-delay extension: negotiated; immediate rendering requested");
+            messages_.log("WebRTC RTP playout-delay extension: negotiated; immediate rendering requested");
         }
         peerConnection->setRemoteDescription(rtc::Description(sdp, "answer"));
 
@@ -2001,7 +1968,7 @@ private:
             pendingCandidates.swap(session->pendingCandidates);
         }
 
-        log("Received SDP answer");
+        messages_.log("Received SDP answer");
 
         for (const auto& candidate : pendingCandidates) {
             peerConnection->addRemoteCandidate(
@@ -2015,7 +1982,7 @@ private:
                          std::string mid)
     {
         if (!session->isCurrent(sessionId)) {
-            log("Ignored ICE candidate for inactive session "
+            messages_.log("Ignored ICE candidate for inactive session "
                 + std::to_string(sessionId));
             return;
         }
@@ -2024,7 +1991,7 @@ private:
             return;
         }
 
-        log("Received ICE candidate");
+        messages_.log("Received ICE candidate");
 
         {
             const std::lock_guard lock(session->candidateMutex);
@@ -2036,18 +2003,6 @@ private:
         }
 
         peerConnection->addRemoteCandidate(rtc::Candidate(std::move(candidate), std::move(mid)));
-    }
-
-    void sendJson(const std::shared_ptr<Session>& session, const Json& message)
-    {
-        const std::string payload = message.dump();
-        const std::lock_guard lock(session->sendMutex);
-        if (session->socket && session->socket->isOpen()) {
-            if (payload.size() > MaxGatewayWebSocketMessageSize) {
-                throw std::runtime_error("Gateway WebSocket message exceeds its configured limit");
-            }
-            session->socket->send(payload);
-        }
     }
 
     void closeSession(const std::shared_ptr<Session>& session)
@@ -2068,17 +2023,15 @@ private:
     bool explicitMoonlightHost_ = false;
     mutable std::mutex moonlightOptionsMutex_;
     std::unique_ptr<gateway::moonlight::MoonlightIdentity> identity_;
-    gateway::ApplicationCatalog catalog_{identity_.get(), [this](const std::string& message) { log(message); }};
+    gateway::SessionMessages messages_;
+    gateway::ApplicationCatalog catalog_{identity_.get(), [this](const std::string& message) { messages_.log(message); }};
     std::unique_ptr<moonlight::H264AnnexBReader> videoSource_;
     std::unique_ptr<moonlight::OpusFileReader> audioSource_;
-    Logger logger_;
-    std::mutex logMutex_;
     std::mutex sessionMutex_;
     std::shared_ptr<Session> activeSession_;
     std::unordered_map<std::uint64_t, std::shared_ptr<Session>> clients_;
     std::uint64_t nextClientId_ = 1;
     gateway::SessionLease lease_;
-    bool diagnostics_ = false;
     std::optional<gateway::ClientAuthorization> authorization_;
     std::unique_ptr<gateway::TvPairing> tvPairing_;
     std::unique_ptr<gateway::TvLabels> tvLabels_; // Names and times only; never an authorization.
@@ -2092,7 +2045,7 @@ private:
     std::atomic<std::uint64_t> nextSessionId_ = 1;
     std::unique_ptr<gateway::platform::ProcessPolicyApi> processPolicyApi_ = gateway::platform::makeProcessPolicyApi();
     gateway::platform::StreamingProcessPolicy streamingPolicy_{
-        *processPolicyApi_, [this](const std::string& message) { log(message); }};
+        *processPolicyApi_, [this](const std::string& message) { messages_.log(message); }};
     rtc::WebSocketServer server_;
 
 };

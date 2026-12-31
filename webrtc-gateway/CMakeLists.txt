@@ -95,6 +95,7 @@ set(vg_gateway_sources
     src/main.cpp
     src/gateway/ApplicationCatalog.cpp
     src/gateway/GatewaySession.cpp
+    src/gateway/SessionMessages.cpp
     src/H264AnnexBReader.cpp src/OpusFileReader.cpp)
 
 # The Linux gateway: the same gateway program as the Windows one (src/main.cpp) with the desktop's own window, approval
