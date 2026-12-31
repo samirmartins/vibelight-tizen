@@ -1,3 +1,4 @@
+#include "gateway/GatewaySession.h"
 #include "H264AnnexBReader.h"
 #include "OpusFileReader.h"
 #include "gateway/ApplicationCatalog.h"
@@ -275,87 +276,8 @@ ProgramOptions parseProgramOptions(int argc, char** argv)
     return options;
 }
 
-struct PendingCandidate {
-    std::string candidate;
-    std::string mid;
-};
-
-struct Session {
-    std::string tvDeviceId; // Written/read under the server's client registry mutex.
-    ~Session()
-    {
-        if (inputBridge) {
-            inputBridge->shutdown();
-        }
-        stopStreaming();
-    }
-
-    void requestStreamingStop()
-    {
-        {
-            const std::lock_guard lock(streamMutex);
-            stopRequested = true;
-        }
-        streamCondition.notify_all();
-    }
-
-    void stopStreaming()
-    {
-        requestStreamingStop();
-        if (streamingThread.joinable()) {
-            streamingThread.join();
-        }
-    }
-
-    std::shared_ptr<rtc::WebSocket> socket;
-    std::uint64_t clientId = 0;
-    std::atomic<bool> authorized = false;
-    std::atomic<bool> pairingRequested = false;
-    std::chrono::steady_clock::time_point authenticationDeadline =
-        std::chrono::steady_clock::now() + std::chrono::seconds(10);
-    std::shared_ptr<rtc::PeerConnection> peerConnection;
-    std::shared_ptr<rtc::Track> videoTrack;
-    std::shared_ptr<rtc::Track> audioTrack;
-    std::shared_ptr<rtc::DataChannel> controlChannel;
-    std::shared_ptr<rtc::DataChannel> gamepadChannel;
-    std::shared_ptr<gateway::WebRtcMediaSender> mediaSender;
-    std::shared_ptr<rtc::RtpPacketizationConfig> videoRtpConfiguration;
-    std::shared_ptr<gateway::moonlight::MoonlightSession> moonlightSession;
-    std::shared_ptr<gateway::moonlight::MoonlightInputBridge> inputBridge;
-    std::uint32_t videoRtpStartTimestamp = 0;
-    std::uint32_t audioRtpStartTimestamp = 0;
-    std::uint64_t sessionId = 0;
-    gateway::StreamSettings settings = gateway::defaultStreamSettings();
-    std::optional<int> applicationId;
-    std::string applicationTitle;      // Shown in the gateway window while streaming.
-    std::int64_t streamStartedAt = 0;
-    std::atomic<bool> streamingActive = false;
-
-    std::mutex sendMutex;
-    std::mutex candidateMutex;
-    bool hasRemoteDescription = false;
-    std::vector<PendingCandidate> pendingCandidates;
-
-    std::mutex streamMutex;
-    std::mutex teardownMutex;
-    std::condition_variable streamCondition;
-    std::deque<bool> pendingConnectionWarnings;
-    // What the gateway learned about the media path, sent once to the TV for its diagnosis record.
-    bool playoutDelayNegotiated = false;
-    std::string networkPriority = "not-applied";
-    bool mediaFactsPending = false;
-    bool peerConnected = false;
-    bool videoTrackOpen = false;
-    bool audioTrackOpen = false;
-    bool stopRequested = false;
-    bool hostOperationActive = false;
-    bool resumeOnly = false;
-    std::atomic<bool> videoKeyframeRequested = false;
-    std::atomic<std::uint64_t> keyframeRequestCount = 0;
-    std::atomic<bool> malformedGamepadMessageReported = false;
-    std::thread streamingThread;
-};
-
+using gateway::Session;
+using gateway::PendingCandidate;
 using Logger = std::function<void(const std::string&)>;
 
 class SignalingServer {
@@ -608,13 +530,6 @@ private:
         return true;
     }
 
-    bool isCurrentSession(const std::shared_ptr<Session>& session,
-                          std::uint64_t sessionId)
-    {
-        const std::lock_guard lock(session->streamMutex);
-        return session->authorized.load()&&session->sessionId == sessionId && sessionId != 0;
-    }
-
     void createPeerConnection(const std::shared_ptr<Session>& session,
                               std::uint64_t sessionId,
                               const gateway::StreamSettings& settings)
@@ -637,7 +552,7 @@ private:
                 log(message.str());
 
                 if (const auto currentSession = weakSession.lock();
-                    currentSession && isCurrentSession(currentSession, sessionId)) {
+                    currentSession && currentSession->isCurrent(sessionId)) {
                     {
                         const std::lock_guard lock(currentSession->streamMutex);
                         currentSession->peerConnected =
@@ -670,7 +585,7 @@ private:
                 }
 
                 if (const auto currentSession = weakSession.lock();
-                    currentSession && isCurrentSession(currentSession, sessionId)) {
+                    currentSession && currentSession->isCurrent(sessionId)) {
                     const std::string sdp = std::string(description);
                     if (!gateway::hasValidSamsungGameModeImageAttribute(sdp, settings)
                         || (gateway::offersH264Fallback(settings)
@@ -722,7 +637,7 @@ private:
         peerConnection->onLocalCandidate(
             [this, weakSession, sessionId](rtc::Candidate candidate) {
             if (const auto currentSession = weakSession.lock();
-                currentSession && isCurrentSession(currentSession, sessionId)) {
+                currentSession && currentSession->isCurrent(sessionId)) {
                 const std::string candidateText = candidate.candidate();
                 sendJson(currentSession,
                          gateway::protocol::makeCandidate(
@@ -735,7 +650,7 @@ private:
             diagnostics_ ? Logger([this](const std::string& message) { log(message); }) : Logger{},
             [this, weakSession, sessionId](const std::string& message) {
                 const auto currentSession = weakSession.lock();
-                if (!currentSession || !isCurrentSession(currentSession, sessionId)) {
+                if (!currentSession || !currentSession->isCurrent(sessionId)) {
                     return;
                 }
                 const auto controlChannel = currentSession->controlChannel;
@@ -762,7 +677,7 @@ private:
         session->controlChannel->onClosed([this, weakSession, inputBridge, sessionId] {
             log("Control DataChannel closed");
             if (const auto currentSession = weakSession.lock();
-                currentSession && isCurrentSession(currentSession, sessionId)) {
+                currentSession && currentSession->isCurrent(sessionId)) {
                 inputBridge->onTransportClosed();
             }
         });
@@ -770,14 +685,14 @@ private:
             [this, weakSession, inputBridge, sessionId](const std::string& error) {
             log("Control DataChannel error: " + error);
             if (const auto currentSession = weakSession.lock();
-                currentSession && isCurrentSession(currentSession, sessionId)) {
+                currentSession && currentSession->isCurrent(sessionId)) {
                 inputBridge->onTransportClosed();
             }
         });
         session->controlChannel->onMessage(
             [this, weakSession, inputBridge, sessionId](rtc::message_variant data) {
             const auto currentSession = weakSession.lock();
-            if (!currentSession || !isCurrentSession(currentSession, sessionId)
+            if (!currentSession || !currentSession->isCurrent(sessionId)
                 || !std::holds_alternative<std::string>(data)) {
                 return;
             }
@@ -800,7 +715,7 @@ private:
         session->gamepadChannel->onClosed([this, weakSession, inputBridge, sessionId] {
             log("Gamepad DataChannel closed");
             if (const auto currentSession = weakSession.lock();
-                currentSession && isCurrentSession(currentSession, sessionId)) {
+                currentSession && currentSession->isCurrent(sessionId)) {
                 inputBridge->onTransportClosed();
             }
         });
@@ -808,14 +723,14 @@ private:
             [this, weakSession, inputBridge, sessionId](const std::string& error) {
             log("Gamepad DataChannel error: " + error);
             if (const auto currentSession = weakSession.lock();
-                currentSession && isCurrentSession(currentSession, sessionId)) {
+                currentSession && currentSession->isCurrent(sessionId)) {
                 inputBridge->onTransportClosed();
             }
         });
         session->gamepadChannel->onMessage(
             [this, weakSession, inputBridge, sessionId](rtc::message_variant data) {
             const auto currentSession = weakSession.lock();
-            if (!currentSession || !isCurrentSession(currentSession, sessionId)
+            if (!currentSession || !currentSession->isCurrent(sessionId)
                 || !std::holds_alternative<std::string>(data)) {
                 return;
             }
@@ -830,7 +745,7 @@ private:
             *peerConnection, settings,
             [this, weakSession, sessionId] {
             if (const auto currentSession = weakSession.lock();
-                currentSession && isCurrentSession(currentSession, sessionId)) {
+                currentSession && currentSession->isCurrent(sessionId)) {
                 if (diagnostics_) {
                     const auto requestNumber = currentSession->keyframeRequestCount.fetch_add(
                                                    1, std::memory_order_relaxed)
@@ -862,7 +777,7 @@ private:
 
         session->videoTrack->onOpen([this, weakSession, sessionId] {
             if (const auto currentSession = weakSession.lock();
-                currentSession && isCurrentSession(currentSession, sessionId)) {
+                currentSession && currentSession->isCurrent(sessionId)) {
                 {
                     const std::lock_guard lock(currentSession->streamMutex);
                     currentSession->videoTrackOpen = true;
@@ -874,14 +789,14 @@ private:
 
         session->videoTrack->onClosed([this, weakSession, sessionId] {
             if (const auto currentSession = weakSession.lock();
-                currentSession && isCurrentSession(currentSession, sessionId)) {
+                currentSession && currentSession->isCurrent(sessionId)) {
                 currentSession->requestStreamingStop();
             }
         });
 
         session->audioTrack->onOpen([this, weakSession, sessionId] {
             if (const auto currentSession = weakSession.lock();
-                currentSession && isCurrentSession(currentSession, sessionId)) {
+                currentSession && currentSession->isCurrent(sessionId)) {
                 {
                     const std::lock_guard lock(currentSession->streamMutex);
                     currentSession->audioTrackOpen = true;
@@ -893,7 +808,7 @@ private:
 
         session->audioTrack->onClosed([this, weakSession, sessionId] {
             if (const auto currentSession = weakSession.lock();
-                currentSession && isCurrentSession(currentSession, sessionId)) {
+                currentSession && currentSession->isCurrent(sessionId)) {
                 currentSession->requestStreamingStop();
             }
         });
@@ -903,7 +818,7 @@ private:
 
         session->streamingThread = std::thread([this, weakSession, sessionId] {
             if (const auto currentSession = weakSession.lock();
-                currentSession && isCurrentSession(currentSession, sessionId)) {
+                currentSession && currentSession->isCurrent(sessionId)) {
                 if (sourceMode_ == MediaSourceMode::Moonlight) {
                     streamMoonlightMedia(currentSession);
                 } else {
@@ -915,22 +830,9 @@ private:
         peerConnection->setLocalDescription();
     }
 
-    bool waitForMediaTracks(Session& session)
-    {
-        std::unique_lock lock(session.streamMutex);
-        const bool ready = session.streamCondition.wait_for(lock, std::chrono::seconds(15), [&session] {
-            return session.stopRequested
-                || (session.peerConnected && session.videoTrackOpen && session.audioTrackOpen);
-        });
-        if (!ready) {
-            session.stopRequested = true;
-        }
-        return ready && !session.stopRequested;
-    }
-
     void streamMoonlightMedia(const std::shared_ptr<Session>& session)
     {
-        if (!waitForMediaTracks(*session)) {
+        if (!session->waitForMediaTracks()) {
             sendSessionStatus(session, "error", "Media negotiation cancelled or timed out");
             return;
         }
@@ -1080,7 +982,7 @@ private:
 
     void streamTestMedia(Session& session)
     {
-        if (!waitForMediaTracks(session)) {
+        if (!session.waitForMediaTracks()) {
             return;
         }
 
@@ -1668,27 +1570,7 @@ private:
             + ", bitrate=" + std::to_string(settings.bitrateKbps)
             + " kbps, HDR=" + (settings.hdr ? "ON" : "OFF")
             + ", audio=stereo 48000 Hz");
-        {
-            const std::lock_guard lock(session->streamMutex);
-            session->sessionId = sessionId;
-            session->settings = settings;
-            session->applicationId = numericApplicationId;
-            session->applicationTitle = applicationTitle;
-            session->resumeOnly = resumeOnly;
-            session->peerConnected = false;
-            session->videoTrackOpen = false;
-            session->audioTrackOpen = false;
-            session->stopRequested = false;
-            session->streamingActive = false;
-        }
-        {
-            const std::lock_guard lock(session->candidateMutex);
-            session->hasRemoteDescription = false;
-            session->pendingCandidates.clear();
-        }
-        session->videoKeyframeRequested.store(false);
-        session->keyframeRequestCount.store(0);
-        session->malformedGamepadMessageReported.store(false);
+        session->beginStream(sessionId, settings, numericApplicationId, applicationTitle, resumeOnly);
 
         sendSessionStatus(session, "starting");
         sendSessionStatus(session, "starting-webrtc");
@@ -1705,72 +1587,12 @@ private:
                            bool notifyClient)
     {
         const std::lock_guard teardownLock(session->teardownMutex);
-        std::uint64_t sessionId = 0;
-        std::shared_ptr<gateway::moonlight::MoonlightInputBridge> inputBridge;
-        std::shared_ptr<rtc::PeerConnection> peerConnection;
-        {
-            const std::lock_guard lock(session->streamMutex);
-            sessionId = session->sessionId;
-            inputBridge = session->inputBridge;
-            peerConnection = session->peerConnection;
-        }
-
-        if (sessionId == 0) {
-            if (notifyClient) {
-                sendJson(session, gateway::protocol::makeSessionStatus("idle"));
-            }
+        const auto sessionId = session->releaseStream([&] {
+            if (notifyClient) sendSessionStatus(session, "stopping");
+        });
+        if (!sessionId) {
+            if (notifyClient) sendJson(session, gateway::protocol::makeSessionStatus("idle"));
             return;
-        }
-
-        if (notifyClient) {
-            sendSessionStatus(session, "stopping");
-        }
-        if (inputBridge) {
-            inputBridge->onTransportClosed();
-        }
-        session->stopStreaming();
-        if (peerConnection) {
-            peerConnection->close();
-        }
-
-        // Destroying a track waits for the RTC thread, which may be inside its onClosed callback,
-        // and that callback takes streamMutex (isCurrentSession). The objects are therefore moved
-        // out under the lock and destroyed only after it is released.
-        std::shared_ptr<rtc::PeerConnection> releasedPeer;
-        std::shared_ptr<rtc::Track> releasedVideo, releasedAudio;
-        std::shared_ptr<rtc::DataChannel> releasedControl, releasedGamepad;
-        std::shared_ptr<gateway::WebRtcMediaSender> releasedSender;
-        std::shared_ptr<gateway::moonlight::MoonlightSession> releasedMoonlight;
-        {
-            const std::lock_guard lock(session->streamMutex);
-            session->sessionId = 0;
-            releasedPeer = std::move(session->peerConnection);
-            releasedVideo = std::move(session->videoTrack);
-            releasedAudio = std::move(session->audioTrack);
-            releasedControl = std::move(session->controlChannel);
-            releasedGamepad = std::move(session->gamepadChannel);
-            releasedSender = std::move(session->mediaSender);
-            releasedMoonlight = std::move(session->moonlightSession);
-            session->inputBridge.reset();
-            session->applicationId.reset();
-            session->peerConnected = false;
-            session->videoTrackOpen = false;
-            session->audioTrackOpen = false;
-            session->streamingActive = false;
-        }
-        releasedSender.reset();
-        releasedVideo.reset();
-        releasedAudio.reset();
-        releasedControl.reset();
-        releasedGamepad.reset();
-        releasedPeer.reset();
-        releasedMoonlight.reset();
-        peerConnection.reset();
-        inputBridge.reset();
-        {
-            const std::lock_guard lock(session->candidateMutex);
-            session->hasRemoteDescription = false;
-            session->pendingCandidates.clear();
         }
 
         log("Session " + std::to_string(sessionId) + " stopped; Gateway remains idle");
@@ -2099,7 +1921,7 @@ private:
                       std::uint64_t sessionId,
                       const std::string& sdp)
     {
-        if (!isCurrentSession(session, sessionId)) {
+        if (!session->isCurrent(sessionId)) {
             log("Ignored SDP answer for inactive session " + std::to_string(sessionId));
             return;
         }
@@ -2192,7 +2014,7 @@ private:
                          std::string candidate,
                          std::string mid)
     {
-        if (!isCurrentSession(session, sessionId)) {
+        if (!session->isCurrent(sessionId)) {
             log("Ignored ICE candidate for inactive session "
                 + std::to_string(sessionId));
             return;

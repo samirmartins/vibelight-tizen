@@ -94,6 +94,7 @@ endif()
 set(vg_gateway_sources
     src/main.cpp
     src/gateway/ApplicationCatalog.cpp
+    src/gateway/GatewaySession.cpp
     src/H264AnnexBReader.cpp src/OpusFileReader.cpp)
 
 # The Linux gateway: the same gateway program as the Windows one (src/main.cpp) with the desktop's own window, approval
@@ -201,6 +202,13 @@ if(VIBELIGHT_BUILD_WINDOWS_HOST)
         add_test(NAME WebRtcMediaSender COMMAND WebRtcMediaSenderTest)
         set_tests_properties(WebRtcMediaSender PROPERTIES TIMEOUT 60)
     endif()
+endif()
+
+if(BUILD_TESTING AND TARGET vg_webrtc)
+    add_executable(GatewaySessionTest tests/GatewaySessionTest.cpp src/gateway/GatewaySession.cpp)
+    target_link_libraries(GatewaySessionTest PRIVATE vg_input vg_webrtc Threads::Threads)
+    add_test(NAME GatewaySession COMMAND GatewaySessionTest)
+    set_tests_properties(GatewaySession PROPERTIES TIMEOUT 10)
 endif()
 
 if(BUILD_TESTING)
