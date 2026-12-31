@@ -15,16 +15,16 @@ for(const [saved,expected] of [[undefined,true],[null,true],[false,false],[true,
 }
 const restored=loadIndexApp.restoreDefaults();
 assert.strictEqual(restored.switches['#rumbleFeedbackBtn'],true);assert.strictEqual(restored.stored.rumbleFeedback,true,'explicit reset saves the new ON default');
-const expected=['host.address','host.httpPort','streamWidth','streamHeight','frameRate','bitrate.toString()',
- 'rikey','rikeyid.toString()','host.appVersion','host.gfeVersion',"$root.find('sessionUrl0').text().trim()",
- 'host.serverCodecModeSupport','framePacing','optimizeGames','rumbleFeedback','mouseEmulation',
+const nativeExpected=['host','httpPort','width','height','fps','bitrate','rikey','rikeyid','appversion','gfeversion',
+ 'rtspurl','serverCodecModeSupport','framePacing','optimizeGames','rumbleFeedback','mouseEmulation',
  'audioConfig','audioJitterMs','playHostAudio','videoCodec','hdrMode','fullRange','gameMode','disableWarnings',
  'performanceStats','clientRefreshRateX100'];
-const calls=[...index.matchAll(/sendMessage\('startRequest', \[([\s\S]*?)\]\)/g)];
-assert.strictEqual(calls.length,1,'Play and Resume share the validated native payload');
-for(const call of calls) assert.deepStrictEqual(call[1].split(',').map(s=>s.trim()),expected);
-const nativeExpected=['host','httpPort','width','height','fps','bitrate','rikey','rikeyid','appversion','gfeversion',
- 'rtspurl','serverCodecModeSupport',...expected.slice(12)];
+// Distinct synthetic sentinels catch even same-type swaps at the JS/Embind boundary.
+const request=Object.fromEntries(nativeExpected.map((key,i)=>[key,'field-'+i]));
+const adapter=loadIndexApp().nativeStreamArguments;
+assert.strictEqual(typeof adapter,'function','named stream request adapter');
+assert.deepStrictEqual(Array.from(adapter(request)),nativeExpected.map(key=>request[key]));
+assert.strictEqual((index.match(/sendMessage\('startRequest'/g)||[]).length,1,'Play and Resume share a single native call');
 for(const [text,method] of [[main,'MoonlightInstance::StartStream'],[main,'startStream'],[header,'StartStream'],[header,'startStream']]) {
  const match=text.match(new RegExp('MessageResult '+method+'\\(([\\s\\S]*?)\\)\\s*[;{]'));
  assert(match,method);

@@ -73,6 +73,18 @@ async function run(options = {}) {
 const A = {width: 2, height: 3, fps: 4, bitrate: 5, audio: 16, codec: 19, hdr: 20};
 
 (async () => {
+  // Run the last pre-adapter launcher with identical input, including layered profiles.
+  const previous = cp.execFileSync('git', ['cat-file', 'blob', 'e935b3b:wasm/platform/index.js'], {encoding: 'utf8'});
+  for (const resume of [false, true]) for (const audio of ['Stereo', '51Surround', '71Surround']) {
+    const options = {resume, profiles: {'fixture-pc': {
+      host: {resolution:'1280:720', bitrate:22.5, codec:'HEVC'},
+      games: {2:{audio, hdr:true, frameRate:'30', bitrate:41.5}}
+    }}};
+    const before = await run({...options, source:previous}), after = await run(options);
+    assert.strictEqual(after.args.length, 26);
+    for (const name of ['args', 'launches', 'diagnostics', 'refresh', 'stages'])
+      assert.deepStrictEqual(after[name], before[name], name + ' ' + audio + ' resume=' + resume);
+  }
   // A stale checked switch must not bypass the platform restriction.
   for (const resume of [false, true]) for (const platform of ['5.5', '6.0', '9.0']) {
     const result = await run({resume, platform});

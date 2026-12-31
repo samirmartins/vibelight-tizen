@@ -1998,6 +1998,19 @@ function prepareStreamAudio() {
 
 }
 
+// The only positional conversion for the existing Module.startStream binding.
+// The request contains session credentials and must never be logged.
+function nativeStreamArguments(request) {
+  return [
+    request.host, request.httpPort, request.width, request.height, request.fps, request.bitrate,
+    request.rikey, request.rikeyid, request.appversion, request.gfeversion, request.rtspurl,
+    request.serverCodecModeSupport, request.framePacing, request.optimizeGames, request.rumbleFeedback,
+    request.mouseEmulation, request.audioConfig, request.audioJitterMs, request.playHostAudio,
+    request.videoCodec, request.hdrMode, request.fullRange, request.gameMode, request.disableWarnings,
+    request.performanceStats, request.clientRefreshRateX100
+  ];
+}
+
 function startGame(host, appID, audioPrepared) {
   if (startGame.pending) startGame.pending.cancel();
   if (!host || !host.paired) return Promise.resolve();
@@ -2168,13 +2181,16 @@ function startGame(host, appID, audioPrepared) {
         if (!$root.find('sessionUrl0').text().trim()) throw new Error('Missing stream URL');
         if(typeof StreamStartup !== 'undefined'){StreamStartup.stage('Starting video and audio...');StreamStartup.native();}
         launchStep = 'player';
-        return sendMessage('startRequest', [
-            host.address, host.httpPort, streamWidth, streamHeight, frameRate, bitrate.toString(), rikey, rikeyid.toString(),
-            host.appVersion, host.gfeVersion, $root.find('sessionUrl0').text().trim(), host.serverCodecModeSupport,
-            framePacing, optimizeGames, rumbleFeedback, mouseEmulation,
-            audioConfig, audioJitterMs, playHostAudio, videoCodec, hdrMode, fullRange, gameMode, disableWarnings,
-            performanceStats, clientRefreshRateX100
-        ]).then(function() {
+        return sendMessage('startRequest', nativeStreamArguments({
+          host: host.address, httpPort: host.httpPort, width: streamWidth, height: streamHeight,
+          fps: frameRate, bitrate: bitrate.toString(), rikey: rikey, rikeyid: rikeyid.toString(),
+          appversion: host.appVersion, gfeversion: host.gfeVersion, rtspurl: $root.find('sessionUrl0').text().trim(),
+          serverCodecModeSupport: host.serverCodecModeSupport, framePacing: framePacing,
+          optimizeGames: optimizeGames, rumbleFeedback: rumbleFeedback, mouseEmulation: mouseEmulation,
+          audioConfig: audioConfig, audioJitterMs: audioJitterMs, playHostAudio: playHostAudio,
+          videoCodec: videoCodec, hdrMode: hdrMode, fullRange: fullRange, gameMode: gameMode,
+          disableWarnings: disableWarnings, performanceStats: performanceStats, clientRefreshRateX100: clientRefreshRateX100
+        })).then(function() {
           if (!launchCurrent()) return;
           handedOff = true;
           settled = true;
