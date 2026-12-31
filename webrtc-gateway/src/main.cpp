@@ -1,7 +1,6 @@
 #include "H264AnnexBReader.h"
 #include "OpusFileReader.h"
-#include "gateway/ApplicationArtworkCache.h"
-#include "gateway/ArtworkTransfer.h"
+#include "gateway/ApplicationCatalog.h"
 #include "gateway/GatewayLifecycle.h"
 #include "gateway/GatewayProtocol.h"
 #include "gateway/ClientAuthorization.h"
@@ -79,7 +78,6 @@
 #include <vector>
 
 #include <nlohmann/json.hpp>
-#include <openssl/evp.h>
 #include <rtc/rtc.hpp>
 #ifdef _WIN32
 #include <shlobj.h>
@@ -134,22 +132,6 @@ constexpr auto AudioSamplePath = "samples/test-tone-48k-stereo.opus";
 // Artwork is capped at 8 MiB before Base64 and JSON framing expand it for WebSocket transport.
 constexpr std::size_t MaxGatewayWebSocketMessageSize = 12 * 1024 * 1024;
 volatile std::sig_atomic_t ConsoleShutdownRequested = 0;
-
-std::string base64Encode(const std::vector<std::uint8_t>& bytes)
-{
-    if (bytes.empty()) {
-        return {};
-    }
-
-    std::string encoded(4 * ((bytes.size() + 2) / 3), '\0');
-    const int size = EVP_EncodeBlock(
-        reinterpret_cast<unsigned char*>(encoded.data()), bytes.data(), static_cast<int>(bytes.size()));
-    if (size <= 0) {
-        throw std::runtime_error("Unable to encode Sunshine application artwork");
-    }
-    encoded.resize(static_cast<std::size_t>(size));
-    return encoded;
-}
 
 int runningSunshineApplicationId(const gateway::moonlight::SunshineServerInfo& serverInfo)
 {
@@ -1271,139 +1253,6 @@ private:
         return status;
     }
 
-    std::vector<gateway::protocol::Application> loadApplications(std::string* sourceId = nullptr,
-                                                                 int* serverCodecModeSupport = nullptr)
-    {
-        if (sourceMode_ == MediaSourceMode::Test) {
-            if (sourceId) *sourceId = "test-source";
-            return {{"test", "Test Media"}};
-        }
-
-        const auto detected = gateway::moonlight::MoonlightSession::detectSunshine(
-            *identity_, configuredMoonlightOptions().host, [this](const std::string& message) {
-                log(message);
-            });
-        if (!detected.pairedHost || detected.serverInfo.pairStatus != 1) {
-            throw std::runtime_error("Moonlight WebRTC Gateway is not paired with Sunshine");
-        }
-
-        gateway::moonlight::SunshineHttpClient client(*identity_, detected.address);
-        client.setHttpsPort(detected.serverInfo.httpsPort);
-        client.setPinnedServerCertificate(
-            detected.pairedHost->serverCertificatePem);
-
-        const int runningAppId = runningSunshineApplicationId(detected.serverInfo);
-        if (serverCodecModeSupport) *serverCodecModeSupport = detected.serverInfo.serverCodecModeSupport;
-        const auto sunshineApplications = client.getAppList();
-        if (sourceId) *sourceId = detected.serverInfo.uniqueId;
-        std::vector<gateway::protocol::Application> result;
-        std::unordered_map<std::string, std::string> titles;
-        for (const auto& application : sunshineApplications) {
-            const std::string& appId = application.id;
-            const auto cached = artworkCache_.find(detected.serverInfo.uniqueId, appId);
-            result.push_back({appId,
-                              application.title,
-                              cached && cached->available,
-                              application.id == std::to_string(runningAppId)});
-            titles[detected.serverInfo.uniqueId + '\n' + appId] = application.title;
-        }
-        {
-            const std::lock_guard lock(applicationTitleMutex_);
-            applicationTitles_.insert(titles.begin(), titles.end());
-        }
-        return result;
-    }
-
-    void sendArtwork(const std::shared_ptr<Session>& session,
-                     const gateway::protocol::GetAppArtworkRequest& request,
-                     bool available, std::string_view mimeType = {},
-                     const std::vector<std::uint8_t>& bytes = {})
-    {
-        if (request.requestId) {
-            const std::vector<std::uint8_t> empty;
-            gateway::sendArtworkChunks(request.appId, *request.requestId, mimeType,
-                available ? bytes : empty,
-                [this, &session](const Json& message) { sendJson(session, message); });
-        } else {
-            sendJson(session, gateway::protocol::makeAppArtwork(request.appId, available,
-                mimeType, available ? base64Encode(bytes) : ""));
-        }
-    }
-
-    void sendApplicationArtwork(
-        const std::shared_ptr<Session>& session,
-        const gateway::protocol::GetAppArtworkRequest& request)
-    {
-        if (sourceMode_ == MediaSourceMode::Test) {
-            sendArtwork(session, request, false);
-            return;
-        }
-
-        std::string hostId;
-        try {
-            const auto detected = gateway::moonlight::MoonlightSession::detectSunshine(
-                *identity_, configuredMoonlightOptions().host, [this](const std::string& message) {
-                    log(message);
-                });
-            if (!detected.pairedHost || detected.serverInfo.pairStatus != 1) {
-                throw std::runtime_error("Moonlight WebRTC Gateway is not paired with Sunshine");
-            }
-            hostId = detected.serverInfo.uniqueId;
-            if (request.sourceId && *request.sourceId != hostId) {
-                sendArtwork(session, request, false);
-                return; // Never cache/display another Sunshine host's cover under a stale catalog.
-            }
-
-            gateway::moonlight::SunshineHttpClient client(*identity_, detected.address);
-            client.setHttpsPort(detected.serverInfo.httpsPort);
-            client.setPinnedServerCertificate(detected.pairedHost->serverCertificatePem);
-            auto applications = client.getAppList();
-            const auto application = std::ranges::find_if(
-                applications, [&request](const auto& candidate) {
-                    return candidate.id == request.appId;
-                });
-            if (application == applications.end()) {
-                throw std::runtime_error("Sunshine /applist no longer contains the requested app ID");
-            }
-
-            const std::string target =
-                gateway::moonlight::SunshineHttpClient::appArtworkRequestTarget(request.appId);
-            log("[Artwork] App: " + application->title);
-            log("[Artwork] Sunshine applist ID: " + application->id);
-            log("[Artwork] Requested appasset ID: " + request.appId);
-            log("[Artwork] URL: " + target);
-
-            auto artwork = artworkCache_.find(hostId, request.appId);
-            if (!artwork) {
-                const auto sunshineArtwork = client.getAppArtwork(request.appId);
-                artwork = gateway::ApplicationArtwork{
-                    true, sunshineArtwork.mimeType, sunshineArtwork.bytes};
-                artworkCache_.store(hostId, request.appId, *artwork);
-                log("[Artwork] HTTP status: " + std::to_string(sunshineArtwork.httpStatus));
-                log("[Artwork] Content-Type: " + sunshineArtwork.mimeType);
-                log("[Artwork] Bytes received: "
-                    + std::to_string(sunshineArtwork.bytes.size()));
-            } else {
-                log("[Artwork] Cache hit: " + request.appId);
-                log("[Artwork] Content-Type: " + artwork->mimeType);
-                log("[Artwork] Bytes received: " + std::to_string(artwork->bytes.size()));
-            }
-
-            if (artwork->available) {
-                sendArtwork(session, request, true, artwork->mimeType, artwork->bytes);
-            } else {
-                sendArtwork(session, request, false);
-            }
-        } catch (const std::exception& error) {
-            log("Sunshine artwork unavailable for application " + request.appId + ": "
-                + error.what());
-            if (!hostId.empty()) {
-                artworkCache_.store(hostId, request.appId, {});
-            }
-            sendArtwork(session, request, false);
-        }
-    }
-
 public:
     std::vector<std::string> authorizedTvs()const{return tvPairing_?tvPairing_->devices():std::vector<std::string>{};}
     std::vector<gateway::TvInfo> tvInfos()const{
@@ -1555,13 +1404,7 @@ public:
             const int runningAppId = runningSunshineApplicationId(detected.serverInfo);
             if (runningAppId != 0) {
                 snapshot.runningApplicationId = std::to_string(runningAppId);
-                const std::string cacheKey = detected.serverInfo.uniqueId + '\n' + *snapshot.runningApplicationId;
-                {
-                    const std::lock_guard lock(applicationTitleMutex_);
-                    if (const auto cached = applicationTitles_.find(cacheKey); cached != applicationTitles_.end()) {
-                        snapshot.runningApplicationName = cached->second;
-                    }
-                }
+                snapshot.runningApplicationName = catalog_.title(detected.serverInfo.uniqueId, *snapshot.runningApplicationId);
             }
         } catch (const std::exception&) {
             snapshot.sunshineConnected = false;
@@ -1686,10 +1529,9 @@ private:
     void sendApplications(const std::shared_ptr<Session>& session)
     {
         try {
-            std::string sourceId;
-            const auto applications = loadApplications(&sourceId);
-            sendJson(session, gateway::protocol::makeApps(applications, sourceId));
-            log("Sent " + std::to_string(applications.size())
+            const auto list = catalog_.load(configuredMoonlightOptions().host);
+            sendJson(session, gateway::protocol::makeApps(list.apps, list.sourceId));
+            log("Sent " + std::to_string(list.apps.size())
                 + " Sunshine applications");
         } catch (const std::exception& error) {
             sendJson(session,
@@ -1780,10 +1622,10 @@ private:
         std::string applicationTitle;
         auto settings = request.settings;
         try {
-            int serverCodecModeSupport = 0;
-            const auto applications = loadApplications(nullptr, &serverCodecModeSupport);
+            const auto list = catalog_.load(configuredMoonlightOptions().host);
+            const auto& applications = list.apps;
             if (sourceMode_ == MediaSourceMode::Moonlight) {
-                settings = gateway::moonlight::settingsForHostCodecs(settings, serverCodecModeSupport);
+                settings = gateway::moonlight::settingsForHostCodecs(settings, list.serverCodecModeSupport);
                 if (settings.codec != request.settings.codec)
                     log("Sunshine does not advertise HEVC; starting in H.264");
             }
@@ -2207,7 +2049,8 @@ private:
             } else if (const auto* artwork =
                            std::get_if<gateway::protocol::GetAppArtworkRequest>(
                                &message.payload)) {
-                sendApplicationArtwork(session, *artwork);
+                catalog_.sendArtwork(configuredMoonlightOptions().host, *artwork,
+                    [this, &session](const Json& reply) { sendJson(session, reply); });
             } else if (const auto* start =
                            std::get_if<gateway::protocol::StartSessionRequest>(
                                &message.payload)) {
@@ -2403,9 +2246,7 @@ private:
     bool explicitMoonlightHost_ = false;
     mutable std::mutex moonlightOptionsMutex_;
     std::unique_ptr<gateway::moonlight::MoonlightIdentity> identity_;
-    gateway::ApplicationArtworkCache artworkCache_;
-    std::mutex applicationTitleMutex_;
-    std::unordered_map<std::string, std::string> applicationTitles_;
+    gateway::ApplicationCatalog catalog_{identity_.get(), [this](const std::string& message) { log(message); }};
     std::unique_ptr<moonlight::H264AnnexBReader> videoSource_;
     std::unique_ptr<moonlight::OpusFileReader> audioSource_;
     Logger logger_;

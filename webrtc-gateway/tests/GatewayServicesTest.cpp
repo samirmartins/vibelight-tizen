@@ -20,6 +20,29 @@ template<class Callback> void rejects(Callback&& callback) {
 }
 
 void artwork() {
+    // Legacy clients receive a single response, newer ones request chunks.
+    const gateway::ApplicationArtwork image{true, "image/png", {1, 2, 3}};
+    std::vector<Json> replies;
+    const auto collect = [&](const Json& message) { replies.push_back(message); };
+    gateway::sendApplicationArtwork({"7"}, image, collect);
+    gateway::sendApplicationArtwork({"7", 42}, image, collect);
+    gateway::sendApplicationArtwork({"7"}, {}, collect);
+    gateway::sendApplicationArtwork({"7", 43}, {}, collect);
+    require(replies.size() == 4, "Unexpected artwork response count");
+    for (std::size_t i = 0; i < replies.size(); ++i) {
+        const auto& reply = replies[i];
+        require(reply.at("appId") == "7" && reply.at("available") == (i < 2)
+                && reply.value("data", "") == (i < 2 ? "AQID" : "")
+                && reply.value("mimeType", "") == (i < 2 ? "image/png" : ""), "Artwork payload changed");
+        if (i % 2) {
+            require(reply.at("requestId") == 42 + i / 2 && reply.at("last") == true,
+                    "Lost the artwork request ID");
+        } else {
+            require(!reply.contains("requestId") && !reply.contains("last"), "Chunk sent to legacy client");
+            require(reply.contains("data") == (i < 2) && reply.contains("mimeType") == (i < 2),
+                    "Unexpected legacy artwork fields");
+        }
+    }
     for (const auto size : std::array<std::size_t, 6>{0, 1, gateway::ArtworkChunkBytes - 1,
             gateway::ArtworkChunkBytes, gateway::ArtworkChunkBytes + 1, 3 * gateway::ArtworkChunkBytes + 2}) {
         std::vector<std::uint8_t> original(size), restored;

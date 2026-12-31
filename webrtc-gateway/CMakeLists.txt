@@ -91,6 +91,11 @@ if(BUILD_TESTING)
     set_tests_properties(AudioLocalLoss PROPERTIES TIMEOUT 30)
 endif()
 
+set(vg_gateway_sources
+    src/main.cpp
+    src/gateway/ApplicationCatalog.cpp
+    src/H264AnnexBReader.cpp src/OpusFileReader.cpp)
+
 # The Linux gateway: the same gateway program as the Windows one (src/main.cpp) with the desktop's own window, approval
 # dialog and startup entry. Dependencies come from the system (curl, pugixml, dav1d, GTK 3) and from libdatachannel
 # built as static libraries at the commit the Windows gateway uses (tools/linux/Dockerfile.host builds them into /opt).
@@ -113,7 +118,7 @@ if(VIBELIGHT_BUILD_LINUX_HOST)
         src/moonlight/control/MoonlightPairing.cpp src/moonlight/control/MoonlightSession.cpp
         src/moonlight/control/SunshineHttpClient.cpp src/platform/LinuxDisplayState.cpp src/platform/LinuxPlatformPolicy.cpp)
     target_link_libraries(vg_host_control PUBLIC vg_media vg_input CURL::libcurl PkgConfig::PUGIXML OpenSSL::SSL)
-    add_executable(vibelight_gateway_linux src/main.cpp src/H264AnnexBReader.cpp src/OpusFileReader.cpp
+    add_executable(vibelight_gateway_linux ${vg_gateway_sources}
         src/gateway/LinuxEntry.cpp src/gateway/LinuxGatewayUi.cpp src/gateway/LinuxTvApproval.cpp
         src/gateway/LinuxStartupSettings.cpp src/gateway/LinuxMainLoop.cpp
         # Compiled into the executable itself: nothing references them directly (the linker's --wrap does).
@@ -161,7 +166,7 @@ if(VIBELIGHT_BUILD_WINDOWS_HOST)
         pugixml::pugixml OpenSSL::SSL advapi32 shell32 ole32 user32 ws2_32 winmm)
     add_library(vg_windows_startup src/gateway/WindowsStartupSettings.cpp)
     target_link_libraries(vg_windows_startup PUBLIC vg_core advapi32 user32)
-    add_executable(vibelight_gateway WIN32 src/main.cpp src/H264AnnexBReader.cpp src/OpusFileReader.cpp
+    add_executable(vibelight_gateway WIN32 ${vg_gateway_sources}
         src/gateway/WindowsEntry.cpp src/gateway/WindowsTray.cpp resources/WindowsResources.rc
         src/gateway/WindowsUiStyle.cpp
         src/gateway/WindowsTvApproval.cpp
