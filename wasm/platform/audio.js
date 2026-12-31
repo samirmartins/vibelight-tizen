@@ -420,6 +420,9 @@ function _audRenderFallback(event) {
     var advance = Math.floor(_audFallbackPhase);
     if (advance > 0) {
       _audFallbackPhase -= advance;
+      // Downsampling can step past both interpolation frames at the tail.
+      // Keep the fractional phase, but never publish a read beyond write.
+      if (advance > available) advance = available;
       _audFallbackReadFrame = (_audFallbackReadFrame + advance) >>> 0;
       consumed += advance;
     }

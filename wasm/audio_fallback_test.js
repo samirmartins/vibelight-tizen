@@ -39,7 +39,27 @@ async function start(rate, packetMs, limitMs = 100, Worklet) {
   }, Worklet);
   audio.configureAudioScheduler(limitMs, 0, 128, capacity, channels, sourceRate, 7);
   await new Promise(resolve => setImmediate(resolve));
-  return {control, audio, node, capacity, packet, channels, sourceRate};
+  const data = Array.from({length: channels}, () => new Float32Array(1024));
+  const event = {outputBuffer: {length: data[0].length, sampleRate: rate,
+    numberOfChannels: channels, getChannelData: ch => data[ch]}};
+  return {control, audio, node, capacity, packet, sourceRate, data,
+    render: () => node.onaudioprocess(event)};
+}
+
+async function checkPacketGaps(rate, packetMs, limitMs, phase) {
+  const {control, packet, node, render, data} = await start(rate, packetMs, limitMs);
+  const period = node.bufferSize * 1000 / rate;
+  for (let i = 0; i * period < 6000; ++i) {
+    const now = (i + phase) * period;
+    const gap = [1190, 2230, 3470, 4710].find(t => now >= t && now < t + 80);
+    const last = Math.floor((gap ? gap - 0.01 : now) / packetMs + 1e-7);
+    control[1] = (last + 1) * packet;
+    render();
+    assert(control[0] <= control[1], rate + ' Hz read past the producer at ' + now + ' ms');
+    assert.equal(control[9], control[0], 'count only available source frames');
+    if (!control[11]) assert(data.every(ch => ch[ch.length - 1] === 0), 'silence on starvation');
+  }
+  assert(control[4] > 0 && control[11], 'playback resumes after packet gaps');
 }
 
 async function checkHandoff(rate, adaptiveTarget, expected) {
@@ -62,13 +82,10 @@ async function checkHandoff(rate, adaptiveTarget, expected) {
 }
 
 async function stream(rate, packetMs, phase, jitterMs, seconds) {
-  const {control, audio, node, capacity, packet, channels, sourceRate} = await start(rate, packetMs);
+  const {control, audio, node, capacity, packet, sourceRate, data, render} = await start(rate, packetMs);
   assert.equal(control[3], 2);
   assert.equal(node.bufferSize, 1024);
   const startingTarget = control[6];
-  const data = [new Float32Array(node.bufferSize), new Float32Array(node.bufferSize)];
-  const outputBuffer = {length: node.bufferSize, sampleRate: rate,
-    numberOfChannels: channels, getChannelData: ch => data[ch]};
   let nextReport = 0, first = -1, silentBlocks = 0;
   const period = node.bufferSize * 1000 / rate;
   for (let i = 0; i * period < seconds * 1000; ++i) {
@@ -81,7 +98,7 @@ async function stream(rate, packetMs, phase, jitterMs, seconds) {
       audio.publishPipelinePosition(nextReport);
       nextReport += 100;
     }
-    node.onaudioprocess({outputBuffer});
+    render();
     if (first < 0 && data[0][0]) first = now;
     if (first >= 0 && data.some(ch => ch[0] !== 0.25 || ch[ch.length - 1] !== 0.25)) ++silentBlocks;
   }
@@ -92,6 +109,11 @@ async function stream(rate, packetMs, phase, jitterMs, seconds) {
 }
 
 (async () => {
+  for (const rate of [16000, 22050, 24000, 32000, 44100, 48000]) {
+    for (const ms of [5, 10]) for (const limit of [50, 100]) {
+      for (let i = 0; i < 12; ++i) await checkPacketGaps(rate, ms, limit, i / 12);
+    }
+  }
   await checkHandoff(48000, 960, 1504);  // One 1024-frame block plus 480 source frames.
   await checkHandoff(48000, 1920, 1920); // Preserve a higher adaptive target.
   await checkHandoff(22050, 960, 2400);  // Even a long callback respects the ceiling.
