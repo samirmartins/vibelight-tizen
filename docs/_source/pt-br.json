@@ -102,7 +102,7 @@
           "cards": [
             {
               "title": "VibeLight WGT · um pacote para todas as TVs",
-              "text": "Mesmo motor de streaming e todos os recursos. Para menor latência, desligue o processamento de imagem da TV (suavização de movimento, redução de ruído) ou ative o Modo Jogo manualmente na própria TV."
+              "text": "Mesmo motor de streaming e todos os recursos. Para menor latência, desative o pós-processamento de imagem da TV (suavização de movimento e redução de ruído) ou ative o Modo Jogo, se disponível. Com o VibeLight aberto, selecione o modo de som Padrão e desative o Volume Automático."
             }
           ],
           "callout": "A opção interna de latência ultrabaixa de vídeo continua DESLIGADA por padrão. Deixe-a desativada no primeiro teste.",
@@ -739,9 +739,10 @@
         },
         {
           "id": "fix-audio",
-          "title": "Áudio corta ou estala?",
+          "title": "Áudio atrasado, cortando ou estalando?",
           "text": [
-            "Confira o dispositivo de saída e o limite adaptativo do buffer. Limite baixo deixa menos margem para variações. No diagnóstico, veja faltas/excessos e buffer real/alvo."
+            "**Atraso de áudio** — O processamento de som da TV pode aumentar a latência. Durante a transmissão, selecione o modo de som Padrão e teste desativar o Som Adaptável e o Volume Automático, se disponíveis.",
+            "**Cortes ou estalos** — Confira o dispositivo de saída e o limite adaptativo do buffer. Limite baixo deixa menos margem para variações. No diagnóstico, veja faltas/excessos e buffer real/alvo."
           ],
           "links": [
             {

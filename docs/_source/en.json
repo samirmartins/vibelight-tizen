@@ -102,7 +102,7 @@
           "cards": [
             {
               "title": "VibeLight WGT · one build for every TV",
-              "text": "Same streaming engine and full feature set. For the lowest input latency, turn off the TV picture processing (motion smoothing, noise reduction) or enable the TV panel Game Mode manually."
+              "text": "Same streaming engine and full feature set. To reduce latency, turn off the TV’s picture processing (motion smoothing and noise reduction) or enable Game Mode, if available. With VibeLight open, select Standard sound mode and turn off Auto Volume."
             }
           ],
           "callout": "The separate in-app Ultra-low video latency setting remains OFF by default. Leave it off for your first test.",
@@ -739,9 +739,10 @@
         },
         {
           "id": "fix-audio",
-          "title": "Audio gaps or crackling",
+          "title": "Audio delay, dropouts or crackling",
           "text": [
-            "Check the output device and adaptive buffer ceiling. A low ceiling leaves less room for variation. In the diagnosis, inspect underruns/overruns and actual/target buffer."
+            "**Audio delay** — TV sound processing can add latency. While streaming, select Standard sound mode and try turning off Adaptive Sound and Auto Volume, if available.",
+            "**Dropouts or crackling** — Check the audio output device and the adaptive buffer limit. A low limit leaves less room for variation. In the session diagnostics, check for underruns and overruns and compare the actual buffer with its target."
           ],
           "links": [
             {

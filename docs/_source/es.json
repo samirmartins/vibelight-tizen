@@ -102,7 +102,7 @@
           "cards": [
             {
               "title": "VibeLight WGT · un paquete para cada TV",
-              "text": "El mismo motor de transmisión y todas las funciones. Para la menor latencia, desactiva el procesado de imagen del TV (suavizado de movimiento, reducción de ruido) o activa el Modo Juego manualmente en el televisor."
+              "text": "El mismo motor de transmisión y todas las funciones. Para reducir la latencia, desactiva el posprocesamiento de imagen del televisor (suavizado de movimiento y reducción de ruido) o activa el Modo Juego, si está disponible. Con VibeLight abierto, selecciona el modo de sonido Estándar y desactiva el Volumen Automático."
             }
           ],
           "callout": "La opción interna de latencia ultrabaja de vídeo sigue DESACTIVADA por defecto. Déjala desactivada en la primera prueba.",
@@ -739,9 +739,10 @@
         },
         {
           "id": "fix-audio",
-          "title": "¿El audio se corta o produce chasquidos?",
+          "title": "¿El audio se retrasa, se corta o produce chasquidos?",
           "text": [
-            "Comprueba el dispositivo de salida y el límite adaptativo del búfer. Un límite bajo deja menos margen a las variaciones. En el diagnóstico, consulta faltas/excesos y búfer real/objetivo."
+            "**Retraso del audio** — El procesamiento de sonido del televisor puede aumentar la latencia. Durante la transmisión, selecciona el modo de sonido Estándar y prueba a desactivar el Sonido Adaptativo y el Volumen Automático, si están disponibles.",
+            "**Cortes o chasquidos** — Comprueba el dispositivo de salida y el límite adaptativo del búfer. Un límite bajo deja menos margen a las variaciones. En el diagnóstico, consulta faltas/excesos y búfer real/objetivo."
           ],
           "links": [
             {
