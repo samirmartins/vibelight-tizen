@@ -5,16 +5,16 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const scheduler = vm.compileFunction(fs.readFileSync('wasm/platform/audio.js', 'utf8') +
-  '\nreturn {configureAudioScheduler, publishPipelinePosition};', ['window', 'Module']);
+  '\nreturn {configureAudioScheduler, publishPipelinePosition};', ['window', 'Module', 'AudioWorkletNode']);
 
-async function stream(rate, packetMs, phase, jitterMs, seconds) {
+async function start(rate, packetMs, limitMs = 100, Worklet) {
   const capacity = 65536, channels = 2, sourceRate = 48000;
   const memory = new SharedArrayBuffer(128 + capacity * channels * 2);
   const control = new Int32Array(memory, 0, 18);
   const packet = packetMs * sourceRate / 1000;
   control[2] = 7;
   control[6] = control[13] = 2 * packet;
-  control[14] = sourceRate / 10;
+  control[14] = limitMs * sourceRate / 1000;
   new Int16Array(memory, 128).fill(8192);
   let node;
   const ctx = {
@@ -24,11 +24,36 @@ async function stream(rate, packetMs, phase, jitterMs, seconds) {
       return node;
     }
   };
+  if (Worklet) ctx.audioWorklet = {addModule: async () => {}};
   const audio = scheduler({_mlAudioCtx: ctx}, {
     HEAP32: new Int32Array(memory), HEAP16: new Int16Array(memory)
-  });
-  audio.configureAudioScheduler(100, 0, 128, capacity, channels, sourceRate, 7);
+  }, Worklet);
+  audio.configureAudioScheduler(limitMs, 0, 128, capacity, channels, sourceRate, 7);
   await new Promise(resolve => setImmediate(resolve));
+  return {control, audio, node, capacity, packet, channels, sourceRate};
+}
+
+async function checkHandoff(rate, adaptiveTarget, expected) {
+  let active;
+  class Worklet {
+    constructor() { active = this; this.port = {postMessage() {}}; }
+    connect() {}
+    disconnect() {}
+  }
+  const {control} = await start(rate, 10, 50, Worklet);
+  assert.equal(control[3], 1);
+  assert.equal(control[6], 960, 'worklet starts with its original two packets');
+  control[6] = adaptiveTarget;
+  active.onprocessorerror();
+  assert.equal(control[3], 2);
+  assert.equal(control[6], expected);
+  assert.equal(control[13], 960, 'native initial target is immutable');
+  assert.equal(control[14], 2400, 'selected ceiling is immutable');
+  assert.equal(control[17], 0, 'handoff released the consumer gate');
+}
+
+async function stream(rate, packetMs, phase, jitterMs, seconds) {
+  const {control, audio, node, capacity, packet, channels, sourceRate} = await start(rate, packetMs);
   assert.equal(control[3], 2);
   assert.equal(node.bufferSize, 1024);
   const startingTarget = control[6];
@@ -58,6 +83,9 @@ async function stream(rate, packetMs, phase, jitterMs, seconds) {
 }
 
 (async () => {
+  await checkHandoff(48000, 960, 1504);  // One 1024-frame block plus 480 source frames.
+  await checkHandoff(48000, 1920, 1920); // Preserve a higher adaptive target.
+  await checkHandoff(22050, 960, 2400);  // Even a long callback respects the ceiling.
   const failures = [];
   for (const rate of [44100, 48000]) for (const jitter of [0, 2]) {
     for (let i = 0; i < 24; ++i) {
@@ -69,5 +97,5 @@ async function stream(rate, packetMs, phase, jitterMs, seconds) {
   for (const rate of [44100, 48000, 96000]) for (const packet of [5, 10]) {
     assert.deepEqual(await stream(rate, packet, 0, 2, 65), {underruns: 0, silentBlocks: 0});
   }
-  console.log('audio_fallback_test: 96 stereo schedules and stable playback with 5/10 ms packets OK');
+  console.log('audio_fallback_test: worklet handoff, target limits, 96 schedules and stable 5/10 ms playback OK');
 })().catch(error => { console.error(error); process.exitCode = 1; });
