@@ -59,6 +59,9 @@ var _audFallbackPhase = 0.0;
 var _audFallbackEpoch = 0;
 var _audFallbackStarted = false;
 var _audFallbackStableFrames = 0;
+var _audFallbackDecaySeconds = 60;
+var _audFallbackLastDepth = 0;
+var _audFallbackPacketFrames = 0;
 var _audFallbackTargetFloor = 0;
 var _audFallbackStartupFrames = 0;
 var _audFallbackStatsCountdown = 0;
@@ -315,6 +318,12 @@ function _audCollectFallbackDepth(depth) {
   }
 }
 
+function _audResetFallbackStability() {
+  _audFallbackStableFrames = 0;
+  _audFallbackDecaySeconds = 60;
+  _audFallbackLastDepth = 0;
+}
+
 function _audFallbackUnderrun(outputBuffer, from) {
   _audClearOutput(outputBuffer, from);
   if (_audFallbackStarted) {
@@ -326,7 +335,7 @@ function _audFallbackUnderrun(outputBuffer, from) {
       Math.min(maximum, target + step) | 0);
   }
   _audFallbackStarted = false;
-  _audFallbackStableFrames = 0;
+  _audResetFallbackStability();
   Atomics.store(_audControl, _AUD_CTL_STARTED, 0);
 }
 
@@ -356,7 +365,7 @@ function _audRenderFallback(event) {
     _audFallbackStartupFrames = 0;
     _audFallbackPhase = 0.0;
     _audFallbackStarted = false;
-    _audFallbackStableFrames = 0;
+    _audResetFallbackStability();
     Atomics.store(_audControl, _AUD_CTL_STARTED, 0);
     Atomics.store(_audControl, _AUD_CTL_READ, _audFallbackReadFrame | 0);
     _audClearOutput(output, 0);
@@ -443,16 +452,26 @@ function _audRenderFallback(event) {
 
   Atomics.store(_audControl, _AUD_CTL_READ, _audFallbackReadFrame | 0);
   Atomics.add(_audControl, _AUD_CTL_CONSUMED, consumed | 0);
-  _audFallbackStableFrames += outputFrames;
-  if (_audFallbackStableFrames >= outputRate * 60) {
+  // The reserve can mask a delivery gap. Allow two packets for arrival
+  // jitter and callback phase before restarting the stability window.
+  if (Math.max(target, _audFallbackLastDepth) - depth > 2 * _audFallbackPacketFrames) {
+    _audResetFallbackStability();
+  } else {
+    _audFallbackStableFrames += outputFrames;
+  }
+  _audFallbackLastDepth = depth;
+  if (_audFallbackStableFrames >= outputRate * _audFallbackDecaySeconds) {
     _audFallbackStableFrames = 0;
     var currentTarget = Atomics.load(_audControl, _AUD_CTL_TARGET) >>> 0;
     var initialTarget = Math.max(_audFallbackTargetFloor,
       Atomics.load(_audControl, _AUD_CTL_INITIAL_TARGET) >>> 0);
     if (currentTarget > initialTarget) {
       var reduce = Math.max(1, Math.round(_audSourceRate * 0.0025));
-      Atomics.store(_audControl, _AUD_CTL_TARGET,
-        Math.max(initialTarget, currentTarget - reduce) | 0);
+      var nextTarget = Math.max(initialTarget, currentTarget - reduce);
+      Atomics.store(_audControl, _AUD_CTL_TARGET, nextTarget | 0);
+      // After a full stable minute, undo one 5 ms increase per minute
+      // in two small steps. A new interruption restores the full wait.
+      _audFallbackDecaySeconds = nextTarget > initialTarget ? 30 : 60;
     }
   }
 }
@@ -485,7 +504,7 @@ function _audActivateFallback(ctx, token) {
     _audFallbackEpoch = Atomics.load(_audControl, _AUD_CTL_EPOCH) >>> 0;
     _audFallbackPhase = 0.0;
     _audFallbackStarted = false;
-    _audFallbackStableFrames = 0;
+    _audResetFallbackStability();
     var backendControl = _audControl, backendGeneration = _audGeneration;
     node.onaudioprocess = function(event) {
       if (token !== _audConfigToken || backendControl !== _audControl || backendGeneration !== _audGeneration) {
@@ -499,6 +518,7 @@ function _audActivateFallback(ctx, token) {
     // AudDecInit sets the initial target to two packets in source frames.
     var blockFrames = (node.bufferSize || blockSize) * _audSourceRate / (ctx.sampleRate || _audSourceRate);
     var packetFrames = Math.max(1, Atomics.load(_audControl, _AUD_CTL_INITIAL_TARGET) >>> 1);
+    _audFallbackPacketFrames = packetFrames;
     var maximum = Atomics.load(_audControl, _AUD_CTL_MAX_TARGET) >>> 0;
     _audFallbackTargetFloor = Math.min(maximum, Math.ceil(blockFrames + packetFrames));
     // Keep a complete block plus packet headroom even at low output rates.

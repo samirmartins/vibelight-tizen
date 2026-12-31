@@ -113,6 +113,68 @@ async function checkStartup(limitMs, depthMs, keepMs) {
   assert.equal(control[0] - control[9], skipped, 'no repeated trimming after a dropout');
 }
 
+async function checkStableRecovery(rate, packetMs, limitMs) {
+  const {control, render, node} = await start(rate, packetMs, limitMs);
+  const floor = control[6], maximum = control[14];
+  const blocks = seconds => Math.ceil(rate * seconds / node.bufferSize);
+  function play(count) {
+    for (let i = 0; i < count; ++i) {
+      control[1] = control[0] + control[6] + 2;
+      render();
+    }
+  }
+  control[6] = maximum;
+  play(blocks(60) - 1);
+  assert.equal(control[6], maximum, 'wait a full minute after activation');
+  play(1);
+  assert.equal(control[6], maximum - 120);
+  play(blocks(30) - 1);
+  assert.equal(control[6], maximum - 120, 'keep the 2.5 ms step');
+  play(1);
+  assert.equal(control[6], maximum - 240, 'recover 5 ms after 90 stable seconds');
+  assert.equal(control[4], 0);
+  for (let i = 0; i < 10 && control[11]; ++i) render();
+  assert.equal(control[4], 1);
+  assert.equal(control[6], maximum, 'restore 5 ms on starvation');
+  play(blocks(60) - 1);
+  assert.equal(control[6], maximum, 'starvation restarts the full grace period');
+  play(1);
+  assert.equal(control[6], maximum - 120);
+  control[15] = control[1];
+  ++control[12];
+  render();
+  assert.equal(control[16], control[12]);
+  play(blocks(60) - 1);
+  assert.equal(control[6], maximum - 120, 'producer reset restarts the full grace period');
+  play(1 + blocks(30) * Math.ceil((maximum - floor) / 120));
+  assert.equal(control[6], floor, 'stop at the rate-specific fallback floor');
+  assert.equal(control[4], 1, 'no additional starvation');
+}
+
+async function checkBufferedGaps() {
+  // After reaching the ceiling, the queue masks a 40 ms interruption every
+  // 90 seconds. Successful callbacks alone do not imply steady delivery.
+  const {control, render, audio, node, packet} = await start(48000, 10);
+  control[6] = control[14];
+  const period = node.bufferSize / 48;
+  let nextReport = 0;
+  for (let i = 0; i * period < 930000; ++i) {
+    const now = i * period;
+    const gap = Math.floor(now / 90000) * 90000;
+    const arrival = gap && now < gap + 40 ? gap - 0.01 : now;
+    let last = Math.floor(arrival / 10 + 1e-7);
+    if (last % 2 && arrival < last * 10 + 2) --last;
+    control[1] = (last + 1) * packet;
+    if (now >= nextReport) {
+      audio.publishPipelinePosition(now);
+      nextReport += 100;
+    }
+    render();
+  }
+  assert.equal(control[4], 0, 'periodic short gaps must not drain the adaptive reserve');
+  assert(control[6] < control[14], 'still recover between gaps');
+}
+
 async function stream(rate, packetMs, phase, jitterMs, seconds) {
   const {control, audio, node, capacity, packet, sourceRate, data, render} = await start(rate, packetMs);
   assert.equal(control[3], 2);
@@ -141,6 +203,9 @@ async function stream(rate, packetMs, phase, jitterMs, seconds) {
 }
 
 (async () => {
+  await checkBufferedGaps();
+  await checkStableRecovery(48000, 10, 100);
+  await checkStableRecovery(44100, 5, 50);
   await checkStartup(100, 300, 40);
   await checkStartup(100, 100, 100);
   await checkStartup(500, 300, 300);
@@ -163,5 +228,5 @@ async function stream(rate, packetMs, phase, jitterMs, seconds) {
   for (const rate of [44100, 48000, 96000]) for (const packet of [5, 10]) {
     assert.deepEqual(await stream(rate, packet, 0, 2, 65), {underruns: 0, silentBlocks: 0});
   }
-  console.log('audio_fallback_test: worklet handoff, target limits, 96 schedules and stable 5/10 ms playback OK');
+  console.log('audio_fallback_test: handoff, startup, recovery, 288 gap schedules and 96 jitter schedules OK');
 })().catch(error => { console.error(error); process.exitCode = 1; });
