@@ -23,7 +23,7 @@
     "wasm/video_telemetry.hpp": "a0b5bcf59afa0196da2f7bbbaee5e7d03967cddec2bd86d14df6eeb0b1fec840",
     "wasm/video_timing.hpp": "fb1fc890e74446d16dca743f4c881bc3bdfdf0ea4a22b19475fa33e54d10c3f6",
     "wasm/wakeonlan.hpp": "b1fe7aa9c84dbf3b56bae53dd0fa4b8943189bd2eab2ac5b02f6cb3bc086cb6d",
-    "wasm/wasmplayer.cpp": "ec323dfa6d88eb3c133879ac8fec99f2ef183e2d3a28febdc19f3e06f4ee27b7"
+    "wasm/wasmplayer.cpp": "7a82ea308fe00a924ed75512b571c7a5ac7a5987f76f9054824274d656becc30"
   },
   "trees": {
     "moonlight-common-c": "ab02a43ea1752bc96b21a8ff6a661837268443a13ffab5c898c1bd106768c863",

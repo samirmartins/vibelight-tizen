@@ -48,7 +48,8 @@ Instance* g_Instance = &instance;
 Stats m_ActiveWndVideoStats;
 // Values extracted unchanged from production by the JS driver.
 #include "append_constants.inc"
-void ClLogMessage(const char*, ...) {}
+unsigned rejectionLogs = 0;
+void ClLogMessage(const char*, ...) { ++rejectionLogs; }
 void RecordAppendCadence(Stats&) {}
 void RecordPipelineLead(Stats&, double, bool, int64_t, uint64_t, uint32_t) {}
 void NotePresentationProgress(bool, int64_t, uint32_t) {}
@@ -71,7 +72,7 @@ extern "C" int fixture_submit(PDECODE_UNIT unit) {
 }
 void reset(int codec, bool metrics) {
   fixture_reset(codec); collect = metrics; s_lastIdrRequestMs = 0;
-  attempts = actualFailures = 0; nextError = "kSuccess";
+  attempts = actualFailures = rejectionLogs = 0; nextError = "kSuccess";
   payloadDigest = 1469598103934665603ULL;
   m_ActiveWndVideoStats = {}; statuses.clear();
 }
@@ -119,6 +120,8 @@ void simulateRecoveryTrace(int codec, bool metrics, int fragments, unsigned fps,
   check(RECOVERY_FIXED ? forgottenRecovery == 0 : forgottenRecovery > 0,
         "seeded simulation retains recovery until a keyframe is accepted");
   if (RECOVERY_FIXED) check(fixture_request_spacing(), "seeded IDR requests remain at least 500 ms apart");
+  if (RECOVERY_FIXED) check(m_ActiveWndVideoStats.pacerDroppedFrames == (metrics ? actualFailures : 0u),
+                            "count rejected appends, not withheld frames or recovery requests");
   std::printf("STRESS\t%d\t%d\t%d\t%u\t%u\t1800\t%u\t%u\t%u\t%u\t%u\n",
     codec, metrics, fragments, fps, seed, offeredFailures, actualFailures,
     unsafeSubmissions, forgottenRecovery, fixture_requests());
@@ -138,13 +141,13 @@ int main() {
     std::printf("HEALTHY\t%d\t%d\t%d\t%016llx\t%u\t%u\n", codec, metrics, fragments,
                 static_cast<unsigned long long>(payloadDigest), fixture_time_reads(), attempts);
 
-    // A rejection opens recovery, but is absent from the displayed rej counter.
+    // Only the legacy implementation omits the first logged rejection.
     reset(codec, metrics); send(10000, true);
     send(10017, false, "kAppendBufferFull", fragments);
     check(statuses.back() == DR_NEED_IDR && fixture_waiting() && fixture_requests() == 1,
           "first rejection requests IDR and enters recovery");
-    check(actualFailures == 1 && m_ActiveWndVideoStats.pacerDroppedFrames == 0,
-          "first rejection is missing from rej");
+    check(actualFailures == 1 && m_ActiveWndVideoStats.pacerDroppedFrames == (metrics && RECOVERY_FIXED ? 1u : 0u),
+          "count the first rejection when statistics are enabled");
     check(!metrics || m_ActiveWndVideoStats.appendUs.size() == 1,
           "failed append is excluded from append timing");
     send(10034, true, "kSuccess", fragments);
@@ -243,6 +246,15 @@ int main() {
     }
     // Repeated failures, even in a burst, must never manufacture accepted IDRs or an IDR storm.
     if (RECOVERY_FIXED) {
+      for (unsigned spacing : {100u, 250u, 500u, 1000u}) {
+        reset(codec, metrics);
+        for (unsigned n = 0; n < 10; ++n)
+          send(10000 + n * spacing, true, "kAppendBufferFull", fragments);
+        check(actualFailures == 10 && m_ActiveWndVideoStats.pacerDroppedFrames == (metrics ? 10u : 0u),
+              "rejection totals are independent of the warning interval");
+        check(rejectionLogs == (spacing == 100 ? 2u : spacing == 250 ? 5u : 10u) && fixture_request_spacing(),
+              "warnings and keyframe requests remain rate limited");
+      }
       reset(codec, metrics);
       for (int frame = 0; frame < 120; frame++) send(10000 + frame * 17, true, "kAppendBufferFull", fragments);
       check(actualFailures == 120 && !fixture_idr_processed() && fixture_waiting(), "repeated IDR failures stay in recovery");
@@ -272,7 +284,8 @@ int main() {
   result("post_recovery_rejection", RECOVERY_FIXED ? "PASS" : "FAIL_REPRODUCED", "new rejected P frame must enter recovery inside cooldown");
   result("rejected_replacement_idr", RECOVERY_FIXED ? "PASS" : "FAIL_REPRODUCED", "only an accepted keyframe may finish recovery");
   result("sdk_error_classification", "LIMITATION_REPRODUCED", "five distinct simulated SDK errors request identical IDR recovery");
-  result("rejection_coverage", "LIMITATION_REPRODUCED", "first failure absent from rej; failed-call duration absent from append stats");
+  result("rejection_coverage", RECOVERY_FIXED ? "PASS" : "LIMITATION_REPRODUCED",
+         "rej counts all failed appends when enabled, append timing covers successes only");
   result("warning_without_transport_loss", "REPRODUCED", "all 1000 frames completed RTP; delayed IDR alone triggers then clears warning");
   result("cooldown_boundaries", "PASS", "1/16/100/499/500/501/2000 ms and uint32 wrap");
   result("recovery_safety_net", "PASS", "new request after 120 discarded frames, not after a timer deadline");

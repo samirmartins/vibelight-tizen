@@ -68,8 +68,7 @@ static constexpr double kPtsStepMaxFactor = 2.0;
 // Low-delay VUI only: retain the host's reference count, profile and level.
 static constexpr int kSpsFixupStage = 1;
 
-// Preserve the existing warning/counter window. Actual IDR request limiting
-// belongs to the depacketizer, independently of decoder acceptance status.
+// Limit warnings here. The depacketizer rate-limits the actual IDR requests.
 static constexpr uint32_t kIdrRequestIntervalMs = 500;
 
 // ─── Timeline anchoring ──────────────────────────────────────────────────────
@@ -552,7 +551,7 @@ int MoonlightInstance::VidDecSetup(int videoFormat, int width, int height, int r
 
   s_calibrationRetry.Reset();
 
-  // Reset the IDR request throttle for the new stream
+  // Reset the rejection warning timer for the new stream.
   s_lastIdrRequestMs = 0;
 
   // Reset the cadence instrumentation. The first append of a stream has no
@@ -1302,19 +1301,13 @@ int MoonlightInstance::VidDecSubmitDecodeUnitImpl(PDECODE_UNIT decodeUnit) {
                        positionUs, reportedAtMs, appendNowMs);
     NotePresentationProgress(CollectStats, positionUs, appendNowMs);
   } else {
-    // Throttle IDR requests. A keyframe costs several times a P-frame, so
-    // asking for one on every rejected packet congests the link further and
-    // provokes another round of rejections.
+    if constexpr (CollectStats) {
+      m_ActiveWndVideoStats.pacerDroppedFrames++;
+    }
     uint32_t nowMs = LiGetMillis();
     if (nowMs - s_lastIdrRequestMs >= kIdrRequestIntervalMs) {
       s_lastIdrRequestMs = nowMs;
       ClLogMessage("Append video packet failed, requesting IDR\n");
-    }
-    else {
-      // Preserve the optional counter policy; cooldown is not decoder success.
-      if constexpr (CollectStats) {
-        m_ActiveWndVideoStats.pacerDroppedFrames++;
-      }
     }
     return DR_NEED_IDR;
   }
