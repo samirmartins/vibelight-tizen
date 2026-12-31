@@ -36,6 +36,46 @@ f.d.start();f.d.connected();f.d.activate();const gen2=f.generations.at(-1);
 assert(gen2!==gen);f.d.sample(f.sample(gen));f.advance(1000);f.d.finish();
 const empty=f.c.DiagnosticHistory.create(f.c.localStorage).list().records[0];
 assert.equal(empty.metrics.fpsReceived,null,'stale windows cannot populate next session');
+
+// Audio may still be filling its buffer when recording starts. Only count
+// faults after activation, including those before the first periodic sample.
+for (const backend of ['AudioWorklet','ScriptProcessor']) {
+  const early=fixture(), audio=early.c._mlAudioStats;
+  Object.assign(audio,{backend,started:false,underruns:3,overruns:4});
+  early.d.start();early.d.connected();early.d.activate();
+  assert.strictEqual(early.d.current().audioQueue,null,'no playback depth during prefill');
+  audio.underruns+=2;audio.overruns++;audio.started=true;early.tick();
+  assert.strictEqual(early.d.current().audioUnderruns,2,'first two dropouts after activation');
+  assert.strictEqual(early.d.current().audioOverruns,1,'first overflow after activation');
+  early.tick();
+  early.d.finish();
+  const saved=early.c.DiagnosticHistory.create(early.c.localStorage).list().records[0];
+  assert.strictEqual(saved.metrics.audioUnderruns,2,'subsequent samples cannot double count');
+  assert.strictEqual(saved.metrics.audioOverruns,1);
+}
+
+// The scheduler creates a fresh snapshot when the stream is configured.
+const late=fixture();
+late.c._mlAudioStats.started=false;
+late.d.start();late.d.connected();late.d.activate();
+late.c._mlAudioStats={backend:'ScriptProcessor',started:true,depthMs:18,targetMs:30,underruns:2,overruns:0};
+late.tick();
+assert.strictEqual(late.d.current().audioUnderruns,2,'new counters start at zero during recording');
+late.c._mlAudioStats.underruns++;
+late.c._mlAudioStats.started=false;
+late.d.finish();
+assert.strictEqual(late.c.DiagnosticHistory.create(late.c.localStorage).list().records[0].metrics.audioUnderruns,3,
+  'finish includes the final dropout even while rebuffering');
+
+const brief=fixture();
+delete brief.c._mlAudioStats;
+brief.d.start();brief.d.connected();brief.d.activate();brief.advance(900);
+brief.c._mlAudioStats={backend:'AudioWorklet',started:false,depthMs:0,targetMs:25,underruns:1,overruns:0};
+brief.d.finish();
+const shortReport=brief.c.DiagnosticHistory.create(brief.c.localStorage).list().records[0];
+assert.strictEqual(shortReport.metrics.audioUnderruns,1,'a dropout can precede the first tick');
+assert.strictEqual(shortReport.metrics.audioQueue,null,'no queue measurement while waiting for playback');
+
 const denied=fixture();denied.d.start();denied.d.connected();denied.d.activate();denied.advance(1000);
 Object.defineProperty(denied.c,'localStorage',{get(){throw Error('disabled storage');},configurable:true});
 assert.doesNotThrow(()=>denied.d.finish('Exit code 0'),'storage access failure cannot interrupt stream teardown');

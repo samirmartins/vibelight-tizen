@@ -39,20 +39,30 @@ var SessionDiagnostics = (function() {
       return number(dropped) && dropped >= 0 ? dropped : null;
     } catch (error) { return null; }
   }
-  function readAudio(s) {
+  function readAudio(s, atActivation) {
     if (typeof _audRefreshStats !== 'function') return;
     _audRefreshStats();
     var a = window._mlAudioStats;
-    if (!a || (!a.started && s.audioBackend === '--')) return;
-    s.audioBackend = a.backend;
-    s.audioNow={queue:a.depthMs,target:a.targetMs};
-    measure(s, 'audioQueue', a.depthMs, 1);
-    measure(s, 'audioTarget', a.targetMs, 1);
+    if (!a) return;
+    // Snapshot the counters even during prefill. The scheduler replaces the
+    // stats object when a new stream starts with zeroed counters.
+    if (s.audioSource !== a) {
+      s.audioSource = a;
+      s.audioLast = atActivation ? {} : { underruns: 0, overruns: 0 };
+    }
     ['underruns', 'overruns'].forEach(function(k) {
       if (!number(a[k])) return;
       if (s.audioLast[k] !== undefined && a[k] >= s.audioLast[k]) s.audioDelta[k] += a[k] - s.audioLast[k];
       s.audioLast[k] = a[k];
     });
+    if (!a.started && !s.audioNow) {
+      if (s.audioDelta.underruns || s.audioDelta.overruns) s.audioBackend = a.backend;
+      return;
+    }
+    s.audioBackend = a.backend;
+    s.audioNow={queue:a.depthMs,target:a.targetMs};
+    measure(s, 'audioQueue', a.depthMs, 1);
+    measure(s, 'audioTarget', a.targetMs, 1);
   }
   function resources(s) {
     // Values are TV-wide, NOT the app's CPU usage, free decoder RAM or temperature.
@@ -138,7 +148,7 @@ var SessionDiagnostics = (function() {
       presentationMax: 0, callbackMax: 0, coalesced: 0, presented: 0, lastFrame: 0, lastPresent: null,
       presentedElapsed: 0, windowPresented: 0, windowPresentMs: 0, windowPresentMax: 0, peak: null,
       dropLast: null, dropDelta: 0, dropValid: false, counterResets: 0,
-      audioLast: {}, audioDelta: { underruns: 0, overruns: 0 }, audioBackend: '--',
+      audioSource: null, audioLast: null, audioDelta: { underruns: 0, overruns: 0 }, audioBackend: '--',
       freeFirst: null, freeLast: null, cpuPending: false, loopMax: 0, stalled: 0, errors: 0,
       warnings: 0, lastError: '', variant: '?', leadInactive: 0, leadSettled: 0,
       config: 'Waiting for stream', note: '', ticks: 0,
@@ -170,7 +180,7 @@ var SessionDiagnostics = (function() {
     s.video = document.getElementById('wasm_module');
     s.dropLast = quality(s.video);
     s.dropValid = s.dropLast !== null;
-    readAudio(s);
+    readAudio(s, true);
     resources(s);
     ['waiting', 'stalled', 'error'].forEach(function(type) {
       var fn = function() {
