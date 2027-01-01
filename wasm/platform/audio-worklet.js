@@ -68,6 +68,8 @@ class MoonlightPcmProcessor extends AudioWorkletProcessor {
         this.channels = data.channels >>> 0;
         this.sourceRate = data.sourceRate >>> 0;
         this.generation = data.generation >>> 0;
+        this.maxTarget = Atomics.load(this.control, ML_AUD_MAX_TARGET) >>> 0;
+        this.backlogFrames = -1;
         this.readFrame = Atomics.load(this.control, ML_AUD_READ) >>> 0;
         this.epoch = Atomics.load(this.control, ML_AUD_RESET_ACK) >>> 0;
         this.phase = 0.0;
@@ -130,6 +132,7 @@ class MoonlightPcmProcessor extends AudioWorkletProcessor {
     }
     this.started = false;
     this.stableOutputFrames = 0;
+    this.backlogFrames = 0;
     Atomics.store(this.control, ML_AUD_STARTED, 0);
   }
 
@@ -163,6 +166,7 @@ class MoonlightPcmProcessor extends AudioWorkletProcessor {
       this.phase = 0.0;
       this.started = false;
       this.stableOutputFrames = 0;
+      this.backlogFrames = -1;
       Atomics.store(this.control, ML_AUD_STARTED, 0);
       Atomics.store(this.control, ML_AUD_READ, this.readFrame | 0);
       this.clear(outputs, 0);
@@ -189,6 +193,21 @@ class MoonlightPcmProcessor extends AudioWorkletProcessor {
     var error = target > 0 ? (depth - target) / target : 0;
     var bufferPpm = mlClamp(Math.round(error * 10000), -3000, 7500);
     var totalPpm = mlClamp(bufferPpm + driftPpm, -5000, 10000);
+    // Arm only after normal playback. Require 200 ms continuously above
+    // the ceiling and keep 10 ms of headroom over the adaptive reserve.
+    var excess = depth - Math.max(this.maxTarget, target + this.sourceRate * 0.010);
+    if (excess <= 0) {
+      this.backlogFrames = 0;
+    } else if (this.backlogFrames >= 0) {
+      var windowFrames = sampleRate * 0.2;
+      // Ramp in over the next window and ease off over the last 40 ms.
+      if (this.backlogFrames > windowFrames) {
+        var gain = Math.min(1, this.backlogFrames / windowFrames - 1,
+          excess / (this.sourceRate * 0.040));
+        totalPpm = Math.min(20000, totalPpm + Math.round(12500 * gain));
+      }
+      this.backlogFrames += outputFrames;
+    }
     var stepRatio = (this.sourceRate / sampleRate) * (1 + totalPpm / 1000000);
     var consumedThisQuantum = 0;
 
