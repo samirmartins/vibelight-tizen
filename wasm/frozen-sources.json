@@ -15,7 +15,7 @@
     "wasm/main.cpp": "405a510c8b86bc32d5f0ace850ff42f0c7ff4794cc9d09ed2e23006fc6a0a6c0",
     "wasm/moonlight_wasm.hpp": "3baa6a8f844d4d04a156df2ab44128ac2033d9047d835799e1064961590702bd",
     "wasm/platform/audio-worklet.js": "c923f0b22602eef13746a89328781fd34945583abe9617591c79d28b01cc2ea1",
-    "wasm/platform/audio.js": "547b877f6ebefd365ca3d59ebf758a14fc5d4da00a57efb35e8ea922f5af544e",
+    "wasm/platform/audio.js": "45632d912ac115fa5dfaf3adf53154e32874ca52b031bdedf76051dcdc130cde",
     "wasm/platform/diagnostics.js": "1ab2847dcbf2aa17027e25968505e97f6d14cd57d77e17a4dbc0cb1040a9c387",
     "wasm/platform/display.js": "ac2f74e915d363aa6c5116212186a1d11162b51fed5b1be44bdba4d1ba1c50a8",
     "wasm/platform/gamepad.js": "05ecb162a3676fc7f3d63cb499749a324cd0e4889be50ea6eeb7f0b4721a3ec0",

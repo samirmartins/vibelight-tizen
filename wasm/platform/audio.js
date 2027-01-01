@@ -380,12 +380,15 @@ function _audRenderFallback(event) {
   var depth = (writeFrame - _audFallbackReadFrame) >>> 0;
   var target = Atomics.load(_audControl, _AUD_CTL_TARGET) >>> 0;
   var maximum = Atomics.load(_audControl, _AUD_CTL_MAX_TARGET) >>> 0;
-  // A delayed backend switch can leave old PCM queued before the first pull.
-  // Skip it once, never during playback or rebuffering after an underrun.
-  if (_audFallbackStartupFrames) {
+  // Wait for a playable block before deciding whether to skip stale PCM.
+  // Do this once, never during playback or rebuffering after an underrun.
+  if (_audFallbackStartupFrames && depth >= target + 2) {
     var keep = Math.max(_audFallbackStartupFrames, target + 2);
+    // A full block plus packet rounding can arrive normally between pulls,
+    // even if that takes a partial prefill past a small user ceiling.
+    var normalDepth = _audFallbackLastDepth + _audFallbackStartupFrames;
     _audFallbackStartupFrames = 0;
-    if (depth > keep && depth > maximum) {
+    if (depth > keep && depth > maximum && depth > normalDepth) {
       _audFallbackReadFrame = (writeFrame - keep) >>> 0;
       depth = keep;
       _audResetDrift();
@@ -394,6 +397,7 @@ function _audRenderFallback(event) {
   _audNoteFallbackDepth(depth);
   if (!_audFallbackStarted) {
     if (depth < target + 2) {
+      if (_audFallbackStartupFrames) _audFallbackLastDepth = depth;
       _audClearOutput(output, 0);
       return;
     }

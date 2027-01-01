@@ -95,8 +95,18 @@ async function checkHandoff(rate, adaptiveTarget, expected) {
   assert.equal(control[10], 0, 'recalibrate the servo after skipping old audio');
 }
 
-async function checkStartup(limitMs, depthMs, keepMs) {
+async function checkStartup(limitMs, depthMs, keepMs, delayed = false) {
   const {control, pcm, render, data} = await start(48000, 10, limitMs);
+  if (delayed) {
+    for (const depth of [0, control[6] + 1]) {
+      control[1] = depth;
+      render();
+      assert.equal(control[11], 0);
+      assert.equal(control[0], 0);
+      assert.equal(control[9], 0);
+      assert(data.every(ch => ch.every(v => v === 0)));
+    }
+  }
   const skipped = (depthMs - keepMs) * 48;
   pcm.fill(-8192, 0, skipped * 2);
   control[1] = depthMs * 48;
@@ -207,6 +217,8 @@ async function stream(rate, packetMs, phase, jitterMs, seconds) {
   await checkStableRecovery(48000, 10, 100);
   await checkStableRecovery(44100, 5, 50);
   await checkStartup(100, 300, 40);
+  await checkStartup(100, 300, 40, true);
+  await checkStartup(100, 100, 100, true);
   await checkStartup(100, 100, 100);
   await checkStartup(500, 300, 300);
   for (const rate of [16000, 22050, 24000, 32000, 44100, 48000]) {
