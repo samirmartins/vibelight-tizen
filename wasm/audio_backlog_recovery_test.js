@@ -44,7 +44,57 @@ async function start(backend, rate, channels, limitMs) {
   c[3] = 1;
   node.port.onmessage({data: {type: 'init', memory, controlPtr: 0, pcmPtr: 128,
     capacityFrames: capacity, channels, sourceRate, generation: 7}});
-  return {c, size, out, render: () => node.process([], [out])};
+  return {c, size, out, pcm, render: () => node.process([], [out])};
+}
+
+async function delayedStart(rate, channels, limitMs, depthMs, keepMs, targetMs = 20) {
+  const {c, size, pcm, out, render} = await start('Worklet', rate, channels, limitMs);
+  const read = c[0], consumed = c[9], skip = Math.round((depthMs - keepMs) * 48);
+  const skipped = () => ((c[0] - read) - (c[9] - consumed)) >>> 0;
+  c[6] = targetMs * 48;
+  // Empty and partial pulls must not spend the one startup decision.
+  for (const depth of [0, c[6] + 1]) {
+    c[1] = read + depth;
+    render();
+    assert.equal(c[0], read);
+    assert.equal(c[9], consumed);
+    assert.equal(c[11], 0);
+    assert(out.every(ch => ch.every(s => s === 0)));
+  }
+  // Mark old PCM on both sides of the ring boundary.
+  for (let i = 0; i < skip; ++i) {
+    const at = ((read + i) & (capacity - 1)) * channels;
+    pcm.fill(-8192, at, at + channels);
+  }
+  c[1] = read + depthMs * 48;
+  render();
+  assert.equal(skipped(), skip, 'skip only stale startup frames at ' + depthMs + ' ms');
+  assert.equal(c[11], 1);
+  assert.equal(c[6], targetMs * 48);
+  assert.equal(c[14], limitMs * 48);
+  assert(Math.abs(c[9] - consumed - size * sourceRate / rate) <= 3, 'count only rendered PCM');
+  out.forEach((ch, index) => assert(ch.every(s => s === (index + 1) / 32), 'fresh channel ' + index));
+  c[1] = c[0] + 300 * 48;
+  render();
+  assert.equal(skipped(), skip, 'no trim on the next pull');
+  for (let n = 0; c[11] && n * size < rate; ++n) render();
+  assert.equal(c[4], 1);
+  c[1] = c[0] + 300 * 48;
+  render();
+  assert.equal(skipped(), skip, 'no repeated trim after starvation');
+}
+
+async function startupReset() {
+  const {c, render} = await start('Worklet', 48000, 2, 100);
+  c[15] = c[1] = c[0] + 4800;
+  c[12]++;
+  render();
+  assert.equal(c[16], c[12]);
+  assert.equal(c[0], c[15]);
+  const consumed = c[9];
+  c[1] = c[0] + 14400;
+  render();
+  assert.equal(c[0] - c[15], c[9] - consumed, 'producer reset supersedes pending startup');
 }
 
 async function burst(backend, rate, channels, drift) {
@@ -85,7 +135,8 @@ async function protection(backend, limitMs) {
     if (accelerated) assert(extra > 1, 'sustained backlog must accelerate');
     else assert(Math.abs(extra) <= 1, 'preserve normal rate at ' + ms + ' ms');
   }
-  if (backend === 'Worklet' && limitMs === 100) hold(300, 0.8);
+  // More arrivals after the initial trim belong to the running servo.
+  if (backend === 'Worklet' && limitMs === 100) hold(300, 0.8, true);
   hold(95, 0.5);
   if (limitMs === 500) {
     hold(300, 0.8); // Respect the user's larger reserve.
@@ -126,6 +177,12 @@ async function constrainedFallback(rate) {
 }
 
 (async () => {
+  await startupReset();
+  await delayedStart(48000, 2, 100, 300, 40);
+  await delayedStart(44100, 6, 50, 60, 40);
+  await delayedStart(96000, 8, 100, 300, 75 + 2 / 48, 75);
+  await delayedStart(48000, 2, 100, 100, 100);
+  await delayedStart(48000, 2, 500, 300, 300);
   for (const rate of [16000, 22050, 24000]) await constrainedFallback(rate);
   for (const backend of ['Worklet', 'ScriptProcessor']) {
     for (const [rate, channels, drift] of [[48000, 2, 0], [44100, 6, -2500], [96000, 8, 2500]]) {

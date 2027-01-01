@@ -69,6 +69,7 @@ class MoonlightPcmProcessor extends AudioWorkletProcessor {
         this.sourceRate = data.sourceRate >>> 0;
         this.generation = data.generation >>> 0;
         this.maxTarget = Atomics.load(this.control, ML_AUD_MAX_TARGET) >>> 0;
+        this.startupPending = true;
         this.backlogFrames = -1;
         this.readFrame = Atomics.load(this.control, ML_AUD_READ) >>> 0;
         this.epoch = Atomics.load(this.control, ML_AUD_RESET_ACK) >>> 0;
@@ -163,6 +164,7 @@ class MoonlightPcmProcessor extends AudioWorkletProcessor {
     if (currentEpoch !== (Atomics.load(this.control, ML_AUD_RESET_ACK) >>> 0)) {
       this.epoch = currentEpoch;
       this.readFrame = Atomics.load(this.control, ML_AUD_RESET_AT) >>> 0;
+      this.startupPending = false;
       this.phase = 0.0;
       this.started = false;
       this.stableOutputFrames = 0;
@@ -177,6 +179,16 @@ class MoonlightPcmProcessor extends AudioWorkletProcessor {
     var writeFrame = Atomics.load(this.control, ML_AUD_WRITE) >>> 0;
     var depth = (writeFrame - this.readFrame) >>> 0;
     var target = Atomics.load(this.control, ML_AUD_TARGET) >>> 0;
+    // A slow backend launch can leave stale PCM before the first playable
+    // block. Keep 40 ms or the adaptive prefill, whichever is larger.
+    if (this.startupPending && depth >= target + 2) {
+      this.startupPending = false;
+      var keep = Math.max(target + 2, Math.round(this.sourceRate * 0.040));
+      if (depth > this.maxTarget && depth > keep) {
+        this.readFrame = (writeFrame - keep) >>> 0;
+        depth = keep;
+      }
+    }
     this.noteDepth(depth);
 
     if (!this.started) {
