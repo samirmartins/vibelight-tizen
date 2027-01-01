@@ -117,13 +117,19 @@ for (const code of ['function a() { $("#x"); }', 'var f = function() { jQuery(1)
 
 // The real page: jQuery and Material stay deferred, and no other local script touches them while it loads.
 const html = fs.readFileSync('wasm/index.html', 'utf8');
-const scripts = [...html.matchAll(/<script\b([^>]*)>/g)].map(match => ({
-  src: (/\bsrc="([^"]+)"/.exec(match[1]) || [])[1], deferred: /\b(?:defer|async)\b/.test(match[1])
+const scripts = [...html.matchAll(/<script\b([^>]*)>/gi)].map(match => ({
+  src: (/\ssrc\s*=\s*["']([^"']+)["']/i.exec(match[1]) || [])[1],
+  deferred: /\sdefer(?=[\s=]|$)/i.test(match[1]),
+  async: /\sasync(?=[\s=]|$)/i.test(match[1])
 })).filter(script => script.src);
-for (const library of ['static/js/jquery-2.2.0.min.js', 'static/js/material.min.js'])
-  assert(scripts.find(script => script.src === library && script.deferred), library + ' must stay deferred');
+const jquery = 'static/js/jquery-2.2.0.min.js';
+const libraries = scripts.filter(script => /(?:^|\/)(?:jquery|material)[.-]/i.test(script.src));
+assert.deepStrictEqual(libraries.map(script => script.src), [jquery, 'static/js/material.min.js'],
+  'load one local copy of jQuery before Material');
+for (const script of libraries)
+  assert(script.deferred && !script.async, script.src + ' must use defer without async');
 // platform.js comes from the Tizen runtime (not in the repository) and $WEBAPIS from the TV; the rest is ours.
-const loaded = scripts.filter(script => !script.deferred && !/^(?:https?:|\$WEBAPIS|platform\.js$)/.test(script.src));
+const loaded = scripts.filter(script => !script.deferred && !script.async && !/^(?:https?:|\$WEBAPIS|platform\.js$)/.test(script.src));
 assert(loaded.length >= 40, 'the page loads its scripts while parsing: ' + loaded.length);
 const violations = [];
 for (const script of loaded) {

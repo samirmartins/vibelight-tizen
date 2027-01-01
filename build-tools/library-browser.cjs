@@ -30,6 +30,13 @@ async function test() {
       window.Module = {stopStream(){},setDiagnostics(){}};
     });
     await page.goto('http://library.test/');
+    // Exercise the bundled jQuery parser and selectors before the menu uses a synthetic host.
+    const parseApps = xml => page.evaluate(value => new NvHTTP('pc.invalid', 'test')._parseAppList(value), xml);
+    assert.deepEqual(await parseApps(
+      '<root status_code="200"><App><ID>7</ID><AppTitle>A &amp; B &lt;PC&gt;</AppTitle></App></root>'
+    ), [{id:7, title:'A & B <PC>'}]);
+    await assert.rejects(parseApps('<root status_code="200"><App></root>'), /Invalid XML/);
+    await assert.rejects(parseApps('<root status_code="401"/>'), /unauthorized app list/);
     await page.evaluate(async () => {
       window.startDisplayRefreshEstimator = window.stopDisplayRefreshEstimator = () => {};
       Controller.startWatching = Controller.stopWatching = () => {};
