@@ -122,12 +122,15 @@ const scripts = [...html.matchAll(/<script\b([^>]*)>/gi)].map(match => ({
   deferred: /\sdefer(?=[\s=]|$)/i.test(match[1]),
   async: /\sasync(?=[\s=]|$)/i.test(match[1])
 })).filter(script => script.src);
-const jquery = 'static/js/jquery-2.2.0.min.js';
+const jquery = 'static/js/jquery-4.1.0.min.js';
 const libraries = scripts.filter(script => /(?:^|\/)(?:jquery|material)[.-]/i.test(script.src));
 assert.deepStrictEqual(libraries.map(script => script.src), [jquery, 'static/js/material.min.js'],
   'load one local copy of jQuery before Material');
 for (const script of libraries)
   assert(script.deferred && !script.async, script.src + ' must use defer without async');
+// SRI of the full minified distribution at https://releases.jquery.com/jquery/.
+const digest = require('crypto').createHash('sha256').update(fs.readFileSync('wasm/' + jquery)).digest('base64');
+assert.strictEqual(digest, 'hjRvPkFLO1JGZFMXGrzdpG6TlsHDyjp4PQeqLWRcMzk=', 'unexpected jQuery distribution');
 // platform.js comes from the Tizen runtime (not in the repository) and $WEBAPIS from the TV; the rest is ours.
 const loaded = scripts.filter(script => !script.deferred && !script.async && !/^(?:https?:|\$WEBAPIS|platform\.js$)/.test(script.src));
 assert(loaded.length >= 40, 'the page loads its scripts while parsing: ' + loaded.length);

@@ -57,7 +57,30 @@ is an API reference, not copied code.
 | `fonts/Roboto-*.woff2` | [Roboto](https://github.com/googlefonts/roboto) 2.137, Google | `Apache-2.0` |
 | `fonts/MaterialIcons-Regular.woff2` | [Material Icons](https://github.com/google/material-design-icons) 1.017, © 2018 Google, Inc. | `Apache-2.0` |
 | `js/material.min.js`, `css/material.min.css` | [Material Design Lite](https://github.com/google/material-design-lite) 1.3.0, © 2015 Google, Inc. | `Apache-2.0` |
-| `js/jquery-2.2.0.min.js` | [jQuery](https://github.com/jquery/jquery) 2.2.0, © jQuery Foundation and other contributors | `MIT` |
+| `js/jquery-4.1.0.min.js` | [jQuery](https://github.com/jquery/jquery) 4.1.0, © OpenJS Foundation and other contributors | `MIT` |
+
+### jQuery MIT license
+
+Copyright OpenJS Foundation and other contributors, https://openjsf.org/
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ## Codec and build dependencies
 
