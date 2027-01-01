@@ -411,7 +411,9 @@ function _audRenderFallback(event) {
   // Mirror the isolated Worklet's 200 ms persistence and ramp windows.
   // Use output frames for time and source frames for queued audio.
   var excess = depth - Math.max(maximum, target + _audSourceRate * 0.010);
-  if (excess <= 0) {
+  // At low output rates a block plus one packet can exhaust the ceiling.
+  // In that case even normal delivery can stay above it for a full window.
+  if (excess <= 0 || _audFallbackTargetFloor >= maximum) {
     _audFallbackBacklogFrames = 0;
   } else if (_audFallbackBacklogFrames >= 0) {
     var windowFrames = outputRate * 0.2;

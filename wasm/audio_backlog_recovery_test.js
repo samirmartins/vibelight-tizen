@@ -108,7 +108,25 @@ async function protection(backend, limitMs) {
   hold(300, 0.8); // New epoch, no inherited recovery.
 }
 
+// A low output rate can make a block plus packet reserve larger than
+// the selected ceiling. Ordinary packet delivery can then look excessive.
+async function constrainedFallback(rate) {
+  const {c, size, render} = await start('ScriptProcessor', rate, 2, 50);
+  c[1] = c[0] + 55 * 48;
+  render();
+  assert.equal(c[6], c[14], 'no room above the block reserve');
+  const before = c[9], blocks = 24;
+  for (let i = 0; i < blocks; ++i) {
+    c[1] = c[0] + 90 * 48;
+    render();
+  }
+  const expected = blocks * size * sourceRate / rate * 1.0075;
+  assert(Math.abs(((c[9] - before) >>> 0) - expected) <= 1,
+    rate + ' Hz: preserve the normal servo when the reserve fills the ceiling');
+}
+
 (async () => {
+  for (const rate of [16000, 22050, 24000]) await constrainedFallback(rate);
   for (const backend of ['Worklet', 'ScriptProcessor']) {
     for (const [rate, channels, drift] of [[48000, 2, 0], [44100, 6, -2500], [96000, 8, 2500]]) {
       await burst(backend, rate, channels, drift);
