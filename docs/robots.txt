@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://vibelight.samirmartins.com.br/sitemap.xml
