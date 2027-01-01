@@ -64,6 +64,7 @@ var _audFallbackLastDepth = 0;
 var _audFallbackPacketFrames = 0;
 var _audFallbackTargetFloor = 0;
 var _audFallbackStartupFrames = 0;
+var _audFallbackBacklogFrames = -1;
 var _audFallbackStatsCountdown = 0;
 var _audFallbackOutputData = [];
 
@@ -335,6 +336,7 @@ function _audFallbackUnderrun(outputBuffer, from) {
       Math.min(maximum, target + step) | 0);
   }
   _audFallbackStarted = false;
+  _audFallbackBacklogFrames = 0;
   _audResetFallbackStability();
   Atomics.store(_audControl, _AUD_CTL_STARTED, 0);
 }
@@ -363,6 +365,7 @@ function _audRenderFallback(event) {
     _audFallbackEpoch = epoch;
     _audFallbackReadFrame = Atomics.load(_audControl, _AUD_CTL_RESET_AT) >>> 0;
     _audFallbackStartupFrames = 0;
+    _audFallbackBacklogFrames = -1;
     _audFallbackPhase = 0.0;
     _audFallbackStarted = false;
     _audResetFallbackStability();
@@ -376,12 +379,13 @@ function _audRenderFallback(event) {
   var writeFrame = Atomics.load(_audControl, _AUD_CTL_WRITE) >>> 0;
   var depth = (writeFrame - _audFallbackReadFrame) >>> 0;
   var target = Atomics.load(_audControl, _AUD_CTL_TARGET) >>> 0;
+  var maximum = Atomics.load(_audControl, _AUD_CTL_MAX_TARGET) >>> 0;
   // A delayed backend switch can leave old PCM queued before the first pull.
   // Skip it once, never during playback or rebuffering after an underrun.
   if (_audFallbackStartupFrames) {
     var keep = Math.max(_audFallbackStartupFrames, target + 2);
     _audFallbackStartupFrames = 0;
-    if (depth > keep && depth > (Atomics.load(_audControl, _AUD_CTL_MAX_TARGET) >>> 0)) {
+    if (depth > keep && depth > maximum) {
       _audFallbackReadFrame = (writeFrame - keep) >>> 0;
       depth = keep;
       _audResetDrift();
@@ -404,6 +408,20 @@ function _audRenderFallback(event) {
   var error = target > 0 ? (depth - target) / target : 0;
   var bufferPpm = _audClamp(Math.round(error * 10000), -3000, 7500);
   var totalPpm = _audClamp(bufferPpm + driftPpm, -5000, 10000);
+  // Mirror the isolated Worklet's 200 ms persistence and ramp windows.
+  // Use output frames for time and source frames for queued audio.
+  var excess = depth - Math.max(maximum, target + _audSourceRate * 0.010);
+  if (excess <= 0) {
+    _audFallbackBacklogFrames = 0;
+  } else if (_audFallbackBacklogFrames >= 0) {
+    var windowFrames = outputRate * 0.2;
+    if (_audFallbackBacklogFrames > windowFrames) {
+      var gain = Math.min(1, _audFallbackBacklogFrames / windowFrames - 1,
+        excess / (_audSourceRate * 0.040));
+      totalPpm = Math.min(20000, totalPpm + Math.round(12500 * gain));
+    }
+    _audFallbackBacklogFrames += outputFrames;
+  }
   var ratio = (_audSourceRate / outputRate) * (1 + totalPpm / 1000000);
   var consumed = 0;
   var mask = _audCapacityFrames - 1;
@@ -520,6 +538,7 @@ function _audActivateFallback(ctx, token) {
     var packetFrames = Math.max(1, Atomics.load(_audControl, _AUD_CTL_INITIAL_TARGET) >>> 1);
     _audFallbackPacketFrames = packetFrames;
     var maximum = Atomics.load(_audControl, _AUD_CTL_MAX_TARGET) >>> 0;
+    _audFallbackBacklogFrames = -1;
     _audFallbackTargetFloor = Math.min(maximum, Math.ceil(blockFrames + packetFrames));
     // Keep a complete block plus packet headroom even at low output rates.
     _audFallbackStartupFrames = Math.ceil(blockFrames / packetFrames + 1) * packetFrames;

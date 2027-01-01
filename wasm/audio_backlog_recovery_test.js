@@ -7,8 +7,10 @@ const vm = require('node:vm');
 const capacity = 65536, sourceRate = 48000, packet = 480;
 const worklet = vm.compileFunction(fs.readFileSync('wasm/platform/audio-worklet.js', 'utf8'),
   ['AudioWorkletProcessor', 'registerProcessor', 'sampleRate']);
+const scheduler = vm.compileFunction(fs.readFileSync('wasm/platform/audio.js', 'utf8') +
+  '\nreturn configureAudioScheduler;', ['window', 'Module', 'AudioWorkletNode']);
 
-function start(rate, channels, limitMs) {
+async function start(backend, rate, channels, limitMs) {
   const memory = new SharedArrayBuffer(128 + capacity * channels * 2);
   const c = new Int32Array(memory, 0, 18);
   c[0] = c[9] = -4096; // Cross the unsigned cursor boundary during warmup.
@@ -17,9 +19,25 @@ function start(rate, channels, limitMs) {
   c[14] = limitMs * sourceRate / 1000;
   const pcm = new Int16Array(memory, 128);
   for (let i = 0; i < pcm.length; ++i) pcm[i] = (1 + i % channels) * 1024;
-  const size = 128;
+  const size = backend === 'Worklet' ? 128 : 1024;
   const out = Array.from({length: channels}, () => new Float32Array(size));
   let node;
+  if (backend === 'ScriptProcessor') {
+    const ctx = {sampleRate: rate, state: 'running', destination: {maxChannelCount: channels},
+      createScriptProcessor(blockSize) {
+        assert.equal(blockSize, size);
+        node = {bufferSize: size, connect() {}};
+        return node;
+      }};
+    const configure = scheduler({_mlAudioCtx: ctx},
+      {HEAP32: new Int32Array(memory), HEAP16: new Int16Array(memory)});
+    configure(limitMs, 0, 128, capacity, channels, sourceRate, 7);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(c[3], 2);
+    const event = {outputBuffer: {length: size, sampleRate: rate,
+      numberOfChannels: channels, getChannelData: ch => out[ch]}};
+    return {c, size, out, render: () => node.onaudioprocess(event)};
+  }
   worklet(class { constructor() { this.port = {}; } }, (_, Processor) => {
     node = new Processor();
   }, rate);
@@ -29,9 +47,10 @@ function start(rate, channels, limitMs) {
   return {c, size, out, render: () => node.process([], [out])};
 }
 
-function burst(rate, channels, drift) {
-  const {c, size, out, render} = start(rate, channels, 100);
-  const label = rate + ' Hz, ' + channels + ' ch, ' + drift + ' ppm';
+async function burst(backend, rate, channels, drift) {
+  const {c, size, out, render} = await start(backend, rate, channels, 100);
+  const initialTarget = c[6];
+  const label = backend + ' ' + rate + ' Hz, ' + channels + ' ch, ' + drift + ' ppm';
   const nominal = size * sourceRate / rate;
   c[10] = drift;
   let lastExcess = 0;
@@ -44,7 +63,7 @@ function burst(rate, channels, drift) {
     render();
     assert(((c[0] - before) >>> 0) <= Math.ceil(nominal * 1.02), 'bounded rate');
     assert.equal(c[0], c[9], 'no jump in the read cursor');
-    assert.equal(c[6], c[13], 'unchanged target');
+    assert.equal(c[6], initialTarget, 'unchanged target');
     for (let ch = 0; ch < channels; ++ch) {
       assert.equal(out[ch][size - 1], (ch + 1) / 32, 'continuous channel ' + ch);
     }
@@ -54,8 +73,8 @@ function burst(rate, channels, drift) {
   assert(lastExcess > 0 && lastExcess < 18, label + ': still over 100 ms at ' + lastExcess + ' s');
 }
 
-function protection(limitMs) {
-  const {c, size, render} = start(48000, 2, limitMs);
+async function protection(backend, limitMs) {
+  const {c, size, render} = await start(backend, 48000, 2, limitMs);
   function hold(ms, seconds, accelerated = false) {
     const before = c[9], blocks = Math.floor(seconds * sourceRate / size);
     for (let i = 0; i < blocks; i++) {
@@ -66,7 +85,7 @@ function protection(limitMs) {
     if (accelerated) assert(extra > 1, 'sustained backlog must accelerate');
     else assert(Math.abs(extra) <= 1, 'preserve normal rate at ' + ms + ' ms');
   }
-  if (limitMs === 100) hold(300, 0.8); // A delayed first pull belongs to startup.
+  if (backend === 'Worklet' && limitMs === 100) hold(300, 0.8);
   hold(95, 0.5);
   if (limitMs === 500) {
     hold(300, 0.8); // Respect the user's larger reserve.
@@ -89,9 +108,13 @@ function protection(limitMs) {
   hold(300, 0.8); // New epoch, no inherited recovery.
 }
 
-for (const [rate, channels, drift] of [[48000, 2, 0], [44100, 6, -2500], [96000, 8, 2500]]) {
-  burst(rate, channels, drift);
-}
-protection(100);
-protection(500);
-console.log('audio_backlog_recovery_test: Worklet burst, transient, starvation and epoch recovery OK');
+(async () => {
+  for (const backend of ['Worklet', 'ScriptProcessor']) {
+    for (const [rate, channels, drift] of [[48000, 2, 0], [44100, 6, -2500], [96000, 8, 2500]]) {
+      await burst(backend, rate, channels, drift);
+    }
+    await protection(backend, 100);
+    await protection(backend, 500);
+    console.log('audio_backlog_recovery_test: ' + backend + ' burst, transient, starvation and epoch recovery OK');
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });
