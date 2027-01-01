@@ -23,6 +23,10 @@ assert.equal(core.languageHref('./','en','audio-buffer'),'./index.html?lang=en#a
 assert.equal(core.languageHref('./','invalid','home'),'./index.html?lang=en#home');
 const root=path.resolve(__dirname,'..');
 const {metadata}=require('./build-docs.cjs');
+const site='https://vibelight.samirmartins.com.br/';
+const languageUrls={en:site,'pt-BR':site+'pt-br/',es:site+'es/','x-default':site};
+const alternates=Object.entries(languageUrls).map(([lang,url])=>'<link rel="alternate" hreflang="'+lang+'" href="'+url+'">').sort();
+const canonicalUrls=[];
 const codes=['en','pt-br','es'];let previous;
 for(const code of codes){
  const data=JSON.parse(fs.readFileSync(path.join(root,'docs/_source',code+'.json'),'utf8'));
@@ -38,18 +42,87 @@ for(const code of codes){
  assert(!/forcegm/i.test(rawJson),'no ForceGM mentions in '+code);
  const file=path.join(root,'docs',code==='en'?'index.html':code+'/index.html');
  const html=fs.readFileSync(file,'utf8');
- assert(html.includes('lang="'+(code==='pt-br'?'pt-BR':code)+'"'));
+ const lang=code==='pt-br'?'pt-BR':code;
+ assert(html.includes('<html lang="'+lang+'"'));
+ const head=html.slice(0,html.indexOf('</head>'));
+ assert.deepStrictEqual(head.match(/<link rel="canonical"[^>]*>/g)||[],
+  ['<link rel="canonical" href="'+languageUrls[lang]+'">'],code+' has one self-referencing canonical URL');
+ canonicalUrls.push(languageUrls[lang]);
+ const ogImagePath=path.join(root,'docs/images/guide',code+'-og.jpg');
+ assert(fs.existsSync(ogImagePath),code+'-og.jpg exists');
+ const ogBytes=fs.readFileSync(ogImagePath);
+ assert(ogBytes.length>0 && ogBytes.length<300*1024 && ogBytes[0]===0xff && ogBytes[1]===0xd8,code+'-og.jpg is a JPEG under 300 KiB');
+ let ogSize=null;
+ for(let at=2;at<ogBytes.length;){
+  assert.strictEqual(ogBytes[at],0xff,code+'-og.jpg valid JPEG marker');
+  const marker=ogBytes[at+1],len=ogBytes.readUInt16BE(at+2);
+  if([192,193,194].includes(marker)){ogSize=[ogBytes.readUInt16BE(at+7),ogBytes.readUInt16BE(at+5)];break;}
+  at+=2+len;
+ }
+ assert.deepStrictEqual(ogSize,[1200,630],code+'-og.jpg is 1200x630');
+ const ogAlt='VibeLight — '+data.home.title.join(' ')+' (Samsung TV · Tizen 5.5+)';
+ const ogExpected=[
+  ['og:type','website'],
+  ['og:site_name','VibeLight'],
+  ['og:url',languageUrls[lang]],
+  ['og:title',data.title],
+  ['og:description',data.description],
+  ['og:image',site+'images/guide/'+code+'-og.jpg'],
+  ['og:image:width','1200'],
+  ['og:image:height','630'],
+  ['og:image:type','image/jpeg'],
+  ['og:image:alt',ogAlt]
+ ];
+ for(const [prop,content] of ogExpected){
+  const matches=head.match(new RegExp('<meta property="'+prop.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'" content="[^"]*">','g'))||[];
+  assert.deepStrictEqual(matches,['<meta property="'+prop+'" content="'+content+'">'],code+' declares '+prop);
+ }
+ assert.deepStrictEqual((head.match(/<link rel="alternate"[^>]*>/g)||[]).sort(),alternates,
+  code+' has reciprocal absolute hreflang links and an English fallback');
+ const jsonLd=[...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)];
+ assert.strictEqual(jsonLd.length,code==='en'?1:0,code+' only the site root declares WebSite JSON-LD');
+ if(code==='en'){
+  assert(head.includes(jsonLd[0][0]),'WebSite JSON-LD belongs in the home page head');
+  assert.deepStrictEqual(JSON.parse(jsonLd[0][1]),{
+   '@context':'https://schema.org','@type':'WebSite',name:'VibeLight',alternateName:'VibeLight Tizen',url:site
+  },'WebSite names and canonical home page URL');
+ }
  assert(!/undefined|TODO|Lorem ipsum|\{\{/.test(html));
  assert(html.includes(metadata.published) && /datetime="\d{4}-\d{2}-\d{2}"/.test(html),'published version and review date are explicit');
  for(const id of ids)assert(html.includes('id="'+id+'"'),code+' '+id);
  assert(/\b(AI|IA)\b/.test(data.ui.synthetic) && /fict/i.test(data.ui.synthetic),code+' discloses fictional games and AI artwork');
  assert(html.includes('<figcaption>'+data.ui.synthetic+'</figcaption>') && html.includes('docs/images/ATTRIBUTION.md'),code+' displays the disclosure and links to the credits');
- assert(html.includes(code+'-library.jpg') && !html.includes('tv-stage'),code+' hero shows static default Split+Prism library image');
- assert(html.includes('hreflang="en"') && html.includes('hreflang="pt-BR"') && html.includes('hreflang="es"'));
+ const hero=html.match(/<figure class="hero-visual">(.*?)<\/figure>/s);
+ const picture=hero && hero[1].match(/<picture>(<source [^>]+>)(<img [^>]+>)<\/picture>/);
+ assert(picture && !html.includes('tv-stage'),code+' hero uses a responsive library picture');
+ const prefix=(code==='en'?'./':'../')+'images/guide/'+code+'-library';
+ const widths=[768,1152];
+ const [,source,fallback]=picture;
+ assert(source.includes('type="image/webp"') && source.includes('media="(max-width: 920px)"')
+  && source.includes('sizes="') && source.includes('srcset="'+widths.map(w=>prefix+'-'+w+'.webp '+w+'w').join(', ')+'"'),
+  code+' offers both local WebP sizes only in the single-column layout');
+ assert.strictEqual(fallback,'<img src="'+prefix+'.jpg" width="1920" height="1080" fetchpriority="high" alt="'+data.home.heroAlt+'">',
+  code+' keeps the original full-resolution JPEG, priority and description');
+ const original=fs.statSync(path.resolve(path.dirname(file),prefix+'.jpg')).size;
+ for(const width of widths){
+  const name=prefix+'-'+width+'.webp';
+  const image=fs.readFileSync(path.resolve(path.dirname(file),name));
+  assert(image.length>=30 && image.length<original && image.toString('ascii',0,4)==='RIFF' && image.toString('ascii',8,16)==='WEBPVP8 ',name+' is a smaller VP8 WebP');
+  // Simple lossy WebP stores the 14-bit frame dimensions at offsets 26 and 28.
+  assert.deepStrictEqual([image.readUInt16LE(26)&0x3fff,image.readUInt16LE(28)&0x3fff],[width,width*9/16],name+' dimensions');
+ }
 }
+const read=file=>fs.readFileSync(path.join(root,file),'utf8');
+const sitemap=read('docs/sitemap.xml');
+assert(sitemap.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">')
+ && sitemap.trimEnd().endsWith('</urlset>'),'sitemap has the XML declaration and sitemap namespace');
+assert.deepStrictEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]).sort(),
+ canonicalUrls.sort(),'sitemap lists each canonical page exactly once');
+assert.strictEqual(read('docs/robots.txt'),'User-agent: *\nAllow: /\n\nSitemap: '+site+'sitemap.xml\n',
+ 'robots.txt allows crawling and points to the public sitemap');
+
 // The website and build guide track the published release. The README, installation
 // guide and latest changelog section follow the version in the release notes.
-const read=file=>fs.readFileSync(path.join(root,file),'utf8');
 const semver=value=>{assert(/^[0-9]+\.[0-9]+\.[0-9]+$/.test(value),'version '+value);return value.split('.').map(Number);};
 const notOlder=(a,b)=>{const x=semver(a),y=semver(b);for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]>y[i];return true;};
 const widgetName=version=>'VibeLight-v'+version+'-samirmartins.wgt';

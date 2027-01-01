@@ -1,7 +1,7 @@
 {
   "locale": "pt-br",
-  "title": "VibeLight — Seus jogos. Em tela grande.",
-  "description": "Leve seus jogos de PC para a TV Samsung. Guias visuais de instalação, configurações e diagnóstico local em três idiomas.",
+  "title": "VibeLight – Streaming de jogos do PC para TVs Samsung Tizen",
+  "description": "O VibeLight é um fork independente do Moonlight Tizen. Veja como instalá-lo na sua TV Samsung e transmitir jogos do PC com VibeShine ou Sunshine.",
   "ui": {
     "language": "Idioma",
     "home": "Início",
